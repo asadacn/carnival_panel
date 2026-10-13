@@ -22,9 +22,11 @@ class IspCommissionPercentageTest extends TestCase
             'invoice_footer' => 'Keep this invoice receipt for future reference. Thank you for being with us!',
             'signatory_title' => 'Authorized Signatory',
             'commission_percentage' => 35.5,
+            'auto_push_paid_invoice' => true,
             'is_default' => true,
         ]);
 
         $this->assertSame(35.5, (float) $isp->getAttribute('commission_percentage'));
+        $this->assertTrue($isp->auto_push_paid_invoice);
     }
 }

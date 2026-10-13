@@ -506,7 +506,7 @@
                         <div class="dt-action-btns">
                             <a href="/due-bills/${row.id}/invoice" class="action-btn" title="Print Invoice" style="background:#eff6ff;color:#2563eb;"><i data-lucide="printer" style="width:16px;height:16px;"></i></a>
                             <button class="action-btn btn-view" onclick="viewBill(${row.id})" title="View Details"><i data-lucide="eye" style="width:16px;height:16px;"></i></button>
-                            ${Number(row.remaining) > 0 ? `<button class="action-btn" onclick="payBill(${row.id})" title="Pay Now" style="background:#10b981;color:white;"><i data-lucide="banknote" style="width:16px;height:16px;"></i></button>` : ''}
+                            ${Number(row.remaining) > 0 ? `<button class="action-btn" onclick="payBill(${row.id}, ${row.auto_push_paid_invoice ? 'true' : 'false'}, '${row.month_year}', '${row.amount}')" title="Pay Now" style="background:#10b981;color:white;"><i data-lucide="banknote" style="width:16px;height:16px;"></i></button>` : ''}
                             ${row.status !== 'paid' ? `<button class="action-btn btn-reminder" onclick="sendReminder(${row.id}, this)" title="Send SMS Reminder"><i data-lucide="bell-ring" style="width:16px;height:16px;"></i></button>` : ''}
                             <button class="action-btn btn-edit" onclick="editBill(${row.id})" title="Edit"><i data-lucide="edit-2" style="width:16px;height:16px;"></i></button>
                             <button class="action-btn btn-delete" onclick="deleteBill(${row.id})" title="Delete"><i data-lucide="trash-2" style="width:16px;height:16px;"></i></button>
@@ -650,10 +650,12 @@
         window.location.href = "{{ route('due-bills.show', ':id') }}".replace(':id', billId);
     }
 
-    function payBill(billId) {
+    function payBill(billId, autoPushInvoice, billMonth, billAmount) {
         Swal.fire({
             title: 'Mark as Paid?',
-            text: 'Are you sure you want to mark this bill as fully paid?',
+            text: autoPushInvoice
+                ? 'Are you sure you want to mark this bill as fully paid? The printable invoice will open automatically.'
+                : `Mark ${billMonth} (৳ ${billAmount}) as paid? Printing is disabled, so the invoice will not open automatically.`,
             icon: 'question',
             showCancelButton: true,
             confirmButtonColor: '#10b981',
@@ -674,6 +676,16 @@
             }
         });
     }
+
+    @if(session('paid_bill_success'))
+    const paidBillDetails = @json(session('paid_bill_success'));
+    Swal.fire({
+        title: 'Bill marked as paid',
+        text: `Client: ${paidBillDetails.client}\nBill: ${paidBillDetails.month}\nAmount: ${paidBillDetails.amount}\nPrinting is disabled; open the invoice manually if needed.`,
+        icon: 'success',
+        confirmButtonColor: '#10b981'
+    });
+    @endif
 
     function editBill(billId) {
         window.location.href = "{{ route('due-bills.edit', ':id') }}".replace(':id', billId);

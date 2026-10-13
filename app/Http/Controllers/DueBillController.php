@@ -115,6 +115,13 @@ class DueBillController extends Controller
                 ->addColumn('remaining', function ($row) {
                     return $row->remaining_balance;
                 })
+                ->addColumn('auto_push_paid_invoice', function ($row) {
+                    return (bool) isp_setting(
+                        'auto_push_paid_invoice',
+                        false,
+                        $row->client->isp_code ?? null
+                    );
+                })
                 ->addColumn('percentage', function ($row) {
                     return $row->payment_percentage . '%';
                 })
@@ -360,9 +367,17 @@ class DueBillController extends Controller
     public function markAsPaid($id)
     {
         $bill = DueBill::with('client')->findOrFail($id);
+        $autoPushInvoice = (bool) isp_setting(
+            'auto_push_paid_invoice',
+            false,
+            $bill->client->isp_code ?? null
+        );
+        $redirect = $autoPushInvoice
+            ? redirect()->route('due-bills.invoice', ['id' => $bill->id, 'print' => 1])
+            : redirect()->route('due-bills.index');
 
         if ($bill->remaining_balance <= 0) {
-            return redirect()->route('due-bills.invoice', ['id' => $bill->id, 'print' => 1])
+            return $redirect
                 ->with('info', 'This bill is already fully paid.');
         }
 
@@ -411,8 +426,17 @@ class DueBillController extends Controller
             }
         }
 
-        return redirect()->route('due-bills.invoice', ['id' => $bill->id, 'print' => 1])
-            ->with('success', 'Bill marked as paid successfully!');
+        if (!$autoPushInvoice) {
+            $currency = isp_setting('currency_symbol', '৳', $bill->client->isp_code ?? null);
+
+            return redirect()->route('due-bills.index')->with('paid_bill_success', [
+                'client' => $bill->client->name ?? 'Client',
+                'month' => $bill->month_year,
+                'amount' => $currency . number_format($bill->amount, 2),
+            ]);
+        }
+
+        return $redirect->with('success', 'Bill marked as paid successfully!');
     }
 
     /**

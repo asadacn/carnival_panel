@@ -558,6 +558,15 @@
                                     <label class="form-label">@lang('messages.invoice_footer_note_disclaimer')</label>
                                     <input type="text" name="invoice_footer" class="form-control" value="{{ old('invoice_footer', $selectedIsp->invoice_footer) }}" placeholder="e.g. Keep this invoice receipt for future reference. Thank you!">
                                 </div>
+
+                                <div class="col-md-12">
+                                    <div class="form-check mt-2">
+                                        <input type="hidden" name="auto_push_paid_invoice" value="0">
+                                        <input class="form-check-input" type="checkbox" name="auto_push_paid_invoice" value="1" id="auto_push_paid_invoice" {{ old('auto_push_paid_invoice', $selectedIsp->auto_push_paid_invoice) ? 'checked' : '' }}>
+                                        <label class="form-check-label fw-semibold" for="auto_push_paid_invoice">Automatically open the printable invoice when a bill is marked as paid</label>
+                                        <div class="helper-text">When disabled, marking a bill as paid returns to the due bills list without opening the invoice.</div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>

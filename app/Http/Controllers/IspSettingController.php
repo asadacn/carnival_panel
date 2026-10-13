@@ -73,12 +73,14 @@ class IspSettingController extends Controller
             'invoice_footer'       => 'nullable|string|max:500',
             'signatory_title'      => 'nullable|string|max:100',
             'commission_percentage' => ['nullable','numeric','between:0,100'],
+            'auto_push_paid_invoice' => 'sometimes|boolean',
             'isp_logo'             => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:4096',
         ]);
 
         $data = $request->except(['_token', 'isp_logo']);
         $data['isp_code'] = strtolower(trim($data['isp_code']));
         $data['commission_percentage'] = $request->filled('commission_percentage') ? (float) $request->commission_percentage : 40.00;
+        $data['auto_push_paid_invoice'] = $request->boolean('auto_push_paid_invoice');
 
         // Handle Logo Upload
         if ($request->hasFile('isp_logo')) {
@@ -123,6 +125,7 @@ class IspSettingController extends Controller
             'invoice_footer'       => 'nullable|string|max:500',
             'signatory_title'      => 'nullable|string|max:100',
             'commission_percentage' => ['nullable','numeric','between:0,100'],
+            'auto_push_paid_invoice' => 'sometimes|boolean',
             'isp_logo'             => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:4096',
         ]);
 
@@ -134,6 +137,7 @@ class IspSettingController extends Controller
         $data = $request->except(['_token', '_method', 'isp_logo', 'remove_logo']);
         $data['isp_code'] = strtolower(trim($data['isp_code']));
         $data['commission_percentage'] = $request->filled('commission_percentage') ? (float) $request->commission_percentage : 40.00;
+        $data['auto_push_paid_invoice'] = $request->boolean('auto_push_paid_invoice');
 
         // Handle Logo Removal
         if ($request->has('remove_logo') && $request->remove_logo == '1') {

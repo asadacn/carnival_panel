@@ -31,11 +31,13 @@ class Isp extends Model
         'invoice_footer',
         'signatory_title',
         'commission_percentage',
+        'auto_push_paid_invoice',
         'is_default'
     ];
 
     protected $casts = [
         'is_default' => 'boolean',
+        'auto_push_paid_invoice' => 'boolean',
         'commission_percentage' => 'decimal:2',
     ];
 
