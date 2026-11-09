@@ -21,4 +21,9 @@ return [
     'settings' => 'Settings',
     'isp_settings' => 'ISP Settings',
     'daily_expenses' => 'Daily Expenses',
+    'employees_salary' => 'Employees & Salary',
+    'employees' => 'Employees',
+    'salary_sheet' => 'Salary Sheet',
+    'salary_advances' => 'Salary Advances',
+    'salary_report' => 'Salary Report',
 ];

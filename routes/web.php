@@ -138,6 +138,22 @@ Route::post('/tickets/send-telegram', [App\Http\Controllers\TicketController::cl
 
 Route::get('/technicians', TechnicianManager::class)->name('technicians');
 
+// Employees & salary
+Route::post('employees/{employee}/toggle-status', [App\Http\Controllers\EmployeeController::class, 'toggleStatus'])->name('employees.toggle-status');
+Route::resource('employees', App\Http\Controllers\EmployeeController::class);
+Route::get('salaries', [App\Http\Controllers\SalaryController::class, 'index'])->name('salaries.index');
+Route::post('salaries/generate', [App\Http\Controllers\SalaryController::class, 'generate'])->name('salaries.generate');
+Route::get('salaries/report', [App\Http\Controllers\SalaryController::class, 'report'])->name('salaries.report');
+Route::get('salaries/export', [App\Http\Controllers\SalaryController::class, 'export'])->name('salaries.export');
+Route::put('salaries/{slip}', [App\Http\Controllers\SalaryController::class, 'adjust'])->whereNumber('slip')->name('salaries.adjust');
+Route::delete('salaries/{slip}', [App\Http\Controllers\SalaryController::class, 'destroy'])->whereNumber('slip')->name('salaries.destroy');
+Route::post('salaries/{slip}/pay', [App\Http\Controllers\SalaryController::class, 'pay'])->whereNumber('slip')->name('salaries.pay');
+Route::get('salaries/{slip}/payslip', [App\Http\Controllers\SalaryController::class, 'payslip'])->whereNumber('slip')->name('salaries.payslip');
+Route::delete('salary-payments/{payment}', [App\Http\Controllers\SalaryController::class, 'destroyPayment'])->name('salary-payments.destroy');
+Route::get('salary-advances', [App\Http\Controllers\SalaryAdvanceController::class, 'index'])->name('salary-advances.index');
+Route::post('salary-advances', [App\Http\Controllers\SalaryAdvanceController::class, 'store'])->name('salary-advances.store');
+Route::delete('salary-advances/{advance}', [App\Http\Controllers\SalaryAdvanceController::class, 'destroy'])->name('salary-advances.destroy');
+
 // Due Bills Management
 Route::get('due-bills/report', [App\Http\Controllers\DueBillController::class, 'report'])->name('due-bills.report');
 Route::get('due-bills/report/export', [App\Http\Controllers\DueBillController::class, 'reportExport'])->name('due-bills.report.export');

@@ -55,6 +55,9 @@ abstract class LocalDatabaseTestCase extends TestCase
         '2025_10_11_014408_create_ticket_timelines_table',
         '2025_10_11_020800_add_performed_by_to_ticket_timelines_table',
         '2026_09_13_000000_add_assigned_at_to_tickets_table',
+        // employees & salary (salary payments / advances also write office_expenses rows)
+        '2026_09_11_000001_create_office_expenses_table',
+        '2026_11_09_000001_create_employee_salary_tables',
     ];
 
     protected static $schemaReady = false;
@@ -110,6 +113,7 @@ abstract class LocalDatabaseTestCase extends TestCase
         // Start every test from empty billing tables, whatever an earlier run left behind.
         // Rolled back with the transaction, so nothing is lost for good.
         foreach ([
+            'salary_payments', 'salary_advances', 'salary_slips', 'employees', 'office_expenses',
             'ticket_timelines', 'tickets', 'technicians', 'complain_types',
             'client_wallet_transactions', 'due_bill_payments', 'due_bills', 'sms_logs', 'sms_campaigns', 'client_comments', 'clients', 'users',
         ] as $table) {

@@ -180,6 +180,26 @@
 
         <li class="menu-header">@lang('menu.staff_collection')</li>
 
+        <li class="dropdown menu-item-featured {{ Request::is('employees*', 'salaries*', 'salary-advances*') ? 'active' : '' }}">
+            <a href="{{ route('employees.index') }}" class="nav-link has-dropdown">
+                <i class="fa fa-id-badge"></i><span>@lang('menu.employees_salary')</span>
+            </a>
+            <ul class="dropdown-menu">
+                <li class="{{ Request::is('employees*') ? 'active' : '' }}">
+                    <a class="nav-link" href="{{ route('employees.index') }}"><i class="fa fa-users"></i><span>@lang('menu.employees')</span></a>
+                </li>
+                <li class="{{ Request::is('salaries') || (Request::is('salaries/*') && !Request::is('salaries/report*')) ? 'active' : '' }}">
+                    <a class="nav-link" href="{{ route('salaries.index') }}"><i class="fa fa-money-check-alt"></i><span>@lang('menu.salary_sheet')</span></a>
+                </li>
+                <li class="{{ Request::is('salary-advances*') ? 'active' : '' }}">
+                    <a class="nav-link" href="{{ route('salary-advances.index') }}"><i class="fa fa-hand-holding-usd"></i><span>@lang('menu.salary_advances')</span></a>
+                </li>
+                <li class="{{ Request::is('salaries/report*') ? 'active' : '' }}">
+                    <a class="nav-link" href="{{ route('salaries.report') }}"><i class="fa fa-chart-bar"></i><span>@lang('menu.salary_report')</span></a>
+                </li>
+            </ul>
+        </li>
+
         <li class="menu-item-featured {{ Request::is('collectors*') ? 'active' : '' }}">
             <a href="{{ route('collectors.index') }}"><i class="fa fa-user-tie"></i><span>@lang('models/collectors.plural')</span></a>
         </li>

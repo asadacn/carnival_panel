@@ -21,4 +21,9 @@ return [
     'settings' => 'সেটিংস',
     'isp_settings' => 'আইএসপি সেটিংস',
     'daily_expenses' => 'দৈনিক ব্যয়',
+    'employees_salary' => 'কর্মচারী ও বেতন',
+    'employees' => 'কর্মচারী',
+    'salary_sheet' => 'বেতন শিট',
+    'salary_advances' => 'বেতন অগ্রিম',
+    'salary_report' => 'বেতন রিপোর্ট',
 ];
