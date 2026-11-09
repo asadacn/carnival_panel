@@ -340,6 +340,22 @@
                     @enderror
                 </div>
 
+                <!-- Extra money -> advance (shown only when amount is more than the bill needs) -->
+                <div class="form-group" id="excess-advance-group" style="display:none;">
+                    <div class="alert alert-warning mb-0" style="border-radius:10px;">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="excess_as_advance" id="excess_as_advance" value="1" {{ old('excess_as_advance') ? 'checked' : '' }}>
+                            <label class="form-check-label fw-semibold" for="excess_as_advance">
+                                Keep the extra <span id="excess-amount-text">৳0.00</span> as advance (অগ্রিম)
+                            </label>
+                        </div>
+                        <small class="d-block mt-1">
+                            The bill gets only what it needs (<span id="excess-bill-text">৳0.00</span>). The rest stays in the client's advance and is used on future bills.
+                            If this is a typing mistake, correct the amount instead.
+                        </small>
+                    </div>
+                </div>
+
                 <!-- Payment Method -->
                 <div class="form-group">
                     <label for="payment_method" class="form-label">Payment Method <span class="text-danger">*</span></label>
@@ -505,6 +521,7 @@
             success: function(response) {
                 if (response.success && response.price) {
                     document.getElementById('amount').value = response.price;
+                    toggleExcessOption();
                     console.log('✓ Package price auto-filled:', response.package_name, '=', response.price);
                 }
             },
@@ -554,7 +571,39 @@
 
         // Show the info section
         billInfo.classList.add('show');
+        toggleExcessOption();
     }
+
+    // Offer "keep the extra as advance" when the typed amount is more than the selected bill needs.
+    function toggleExcessOption() {
+        const group = document.getElementById('excess-advance-group');
+        const checkbox = document.getElementById('excess_as_advance');
+        const clientId = document.getElementById('client_id').value;
+        const billId = document.getElementById('due_bill_id').value;
+        const amount = parseFloat(document.getElementById('amount').value) || 0;
+
+        let remaining = null;
+        (billsData[clientId] || []).forEach(function (bill) {
+            if (String(bill.id) === String(billId)) {
+                remaining = Math.round((parseFloat(bill.amount) - parseFloat(bill.paid_amount)) * 100) / 100;
+            }
+        });
+
+        const extra = remaining === null ? 0 : Math.round((amount - remaining) * 100) / 100;
+
+        if (extra > 0) {
+            document.getElementById('excess-amount-text').textContent = '৳' + extra.toFixed(2);
+            document.getElementById('excess-bill-text').textContent = '৳' + remaining.toFixed(2);
+            group.style.display = 'block';
+        } else {
+            group.style.display = 'none';
+            checkbox.checked = false;
+        }
+    }
+
+    document.getElementById('amount').addEventListener('input', toggleExcessOption);
+    document.getElementById('due_bill_id').addEventListener('change', toggleExcessOption);
+    document.getElementById('client_id').addEventListener('change', toggleExcessOption);
 
     // Load bills and package price if client is pre-selected
     document.addEventListener('DOMContentLoaded', function() {

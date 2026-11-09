@@ -96,16 +96,22 @@
             <a href="{{ route('clients.closed') }}"><i class="fas fa-user-slash"></i><span>@lang('menu.closed_clients')</span></a>
         </li>
 
-        <li class="dropdown menu-item-featured {{ Request::is('due-bills*', 'due-bill-payments*') ? 'active' : '' }}">
+        <li class="dropdown menu-item-featured {{ Request::is('due-bills*', 'due-bill-payments*', 'client-wallet*') ? 'active' : '' }}">
             <a href="{{ route('due-bills.index') }}" class="nav-link has-dropdown">
                 <i class="fa fa-file-invoice-dollar"></i><span>@lang('menu.billing_collections')</span>
             </a>
             <ul class="dropdown-menu">
-                <li class="{{ Request::is('due-bills*') ? 'active' : '' }}">
+                <li class="{{ Request::is('due-bills') || (Request::is('due-bills/*') && !Request::is('due-bills/generate*', 'due-bills/report*')) ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('due-bills.index') }}"><i class="fa fa-receipt"></i><span>@lang('menu.due_bills')</span></a>
+                </li>
+                <li class="{{ Request::is('due-bills/generate*') ? 'active' : '' }}">
+                    <a class="nav-link" href="{{ route('due-bills.generate') }}"><i class="fa fa-layer-group"></i><span>@lang('menu.monthly_bills')</span></a>
                 </li>
                 <li class="{{ Request::is('due-bill-payments*') ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('due-bill-payments.index') }}"><i class="fa fa-credit-card"></i><span>@lang('menu.payments')</span></a>
+                </li>
+                <li class="{{ Request::is('client-wallet*') ? 'active' : '' }}">
+                    <a class="nav-link" href="{{ route('client-wallet.index') }}"><i class="fa fa-piggy-bank"></i><span>@lang('menu.advance_deposit')</span></a>
                 </li>
                 <li class="{{ Request::is('due-bills/report*') ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('due-bills.report') }}"><i class="fa fa-chart-bar"></i><span>@lang('menu.billing_report')</span></a>

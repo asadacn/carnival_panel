@@ -82,6 +82,10 @@
         </div>
     </div>
 
+    <!-- ===== Advance (অগ্রিম) & Security Deposit (জামানত) ===== -->
+    @include('clients.partials.wallet_cards')
+    @include('clients.partials.wallet_scripts')
+
     <!-- ===== Tabbed Interface ===== -->
     <div class="card shadow-sm border-0 modern-card">
         <div class="card-header bg-white border-0 p-0">
@@ -121,12 +125,22 @@
                         @endif
                     </button>
                 </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link tab-btn" id="wallet-tab" data-bs-toggle="tab" data-bs-target="#wallet" type="button" role="tab">
+                        <i class="fas fa-piggy-bank me-2"></i>Advance &amp; Deposit
+                    </button>
+                </li>
             </ul>
 
         </div>
 
         <div class="card-body p-0">
             <div class="tab-content" id="clientTabsContent">
+
+                <!-- ===== ADVANCE & DEPOSIT TAB ===== -->
+                <div class="tab-pane fade" id="wallet" role="tabpanel">
+                    @include('clients.partials.wallet_tab')
+                </div>
 
                 <!-- ===== OVERVIEW TAB ===== -->
                 <div class="tab-pane fade show active" id="overview" role="tabpanel">

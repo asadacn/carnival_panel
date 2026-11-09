@@ -365,6 +365,43 @@
         white-space: nowrap;
     }
 
+    a.sms-campaign:hover { color: #2563eb; text-decoration: underline; }
+
+    .sms-reason {
+        max-width: 190px;
+        margin: 4px auto 0;
+        overflow: hidden;
+        color: #b42318;
+        font-size: 0.68rem;
+        line-height: 1.35;
+        text-align: center;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+    }
+
+    .sms-campaign-card {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px 22px;
+        padding: 16px 20px;
+        border: 1px solid #e4e7ec;
+        border-radius: 14px;
+        background: #ffffff;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+    }
+    .sms-campaign-card h5 { margin: 0; font-size: 1rem; font-weight: 750; color: #101828; overflow-wrap: anywhere; }
+    .sms-campaign-card .meta { color: #667085; font-size: 0.8rem; }
+    .sms-campaign-card .main { flex: 1 1 320px; min-width: 0; }
+    .sms-campaign-bar { height: 10px; margin-top: 10px; border-radius: 6px; background: #eaecf0; overflow: hidden; }
+    .sms-campaign-bar > span { display: block; height: 100%; border-radius: 6px; background: #16a34a; }
+    .sms-campaign-bar.has-failed > span { background: #f59e0b; }
+    .sms-campaign-nums { display: flex; gap: 18px; text-align: center; }
+    .sms-campaign-nums b { display: block; font-size: 1.35rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .sms-campaign-nums small { color: #667085; text-transform: uppercase; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.05em; }
+    .sms-campaign-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
     .sms-parts {
         display: inline-flex;
         align-items: center;
@@ -594,6 +631,31 @@
             </div>
         </div>
 
+        @if(!empty($campaign))
+            <div class="sms-campaign-card mb-4">
+                <div class="main">
+                    <div class="meta"><i class="fas fa-bullhorn"></i> Bulk campaign #{{ $campaign['id'] }}</div>
+                    <h5>{{ $campaign['title'] }}</h5>
+                    <div class="meta" title="{{ $campaign['message'] }}">{{ \Illuminate\Support\Str::limit($campaign['message'], 110) }} · {{ $campaign['parts'] }} {{ \Illuminate\Support\Str::plural('part', $campaign['parts']) }} each</div>
+                    <div class="sms-campaign-bar @if($campaign['failed'] > 0) has-failed @endif"><span style="width: {{ $campaign['percent'] }}%"></span></div>
+                </div>
+                <div class="sms-campaign-nums">
+                    <div><b class="text-success">{{ number_format($campaign['sent']) }}</b><small>Sent</small></div>
+                    <div><b class="text-danger">{{ number_format($campaign['failed']) }}</b><small>Failed</small></div>
+                    <div><b class="text-warning">{{ number_format($campaign['pending']) }}</b><small>Waiting</small></div>
+                </div>
+                <div class="sms-campaign-actions">
+                    @if($campaign['pending'] > 0)
+                        <a class="btn btn-success" href="{{ route('create_bulk_sms', ['resume' => $campaign['id']]) }}"><i class="fas fa-play me-1"></i> Resume sending</a>
+                    @endif
+                    @if($campaign['failed'] > 0)
+                        <a class="btn btn-warning" href="{{ route('create_bulk_sms', ['resume' => $campaign['id'], 'retry' => 1]) }}"><i class="fas fa-redo me-1"></i> Retry {{ number_format($campaign['failed']) }} failed</a>
+                    @endif
+                    <a class="btn btn-light" href="{{ route('sms_log') }}">All messages</a>
+                </div>
+            </div>
+        @endif
+
         <div class="sms-filter-card mb-4">
             @php
                 $activeFilterCount = 0;
@@ -612,6 +674,9 @@
             </div>
             <div class="sms-filter-body">
                 <form method="GET" action="{{ route('sms_log') }}" class="row g-3 align-items-end">
+                    @if(request()->filled('campaign_id'))
+                        <input type="hidden" name="campaign_id" value="{{ (int) request('campaign_id') }}">
+                    @endif
                     <div class="col-lg-4 col-md-6">
                         <label class="sms-filter-label" for="client_search">@lang('models/sMSLOGS.labels.search_label')</label>
                         <div class="input-group sms-filter-search">
@@ -625,13 +690,14 @@
                             <option value="" @if(!request('status')) selected @endif>@lang('models/sMSLOGS.labels.all_statuses')</option>
                             <option value="sent" @if(request('status') === 'sent') selected @endif>@lang('models/sMSLOGS.labels.sent_logs')</option>
                             <option value="failed" @if(request('status') === 'failed') selected @endif>@lang('models/sMSLOGS.labels.failed_logs')</option>
+                            <option value="pending" @if(request('status') === 'pending') selected @endif>Waiting to be sent</option>
                         </select>
                     </div>
                     <div class="col-lg-2 col-md-6">
                         <label class="sms-filter-label" for="message_type">@lang('models/sMSLOGS.labels.type_label')</label>
                         <select id="message_type" name="message_type" class="form-select sms-filter-select">
                             <option value="" @if(!request('message_type')) selected @endif>@lang('models/sMSLOGS.labels.all_message_types')</option>
-                            @foreach(['single' => 'Single', 'bulk' => 'Bulk', 'bill' => 'Bill', 'bill_payment' => 'Bill payment', 'reminder' => 'Reminder'] as $messageType => $messageTypeLabel)
+                            @foreach(['single' => 'Single', 'bulk' => 'Bulk', 'bill' => 'Bill', 'bill_payment' => 'Bill payment', 'reminder' => 'Reminder', 'wallet' => 'Advance / deposit', 'ticket' => 'Ticket'] as $messageType => $messageTypeLabel)
                                 <option value="{{ $messageType }}" @if(request('message_type') === $messageType) selected @endif>{{ $messageTypeLabel }}</option>
                             @endforeach
                         </select>

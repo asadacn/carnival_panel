@@ -439,7 +439,7 @@
                     <div>
                         <div class="bill-info-item">
                             <span class="bill-info-label">Client Name:</span>
-                            <span class="bill-info-value">{{ $bill->client->name ?? '-' }}</span>
+                            <span class="bill-info-value">@if($bill->client)<a href="{{ route('due-bills.index', ['status' => 'all', 'client_id' => $bill->client_id]) }}">{{ $bill->client->name }}</a> <small class="text-muted">({{ $bill->client->username }})</small>@else - @endif</span>
                         </div>
                     </div>
                     <div>
@@ -466,6 +466,8 @@
                             <span class="bill-info-value">
                                 @if($bill->status === 'paid')
                                     <span class="status-badge paid">✓ Paid</span>
+                                @elseif($bill->is_overdue)
+                                    <span class="status-badge overdue">✕ Overdue · {{ $bill->due_date->diffInDays(now()->startOfDay()) }} days late{{ $bill->status === 'partially_paid' ? ' (part paid)' : '' }}</span>
                                 @elseif($bill->status === 'partially_paid')
                                     <span class="status-badge partially-paid">⚠ Partially Paid</span>
                                 @elseif($bill->status === 'overdue')
@@ -544,7 +546,7 @@
                                     <td><strong>৳ {{ number_format($payment->amount, 2) }}</strong></td>
                                     <td>
                                         <span class="payment-badge {{ strtolower($payment->payment_method) }}">
-                                            {{ ucfirst($payment->payment_method) }}
+                                            {{ $payment->method_label }}
                                         </span>
                                     </td>
                                     <td>{{ $payment->transaction_id ?? '—' }}</td>
@@ -566,9 +568,11 @@
             <div class="col-lg-4">
                 <div class="quick-actions-card">
                     <h5><i class="fas fa-bolt"></i> Quick Actions</h5>
-                    <a href="{{ route('due-bill-payments.create', ['bill_id' => $bill->id, 'client_id' => $bill->client_id]) }}" class="action-button btn-success">
-                        <i class="fas fa-plus-circle"></i> Add Payment
-                    </a>
+                    @if($bill->remaining_balance > 0)
+                    <button type="button" onclick="collectHere()" class="action-button btn-success">
+                        <i class="fas fa-hand-holding-usd"></i> Collect payment
+                    </button>
+                    @endif
                     <a href="{{ route('due-bills.invoice', $bill->id) }}" class="action-button btn-primary" style="background:#2563eb;">
                         <i class="fas fa-file-invoice"></i> View / Print Invoice
                     </a>
@@ -580,11 +584,9 @@
                         </button>
                     </form>
                     @endif
-                    @if($bill->remaining_balance > 0)
-                    <button onclick="markAsPaid({{ $bill->id }})" class="action-button btn-primary">
-                        <i class="fas fa-check-double"></i> Mark as Paid
-                    </button>
-                    @endif
+                    <a href="{{ route('due-bills.index', ['status' => 'all', 'client_id' => $bill->client_id]) }}" class="action-button btn-primary" style="background:#475569;">
+                        <i class="fas fa-list"></i> All bills of this client
+                    </a>
                     <button onclick="deleteBill({{ $bill->id }})" class="action-button btn-danger">
                         <i class="fas fa-trash-alt"></i> Delete Bill
                     </button>
@@ -595,54 +597,64 @@
 </div>
 
 <script>
-    function markAsPaid(billId) {
-        if(!confirm('Mark this bill as completely paid?')) return;
-        const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = `/due-bills/${billId}/mark-paid`;
-        const csrfInput = document.createElement('input');
-        csrfInput.type = 'hidden';
-        csrfInput.name = '_token';
-        csrfInput.value = '{{ csrf_token() }}';
-        form.appendChild(csrfInput);
-        document.body.appendChild(form);
-        form.submit();
+    function collectHere() {
+        DbCollect.open({{ $bill->id }}, function (data) {
+            Swal.fire({
+                icon: 'success', title: 'Payment saved', text: data.message + (data.sms_sent ? ' SMS sent.' : ''),
+                showDenyButton: true, denyButtonText: '<i class="fas fa-print me-1"></i> Print receipt', denyButtonColor: '#059669',
+                confirmButtonText: 'OK', confirmButtonColor: '#2563eb'
+            }).then(function (r) {
+                if (r.isDenied) { window.open(data.invoice_url, '_blank'); }
+                window.location.reload();
+            });
+            return true;
+        });
     }
 
     function deleteBill(billId) {
-        if(!confirm('Are you sure you want to delete this bill? This action cannot be undone.')) return;
-        $.ajax({
-            url: "{{ route('due-bills.destroy', ':id') }}".replace(':id', billId),
-            type: 'DELETE',
-            data: {
-                _token: '{{ csrf_token() }}'
-            },
-            success: function(response) {
-                alert('Bill deleted successfully.');
+        var count = {{ $bill->payments->count() }};
+        Swal.fire({
+            title: 'Delete this bill?',
+            html: @json(($bill->client->name ?? 'Client') . ' · ' . $bill->month_year)
+                + (count ? '<div class="alert alert-warning small text-start mt-2 mb-0">' + count + ' payment(s) on this bill will be deleted too. Money taken from advance or security deposit goes back to the client.</div>' : '')
+                + '<div class="small text-muted mt-2">This cannot be undone.</div>',
+            icon: 'warning', showCancelButton: true, confirmButtonText: 'Delete bill', confirmButtonColor: '#dc2626', focusCancel: true
+        }).then(function (r) {
+            if (!r.isConfirmed) { return; }
+            $.ajax({
+                url: "{{ route('due-bills.destroy', ':id') }}".replace(':id', billId),
+                type: 'POST',
+                data: { _token: '{{ csrf_token() }}', _method: 'DELETE' }
+            }).done(function () {
                 window.location.href = "{{ route('due-bills.index') }}";
-            },
-            error: function(xhr) {
-                alert('Something went wrong. Could not delete the bill.');
-            }
+            }).fail(function () {
+                Swal.fire({ icon: 'error', title: 'Could not delete the bill.' });
+            });
         });
     }
 
     function deletePayment(paymentId) {
-        if(!confirm('Delete this payment record?')) return;
-        $.ajax({
-            url: "{{ route('due-bill-payments.destroy', ':id') }}".replace(':id', paymentId),
-            type: 'DELETE',
-            data: {
-                _token: '{{ csrf_token() }}'
-            },
-            success: function(response) {
-                alert('Payment deleted successfully.');
-                window.location.reload();
-            },
-            error: function(xhr) {
-                alert('Something went wrong. Could not delete the payment.');
-            }
+        Swal.fire({
+            title: 'Delete this payment?',
+            text: 'The bill goes back to unpaid / partly paid. If it was paid from advance or deposit, that money returns to the client.',
+            icon: 'warning', showCancelButton: true, confirmButtonText: 'Delete payment', confirmButtonColor: '#dc2626', focusCancel: true
+        }).then(function (r) {
+            if (!r.isConfirmed) { return; }
+            $.ajax({
+                url: "{{ route('due-bill-payments.destroy', ':id') }}".replace(':id', paymentId),
+                type: 'POST',
+                data: { _token: '{{ csrf_token() }}', _method: 'DELETE' }
+            }).done(function (res) {
+                Swal.fire({ icon: 'success', title: 'Payment deleted', text: res.message || '' }).then(function () { window.location.reload(); });
+            }).fail(function () {
+                Swal.fire({ icon: 'error', title: 'Could not delete the payment.' });
+            });
         });
     }
 </script>
+@include('due_bills.partials.collect_modal')
+@endsection
+
+@section('scripts')
+    @include('due_bills.partials.flash')
 @endsection

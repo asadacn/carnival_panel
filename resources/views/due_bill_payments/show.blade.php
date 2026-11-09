@@ -195,7 +195,7 @@
                 <span class="payment-info-label"><i class="fas fa-credit-card"></i> Method</span>
                 <span class="payment-info-value">
                     <span class="payment-badge {{ strtolower($payment->payment_method) }}">
-                        {{ ucfirst($payment->payment_method) }}
+                        {{ $payment->method_label }}
                     </span>
                 </span>
             </div>

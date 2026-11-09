@@ -365,7 +365,7 @@
             </div>
             @foreach($byMethod as $method => $amount)
             <div class="summary-card @if($method === 'cash') cash @elseif(in_array($method, ['bkash', 'nagad'])) mobile @endif">
-                <div class="summary-label">{{ ucfirst($method) }}</div>
+                <div class="summary-label">{{ \App\Models\DueBillPayment::METHOD_LABELS[$method] ?? ucfirst($method) }}</div>
                 <div class="summary-value">৳ {{ number_format($amount, 2) }}</div>
             </div>
             @if($loop->index === 2) @break @endif
@@ -394,7 +394,7 @@
                         <td class="amount-right"><strong>৳ {{ number_format($payment->amount, 2) }}</strong></td>
                         <td>
                             <span class="method-badge method-{{ strtolower($payment->payment_method) }}">
-                                {{ ucfirst($payment->payment_method) }}
+                                {{ $payment->method_label }}
                             </span>
                         </td>
                         <td>{{ $payment->transaction_id ?? '—' }}</td>
@@ -408,7 +408,7 @@
                 <div class="method-summary-title">Payment Summary by Method</div>
                 @foreach($byMethod as $method => $amount)
                 <div class="method-item">
-                    <span class="method-name">{{ ucfirst($method) }}</span>
+                    <span class="method-name">{{ \App\Models\DueBillPayment::METHOD_LABELS[$method] ?? ucfirst($method) }}</span>
                     <span class="method-amount">৳ {{ number_format($amount, 2) }}</span>
                 </div>
                 @endforeach

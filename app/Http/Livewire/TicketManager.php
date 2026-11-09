@@ -2,461 +2,729 @@
 
 namespace App\Http\Livewire;
 
-use Livewire\Component;
-use App\Models\Ticket;
 use App\Models\Client;
-use App\Models\Technician;
 use App\Models\ComplainType;
+use App\Models\Technician;
+use App\Models\Ticket;
 use App\Models\TicketTimeline;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
+use App\Services\TicketNotifier;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Livewire\Component;
 use Livewire\WithPagination;
 
+/**
+ * Ticket operations screen: find a ticket fast, open one in a few clicks, assign, note, close, reopen.
+ *
+ * Every action answers with a toast (instead of a banner at the top of the page) and warns when
+ * the client SMS or a Telegram message could not be delivered.
+ */
 class TicketManager extends Component
 {
     use WithPagination;
+
     protected $paginationTheme = 'bootstrap';
 
-    public $clients = [], $complain_types, $technicians;
-    public $selectedClient, $complain_type_id, $description, $priority = 'low', $technician_id;
-    public $search = '';
+    public const STATUS_FILTERS = ['active', 'all', 'pending', 'progress', 'unassigned', 'overdue', 'closed'];
+    public const SORTS = ['newest', 'oldest', 'priority'];
+    public const PER_PAGE = [10, 15, 25, 50];
+
+    // ── List controls (kept in the URL: refresh, bookmark and share keep the same view) ──
+    public $q = '';
+    public $status = 'active';
+    public $priorityFilter = '';
+    public $technicianFilter = '';   // '' = anyone, 'none' = unassigned, otherwise a technician id
+    public $typeFilter = '';
+    public $sort = 'newest';
+    public $perPage = 15;
+    public $autoRefresh = false;
+
+    protected $queryString = [
+        'q'                => ['except' => ''],
+        'status'           => ['except' => 'active'],
+        'priorityFilter'   => ['except' => '', 'as' => 'priority'],
+        'technicianFilter' => ['except' => '', 'as' => 'tech'],
+        'typeFilter'       => ['except' => '', 'as' => 'type'],
+        'sort'             => ['except' => 'newest'],
+        'perPage'          => ['except' => 15],
+    ];
+
+    // ── New ticket form ──
     public $showCreateForm = false;
+    public $clientSearch = '';
+    public $selectedClient = null;
+    public $complain_type_id = '';
+    public $priority = 'medium';
+    public $description = '';
+    public $new_technician_id = '';
 
-    // Technician assignment mapping for the ticket list and comment storage
-    public $technician_map = [];
-
-    // Message control
+    // ── Notifications: apply to every action on this screen ──
     public $send_sms = true;
     public $send_telegram = true;
 
-    // --- ADDED FOR DASHBOARD COUNTS AND FILTERING ---
-    public $ticketCounts = [
-        'pending' => 0,
-        'progress' => 0,
-        'closed' => 0,
+    // ── Per-ticket inline state (all keyed by ticket id) ──
+    public $assign = [];        // technician picked in the assign box
+    public $reassigning = [];   // "Change technician" box is open
+    public $notes = [];         // text typed in the note box
+    public $expanded = [];      // history panel is open
+    public $highlight = null;   // ticket that was just changed: flash it once
+
+    protected $validationAttributes = [
+        'selectedClient'    => 'client',
+        'complain_type_id'  => 'complain type',
+        'new_technician_id' => 'technician',
     ];
-    public $filterTicketId = '';
-    public $filterStatus = 'all'; // Default to 'all'
-    // ------------------------------------------------
-
-    // --- CHART DATA ---
-    public $complainTypeStats = [];
-    // ------------------
-
-    public $autoOpenModal = false;
 
     public function mount()
     {
-        $this->complain_types = ComplainType::orderBy('name')->get(['id', 'name']);
-        $this->technicians = Technician::where('status', 'active')->get(['id', 'name', 'phone', 'telegram_id']);
+        $this->normalizeFilters();
 
-        // Pre-fill client if arriving from clients list "Open Ticket" shortcut
-        $clientId   = request()->query('client_id');
-        $clientName = request()->query('client_name');
-        if ($clientId) {
-            $client = Client::find($clientId);
-            if ($client) {
-                $this->selectedClient = $client->id;
-                $this->search         = $client->name;
-                $this->autoOpenModal  = true;
-                $this->showCreateForm = true;
+        // "Open Ticket" shortcut from the clients list pre-fills the client
+        $clientId = request()->query('client_id');
+        if ($clientId && ($client = Client::find($clientId))) {
+            $this->selectedClient = $client->id;
+            $this->clientSearch = $client->name;
+            $this->showCreateForm = true;
+        }
+    }
+
+    // ── Filters ───────────────────────────────────────────────────────────────
+
+    public function updated($name)
+    {
+        if (in_array($name, ['q', 'status', 'priorityFilter', 'technicianFilter', 'typeFilter', 'sort', 'perPage'], true)) {
+            $this->normalizeFilters();
+            $this->resetPage();
+        }
+    }
+
+    public function updatedClientSearch()
+    {
+        // Typing again after picking a client means "I want a different client"
+        if ($this->selectedClient) {
+            $selected = Client::find($this->selectedClient);
+
+            if (!$selected || $selected->name !== $this->clientSearch) {
+                $this->selectedClient = null;
             }
         }
     }
 
-    // Client search
-    public function updatedSearch()
+    public function setStatus($status)
     {
-        $this->clients = Client::where('name', 'like', '%' . $this->search . '%')
-            ->orWhere('contact', 'like', '%' . $this->search . '%')
-            ->orWhere('username', 'like', '%' . $this->search . '%')
-            ->limit(10)
-            ->get();
-    }
-
-    // Reset pagination when search term changes
-    public function updatedSearchTerm()
-    {
+        $this->status = $status;
+        $this->normalizeFilters();
         $this->resetPage();
     }
 
-    // --- ADDED: Reset pagination when filters change ---
-    public function updatedFilterStatus()
-    {
-        $this->resetPage();
-    }
-
-    public function updatedFilterTicketId()
-    {
-        $this->resetPage();
-    }
-
-    // Resets both filters when called from the Blade button
     public function resetFilters()
     {
-        $this->reset(['filterStatus', 'filterTicketId']);
+        $this->q = '';
+        $this->status = 'active';
+        $this->priorityFilter = '';
+        $this->technicianFilter = '';
+        $this->typeFilter = '';
+        $this->sort = 'newest';
         $this->resetPage();
     }
+
+    /** Jump to one ticket (used by the "this client already has an open ticket" notice). */
+    public function focusTicket($ticketId)
+    {
+        $this->resetFilters();
+        $this->status = 'all';
+        $this->q = (string) (int) $ticketId;
+        $this->showCreateForm = false;
+        $this->highlight = (int) $ticketId;
+    }
+
+    protected function normalizeFilters(): void
+    {
+        $this->status = in_array($this->status, self::STATUS_FILTERS, true) ? $this->status : 'active';
+        $this->sort = in_array($this->sort, self::SORTS, true) ? $this->sort : 'newest';
+        $this->perPage = in_array((int) $this->perPage, self::PER_PAGE, true) ? (int) $this->perPage : 15;
+        $this->priorityFilter = in_array($this->priorityFilter, Ticket::PRIORITIES, true) ? $this->priorityFilter : '';
+        $this->technicianFilter = ($this->technicianFilter === 'none' || ctype_digit((string) $this->technicianFilter))
+            ? (string) $this->technicianFilter : '';
+        $this->typeFilter = ctype_digit((string) $this->typeFilter) ? (string) $this->typeFilter : '';
+        $this->q = mb_substr(trim((string) $this->q), 0, 100);
+    }
+
+    // ── New ticket ────────────────────────────────────────────────────────────
 
     public function toggleCreateForm()
     {
         $this->showCreateForm = !$this->showCreateForm;
-    }
-    // ----------------------------------------------------
 
-    // Ticket submit
+        if ($this->showCreateForm) {
+            $this->dispatchBrowserEvent('tk-focus', ['id' => $this->selectedClient ? 'tkType' : 'tkClientSearch']);
+        }
+    }
+
+    public function selectClient($clientId)
+    {
+        $client = Client::find($clientId);
+
+        if (!$client) {
+            return;
+        }
+
+        $this->selectedClient = $client->id;
+        $this->clientSearch = $client->name;
+        $this->dispatchBrowserEvent('tk-focus', ['id' => 'tkType']);
+    }
+
+    public function clearClient()
+    {
+        $this->selectedClient = null;
+        $this->clientSearch = '';
+        $this->dispatchBrowserEvent('tk-focus', ['id' => 'tkClientSearch']);
+    }
+
+    public function resetForm()
+    {
+        $this->reset(['clientSearch', 'selectedClient', 'complain_type_id', 'description', 'new_technician_id']);
+        $this->priority = 'medium';
+        $this->resetValidation();
+    }
+
     public function submitTicket()
     {
         $this->validate([
-            'selectedClient' => 'required',
-            'complain_type_id' => 'required',
-            'description' => 'nullable|string',
+            'selectedClient'    => 'required|exists:clients,id,deleted_at,NULL',
+            'complain_type_id'  => 'required|exists:complain_types,id',
+            'priority'          => 'required|in:low,medium,high',
+            'description'       => 'nullable|string|max:2000',
+            'new_technician_id' => 'nullable|exists:technicians,id',
+        ], [
+            'selectedClient.required' => 'Please search for the client and pick one from the list.',
+            'selectedClient.exists'   => 'This client no longer exists.',
+            'complain_type_id.required' => 'Please choose what the complaint is about.',
         ]);
 
         $client = Client::find($this->selectedClient);
 
-        if (!$client) {
-            session()->flash('error', 'Client not found.');
-            return;
+        $technician = null;
+        if ($this->new_technician_id !== '' && $this->new_technician_id !== null) {
+            $technician = Technician::where('status', 'active')->find($this->new_technician_id);
+
+            if (!$technician) {
+                $this->addError('new_technician_id', 'This technician is not active. Please pick another one.');
+
+                return;
+            }
         }
 
         $ticket = Ticket::create([
-            'client_id' => $client->id,
+            'client_id'        => $client->id,
             'complain_type_id' => $this->complain_type_id,
-            'description' => $this->description ?? '',
-            'priority' => $this->priority,
-            'status' => 'pending',
+            'description'      => trim((string) $this->description),
+            'priority'         => $this->priority,
+            'status'           => 'pending',
+            'opened_at'        => now(),
         ]);
+        $ticket->load('complainType');
+        $ticket->setRelation('client', $client);
 
-        // 1. Create Timeline entry for ticket creation
-        TicketTimeline::create([
-            'ticket_id' => $ticket->id,
-            'action' => 'Ticket Created',
-            'performed_by' => auth()->check() ? auth()->user()->name : 'Manager',
-            'note' => $this->description ? Str::limit($this->description, 200) : 'No details provided',
-        ]);
+        $ticket->log(
+            'Ticket Created',
+            $ticket->description !== '' ? Str::limit($ticket->description, 200) : 'No details provided'
+        );
 
-        // 2. Send SMS to client
-        if ($this->send_sms) {
-            $this->sendSMS($client->contact, "আপনার অভিযোগ (#{$ticket->id}) গ্রহণ করা হয়েছে। শীঘ্রই সমাধান করা হবে।");
+        $problems = [];
+
+        if ($technician) {
+            // Created and assigned in one go: the client gets one SMS (with technician + ETA), not two.
+            $this->assignNow($ticket, $technician, $problems);
+        } else {
+            $this->smsClient($client, $this->notifier()->receivedSms($ticket), $problems);
         }
 
-        // 3. Send Telegram notification to the main group
         if ($this->send_telegram) {
-            try {
-                $complainType = ComplainType::find($this->complain_type_id)->name ?? 'N/A';
-                $text = "🔔 নতুন টিকেট তৈরি হয়েছে!\n\n📄 টিকেট ID: {$ticket->id}\n👤ক্লায়েন্ট আইডি: {$client->username}\n ক্লায়েন্ট: {$client->name}\n🏠ঠিকানাঃ {$client->address}\n📞 {$client->contact}\n⚙️ ধরন: {$complainType}\n🔥 Priority: " . ucfirst($ticket->priority) . "\n📝 বর্ণনা: " . Str::limit($ticket->description, 100);
-                $groupChatId = config('services.telegram.group_chat_id');
-                if ($groupChatId) {
-                    $this->sendTelegram($text, $groupChatId);
-                } else {
-                    Log::warning('Telegram group send skipped: missing TELEGRAM_GROUP_CHAT_ID');
-                }
-            } catch (\Throwable $e) {
-                Log::warning('Telegram group send error during ticket creation: ' . $e->getMessage(), [
-                    'ticket_id' => $ticket->id,
-                    'client_id' => $client->id,
-                ]);
+            $sent = $this->notifier()->telegramGroup($this->notifier()->groupText($ticket, $client));
+
+            if ($sent === false) {
+                $problems[] = 'the Telegram group message failed';
+            } elseif ($sent === null) {
+                $problems[] = 'the Telegram group is not configured';
             }
         }
 
-        $this->reset(['complain_type_id', 'description', 'priority', 'selectedClient', 'search']);
-        $this->showCreateForm = false;
-        session()->flash('success', 'Ticket created successfully!');
-        $this->resetPage();
+        $share = $this->sharePayload($ticket);
 
-        // Dispatch event with ticket details for the share popup (Livewire v2: emit with named args)
-        $complainType = ComplainType::find($ticket->complain_type_id)->name ?? 'N/A';
-        $this->emit('ticket-created',
-            $ticket->id,
-            $client->name,
-            $client->username,
-            $client->contact,
-            $client->address,
-            $complainType,
-            ucfirst($ticket->priority),
-            Str::limit($ticket->description, 120)
+        $this->resetForm();
+        $this->showCreateForm = false;
+        $this->resetFilters();   // so the new ticket is visible
+        $this->highlight = $ticket->id;
+
+        $this->toastResult(
+            "Ticket #{$ticket->id} created" . ($technician ? " and assigned to {$technician->name}" : ''),
+            $problems
         );
+        $this->dispatchBrowserEvent('ticket-created', $share);
     }
 
-    // Assign technician
+    // ── Working on a ticket ───────────────────────────────────────────────────
+
+    public function startReassign($ticketId)
+    {
+        $this->reassigning[$ticketId] = true;
+    }
+
+    public function cancelReassign($ticketId)
+    {
+        unset($this->reassigning[$ticketId], $this->assign[$ticketId]);
+    }
+
     public function assignTechnician($ticketId)
     {
-        $techId = $this->technician_map[$ticketId] ?? null;
+        $technicianId = $this->assign[$ticketId] ?? null;
 
-        if (!$techId) {
-            session()->flash('error', 'Please select a technician first.');
+        if (!$technicianId) {
+            $this->toast('warning', 'Please select a technician first.');
+
+            return;
+        }
+
+        $ticket = $this->findTicket($ticketId);
+        if (!$ticket) {
+            return;
+        }
+        if ($ticket->is_closed) {
+            $this->toast('warning', "Ticket #{$ticket->id} is closed. Reopen it before assigning.");
+
+            return;
+        }
+
+        $technician = Technician::where('status', 'active')->find($technicianId);
+        if (!$technician) {
+            $this->toast('error', 'That technician is not available. Please pick another one.');
+
+            return;
+        }
+
+        if ($ticket->technician_id === $technician->id && in_array($ticket->status, Ticket::STATUS_GROUPS['progress'], true)) {
+            $this->cancelReassign($ticketId);
+            $this->toast('info', "Ticket #{$ticket->id} is already assigned to {$technician->name}.");
+
+            return;
+        }
+
+        $problems = [];
+        $this->assignNow($ticket, $technician, $problems);
+
+        $this->cancelReassign($ticketId);
+        $this->highlight = $ticket->id;
+        $this->toastResult("Ticket #{$ticket->id} assigned to {$technician->name}", $problems);
+    }
+
+    public function closeTicket($ticketId, $note = '')
+    {
+        $ticket = $this->findTicket($ticketId);
+        if (!$ticket) {
+            return;
+        }
+        if ($ticket->is_closed) {
+            $this->toast('info', "Ticket #{$ticket->id} is already closed.");
+
+            return;
+        }
+
+        $previous = $ticket->status;
+        $ticket->forceFill(['status' => 'closed', 'closed_at' => now()])->save();
+
+        $note = trim((string) $note);
+        $ticket->log('Closed', $note !== '' ? Str::limit($note, 500) : "Status changed from {$previous} to closed.");
+
+        $problems = [];
+        if ($ticket->client) {
+            $this->smsClient($ticket->client, $this->notifier()->closedSms($ticket), $problems);
+        }
+
+        $this->highlight = $ticket->id;
+        $this->toastResult("Ticket #{$ticket->id} closed", $problems);
+    }
+
+    public function reopenTicket($ticketId)
+    {
+        $ticket = $this->findTicket($ticketId);
+        if (!$ticket) {
+            return;
+        }
+        if (!$ticket->is_closed) {
+            $this->toast('info', "Ticket #{$ticket->id} is not closed.");
+
+            return;
+        }
+
+        $status = $ticket->technician_id ? 'in_progress' : 'pending';
+
+        $ticket->forceFill([
+            'status'      => $status,
+            'closed_at'   => null,
+            // the technician's clock starts again from now
+            'assigned_at' => $ticket->technician_id ? now() : $ticket->assigned_at,
+        ])->save();
+
+        $ticket->log('Reopened', 'Ticket reopened (now ' . str_replace('_', ' ', $status) . ').');
+
+        $this->highlight = $ticket->id;
+        $this->toast('success', "Ticket #{$ticket->id} reopened.");
+    }
+
+    public function toggleTimeline($ticketId)
+    {
+        if (!empty($this->expanded[$ticketId])) {
+            unset($this->expanded[$ticketId]);
+        } else {
+            $this->expanded[$ticketId] = true;
+        }
+    }
+
+    public function addNote($ticketId)
+    {
+        $text = trim((string) ($this->notes[$ticketId] ?? ''));
+
+        if ($text === '') {
+            $this->toast('warning', 'Please write a note first.');
+
+            return;
+        }
+        if (mb_strlen($text) > 1000) {
+            $this->toast('warning', 'The note is too long (1000 characters at most).');
+
             return;
         }
 
         $ticket = Ticket::find($ticketId);
         if (!$ticket) {
-            session()->flash('error', 'Ticket not found.');
+            $this->toast('error', 'Ticket not found (it may have been deleted).');
+
             return;
         }
 
-        $technician = Technician::find($techId);
-        $client = $ticket->client;
+        $ticket->log('Comment Added', $text);
 
-        $oldTechnicianName = $ticket->technician ? $ticket->technician->name : 'None';
-
-        $ticket->technician_id = $technician->id;
-        $ticket->status = 'in_progress';
-        $ticket->assigned_at = now();
-        $ticket->save();
-
-        if ($ticket->priority == 'high') {
-            $eta = '১ ঘন্টার মধ্যে';
-        } elseif ($ticket->priority == 'medium') {
-            $eta = '১.৫ ঘন্টার মধ্যে';
-        } else {
-            $eta = '২ ঘন্টার মধ্যে';
-        }
-
-        // 1. Create Timeline entry for assignment
-        TicketTimeline::create([
-            'ticket_id' => $ticket->id,
-            'action' => 'Assigned',
-            'performed_by' => auth()->check() ? auth()->user()->name : 'Manager',
-            'note' => "Technician assigned: {$technician->name}. Status set to assigned. ETA: {$eta}. (Previously: {$oldTechnicianName})",
-        ]);
-
-        // 2. Send SMS to client
-        if ($this->send_sms) {
-            $msg = "আপনার টিকেট (#{$ticket->id}) {$eta} সমাধান করা হবে।\n👨‍🔧 টেকনিশিয়ান: {$technician->name}\n📞 {$technician->phone}";
-            $this->sendSMS($client->contact, $msg);
-        }
-
-        // 3. Send Telegram to Tech (if telegram_id exists)
-        if ($this->send_telegram && $technician->telegram_id) {
-            $complainType = $ticket->complainType?->name ?? 'N/A';
-            $text_to_tech = "🛠 আপনাকে একটি নতুন টিকেট অ্যাসাইন করা হয়েছে!\n\n📄টিকেট ID: {$ticket->id}\n👤ক্লায়েন্ট আইডি: {$client->username}\n👤 ক্লায়েন্ট: {$client->name}\n🏠 ঠিকানাঃ {$client->address}\n📞 {$client->contact}\n⚙️ ধরন: {$complainType}\n🔥 Priority: " . ucfirst($ticket->priority) . "\n📝 বর্ণনা: " . Str::limit($ticket->description, 120) . "\n⏱ ETA: {$eta}";
-            $this->sendTelegram($text_to_tech, $technician->telegram_id);
-        }
-
-
-        unset($this->technician_map[$ticketId]);
-        session()->flash('success', 'Technician assigned successfully!');
-        $this->resetPage();
+        unset($this->notes[$ticketId]);
+        $this->expanded[$ticketId] = true;
+        $this->toast('success', "Note added to ticket #{$ticket->id}.");
     }
 
-    // Update status
-    public function updateStatus($ticketId, $status)
-    {
-        $ticket = Ticket::find($ticketId);
-        if (!$ticket) return;
-
-        $oldStatus = $ticket->status;
-
-        $ticket->status = $status;
-        $ticket->save();
-
-        // 1. Create Timeline entry for status update
-        TicketTimeline::create([
-            'ticket_id' => $ticket->id,
-            'action' => 'Status Change',
-            'performed_by' => auth()->check() ? auth()->user()->name : 'Manager',
-            'note' => "Status changed from {$oldStatus} to {$status}.",
-        ]);
-
-        // 2. Send SMS to client on closure
-        if ($status == 'closed' && $this->send_sms) {
-            $this->sendSMS($ticket->client->contact, "আপনার টিকেট (#{$ticket->id}) সমাধান সম্পন্ন হয়েছে। ধন্যবাদ!");
-        }
-
-        session()->flash('success', 'Status updated successfully!');
-        $this->resetPage();
-    }
-
-    // Quick Comment
-    public function quickComment($ticketId)
-    {
-        $comment = $this->technician_map['comment-' . $ticketId] ?? null;
-
-        if (!$comment) {
-            session()->flash('error', 'Please write a comment first.');
-            return;
-        }
-
-        $ticket = Ticket::find($ticketId);
-        if (!$ticket) return;
-
-        // Create Timeline entry for comment
-        TicketTimeline::create([
-            'ticket_id' => $ticket->id,
-            'action' => 'Comment Added',
-            'performed_by' => auth()->check() ? auth()->user()->name : 'Manager',
-            'note' => $comment,
-        ]);
-
-        // Clear the comment text
-        unset($this->technician_map['comment-' . $ticketId]);
-        session()->flash('success', 'Comment added to timeline!');
-        $this->resetPage();
-    }
-
-    /**
-     * Delete Ticket
-     * @param int $ticketId
-     */
     public function deleteTicket($ticketId)
     {
-        $ticket = Ticket::find($ticketId);
+        $ticket = Ticket::with('client')->find($ticketId);
 
         if (!$ticket) {
-            session()->flash('error', 'টিকেটটি খুঁজে পাওয়া যায়নি।');
+            $this->toast('error', 'Ticket not found (it may already be deleted).');
+
             return;
         }
 
-        // Before deleting the ticket, log the action in the timeline
-        TicketTimeline::create([
+        // The ticket's history is deleted with it, so the record of who deleted what goes to the log.
+        Log::info('Ticket deleted from the ticket screen', [
             'ticket_id' => $ticket->id,
-            'action' => 'Ticket Deleted',
-            'performed_by' => auth()->check() ? auth()->user()->name : 'Manager',
-            'note' => "টিকেট #{$ticket->id} (ক্লায়েন্ট: {$ticket->client->name}) ম্যানুয়ালি ডিলিট করা হয়েছে।",
+            'client'    => $ticket->client ? $ticket->client->name : null,
+            'status'    => $ticket->status,
+            'by'        => auth()->check() ? auth()->user()->name : 'Manager',
         ]);
 
-        // Delete the ticket
         $ticket->delete();
 
-        session()->flash('success', "টিকেট #{$ticketId} সফলভাবে মুছে ফেলা হয়েছে। 🗑️");
-        $this->resetPage();
+        unset($this->expanded[$ticketId], $this->assign[$ticketId], $this->notes[$ticketId], $this->reassigning[$ticketId]);
+        $this->toast('success', "Ticket #{$ticketId} deleted.");
     }
 
+    // ── Internals ─────────────────────────────────────────────────────────────
 
-    function sendSMS($contacts, $message, $type = 'unicode')
+    /** Assign + status + history + the messages. $problems collects what could not be delivered. */
+    protected function assignNow(Ticket $ticket, Technician $technician, array &$problems): void
     {
-        $api_key = config('services.mram.api_key');
-        $senderid = config('services.mram.sender_id');
+        $previous = $ticket->technician;
 
-        if ($contacts instanceof \Illuminate\Support\Collection) {
-            $contacts = $contacts->toArray();
+        $ticket->forceFill([
+            'technician_id' => $technician->id,
+            'status'        => 'in_progress',
+            'assigned_at'   => now(),
+            'closed_at'     => null,
+        ])->save();
+        $ticket->setRelation('technician', $technician);
+
+        $changed = $previous && $previous->id !== $technician->id;
+        $note = "Technician assigned: {$technician->name}. ETA: {$ticket->eta_label}."
+            . ($changed ? " (Previously: {$previous->name})" : '');
+        $ticket->log($changed ? 'Reassigned' : 'Assigned', $note);
+
+        $client = $ticket->client;
+
+        if ($client) {
+            $this->smsClient($client, $this->notifier()->assignedSms($ticket, $technician), $problems);
         }
 
-        if (is_string($contacts)) {
-            $contacts = [$contacts];
-        }
+        if ($this->send_telegram && $client) {
+            $sent = $this->notifier()->telegramTechnician($technician, $this->notifier()->technicianText($ticket, $client));
 
-        $contacts = array_map(function ($number) {
-            $number = preg_replace('/\D/', '', $number);
-            return str_starts_with($number, '88') ? $number : '88' . $number;
-        }, $contacts);
-
-        $contacts = implode('+', $contacts);
-
-        try {
-            $response = Http::asForm()->post("https://sms.mram.com.bd/smsapi", [
-                "api_key" => $api_key,
-                "type" => $type,
-                "contacts" => $contacts,
-                "senderid" => $senderid,
-                "msg" => $message,
-            ]);
-
-            $body = $response->body();
-
-            if (strpos($body, 'Error') !== false) {
-                Log::error("SMS send error for contacts: {$contacts}. Response: {$body}");
-                return false;
+            if ($sent === false) {
+                $problems[] = "the Telegram message to {$technician->name} failed";
+            } elseif ($sent === null) {
+                $problems[] = "{$technician->name} has no Telegram ID, so call or WhatsApp them";
             }
-
-            return true;
-
-        } catch (\Exception $e) {
-            Log::error("SMS API Exception: " . $e->getMessage());
-            return false;
         }
     }
 
-    protected function sendTelegram($message, $recipientChatId = null)
+    protected function smsClient(Client $client, string $message, array &$problems): void
     {
-        try {
-            $botToken = config('services.telegram.bot_token');
-            $chatId = $recipientChatId ?: config('services.telegram.group_chat_id') ?: config('services.telegram.chat_id');
-
-            if (!$botToken || !$chatId) {
-                Log::warning('Telegram send skipped: missing bot token or chat ID');
-                return false;
-            }
-
-            $response = Http::timeout(10)
-                ->acceptJson()
-                ->post("https://api.telegram.org/bot{$botToken}/sendMessage", [
-                    'chat_id' => $chatId,
-                    'text' => $message,
-                ]);
-
-            $result = $response->json();
-
-            if ($response->successful() && ($result['ok'] ?? false)) {
-                Log::info('Telegram message sent successfully', [
-                    'chat_id' => $chatId,
-                    'message_length' => strlen($message),
-                ]);
-                return true;
-            }
-
-            Log::warning('Telegram send failed', [
-                'chat_id' => $chatId,
-                'response' => $result,
-                'status' => $response->status(),
-            ]);
-            return false;
-        } catch (\Throwable $e) {
-            Log::warning('Telegram send failed: ' . $e->getMessage(), [
-                'chat_id' => $recipientChatId ?: config('services.telegram.group_chat_id') ?: config('services.telegram.chat_id'),
-            ]);
-            return false;
+        if (!$this->send_sms) {
+            return;
         }
+
+        $sent = $this->notifier()->sms($client, $message);
+
+        if ($sent === null) {
+            $problems[] = 'the client has no phone number, so no SMS was sent';
+        } elseif ($sent === false) {
+            $problems[] = 'the SMS to the client failed';
+        }
+    }
+
+    protected function findTicket($ticketId): ?Ticket
+    {
+        $ticket = Ticket::with(['client', 'technician', 'complainType'])->find($ticketId);
+
+        if (!$ticket) {
+            $this->toast('error', 'Ticket not found (it may have been deleted).');
+        }
+
+        return $ticket;
+    }
+
+    protected function notifier(): TicketNotifier
+    {
+        return app(TicketNotifier::class);
+    }
+
+    protected function toast(string $type, string $message): void
+    {
+        $this->dispatchBrowserEvent('tk-toast', ['type' => $type, 'message' => $message]);
+    }
+
+    /** Green toast when everything went through, amber one that lists what did not. */
+    protected function toastResult(string $message, array $problems): void
+    {
+        if (!$problems) {
+            $this->toast('success', $message . '.');
+
+            return;
+        }
+
+        $this->toast('warning', $message . ', but ' . implode('; ', array_unique($problems)) . '.');
+    }
+
+    /** Everything the share popup / copy / WhatsApp / Telegram needs about a ticket. */
+    protected function sharePayload(Ticket $ticket): array
+    {
+        $client = $ticket->client;
+        $technician = $ticket->technician;
+
+        return [
+            'id'          => $ticket->id,
+            'client'      => $client ? $client->name : '',
+            'username'    => $client ? $client->username : '',
+            'contact'     => $client ? (string) $client->contact : '',
+            'address'     => $client ? (string) $client->address : '',
+            'type'        => $ticket->complainType ? $ticket->complainType->name : 'N/A',
+            'priority'    => ucfirst($ticket->priority),
+            'status'      => ucfirst(str_replace('_', ' ', $ticket->status)),
+            'description' => Str::limit((string) $ticket->description, 160),
+            'technician'  => $technician ? $technician->name : '',
+            'techPhone'   => $technician ? (string) ($technician->whatsapp_number ?: $technician->phone) : '',
+        ];
+    }
+
+    // ── Queries ───────────────────────────────────────────────────────────────
+
+    protected function ticketQuery()
+    {
+        $query = Ticket::query()->with(['client', 'technician', 'complainType'])->withCount('timeline');
+
+        switch ($this->status) {
+            case 'active':
+                $query->active();
+                break;
+            case 'pending':
+            case 'progress':
+            case 'closed':
+                $query->inGroup($this->status);
+                break;
+            case 'unassigned':
+                $query->active()->whereNull('technician_id');
+                break;
+            case 'overdue':
+                $query->overdue();
+                break;
+            // 'all': no restriction
+        }
+
+        if ($this->priorityFilter !== '') {
+            $query->where('priority', $this->priorityFilter);
+        }
+
+        if ($this->technicianFilter === 'none') {
+            $query->whereNull('technician_id');
+        } elseif ($this->technicianFilter !== '') {
+            $query->where('technician_id', (int) $this->technicianFilter);
+        }
+
+        if ($this->typeFilter !== '') {
+            $query->where('complain_type_id', (int) $this->typeFilter);
+        }
+
+        $term = trim($this->q);
+        if ($term !== '') {
+            $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term) . '%';
+
+            // tickets are displayed as "#12", so "#12" must find ticket 12 as well as plain "12"
+            $number = ltrim($term, "# \t");
+
+            $query->where(function ($w) use ($number, $like) {
+                if ($number !== '' && ctype_digit($number)) {
+                    $w->orWhere('tickets.id', (int) $number);
+                }
+
+                $w->orWhere('tickets.description', 'like', $like)
+                    ->orWhereHas('client', function ($c) use ($like) {
+                        $c->where(function ($x) use ($like) {
+                            $x->where('name', 'like', $like)
+                                ->orWhere('username', 'like', $like)
+                                ->orWhere('contact', 'like', $like)
+                                ->orWhere('secondary_contact', 'like', $like);
+                        });
+                    });
+            });
+        }
+
+        switch ($this->sort) {
+            case 'oldest':
+                $query->orderBy('tickets.created_at')->orderBy('tickets.id');
+                break;
+            case 'priority':
+                // high first, and within a priority the one that has waited longest
+                $query->orderByRaw("CASE tickets.priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END")
+                    ->orderBy('tickets.created_at')
+                    ->orderBy('tickets.id');
+                break;
+            default:
+                $query->orderByDesc('tickets.created_at')->orderByDesc('tickets.id');
+        }
+
+        return $query;
+    }
+
+    /** Numbers on the status chips. */
+    protected function counts(): array
+    {
+        $in = function (array $statuses) {
+            return "'" . implode("','", $statuses) . "'";
+        };
+        $closed = $in(Ticket::STATUS_GROUPS['closed']);
+        $progress = $in(Ticket::STATUS_GROUPS['progress']);
+
+        $row = Ticket::query()->selectRaw(
+            "COUNT(*) AS total,
+             SUM(CASE WHEN status IN ({$closed}) THEN 0 ELSE 1 END) AS active,
+             SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
+             SUM(CASE WHEN status IN ({$progress}) THEN 1 ELSE 0 END) AS progress,
+             SUM(CASE WHEN status IN ({$closed}) THEN 1 ELSE 0 END) AS closed,
+             SUM(CASE WHEN status NOT IN ({$closed}) AND technician_id IS NULL THEN 1 ELSE 0 END) AS unassigned"
+        )->first();
+
+        return [
+            'all'        => (int) $row->total,
+            'active'     => (int) $row->active,
+            'pending'    => (int) $row->pending,
+            'progress'   => (int) $row->progress,
+            'closed'     => (int) $row->closed,
+            'unassigned' => (int) $row->unassigned,
+            'overdue'    => Ticket::overdue()->count(),
+        ];
     }
 
     public function render()
     {
-        // 1. Calculate Counts (For Dashboard Cards)
-        $this->ticketCounts['pending'] = Ticket::where('status', 'pending')->count();
-        $this->ticketCounts['closed'] = Ticket::where('status', 'closed')->count();
-        // Progress includes 'open', 'assigned', and 'in_progress'
-        $this->ticketCounts['progress'] = Ticket::whereIn('status', ['open', 'assigned', 'in_progress'])->count();
+        $this->normalizeFilters();
 
-        // --- CHART DATA ---
-        // Tickets grouped by Complain Type (Category)
-        $this->complainTypeStats = ComplainType::withCount('tickets')
-            ->orderByDesc('tickets_count')
-            ->get()
-            ->map(fn($t) => ['label' => $t->name, 'count' => $t->tickets_count])
-            ->toArray();
-        // -------------------
+        $tickets = $this->ticketQuery()->paginate($this->perPage);
+        $ticketIds = $tickets->getCollection()->pluck('id')->all();
 
-        // 2. Start Query
-        $query = Ticket::with(['client', 'technician', 'complainType']);
+        // Clients with 2+ tickets in the last 30 days: repeat problem, worth a closer look
+        $repeat = $tickets->count()
+            ? Ticket::whereIn('client_id', $tickets->getCollection()->pluck('client_id')->unique()->all())
+                ->where('created_at', '>=', now()->subDays(30))
+                ->groupBy('client_id')
+                ->selectRaw('client_id, COUNT(*) AS c')
+                ->pluck('c', 'client_id')
+            : collect();
 
-        // --- APPLY FILTERS ---
+        // History is only loaded for the panels that are open
+        $openPanels = array_keys(array_filter($this->expanded));
+        $timelines = $openPanels
+            ? TicketTimeline::whereIn('ticket_id', array_intersect($openPanels, $ticketIds))->orderByDesc('id')->get()->groupBy('ticket_id')
+            : collect();
 
-        // Filter by Status (MODIFIED LOGIC for 'progress')
-        if (!empty($this->filterStatus) && $this->filterStatus !== 'all') {
-            if ($this->filterStatus === 'progress') {
-                // Map the 'progress' filter value to multiple actual statuses in the database
-                $query->whereIn('status', ['open', 'assigned', 'in_progress']);
-            } else {
-                // For 'pending' and 'closed', use the value directly
-                $query->where('status', $this->filterStatus);
+        $technicians = Technician::withCount(['tickets as open_tickets' => function ($q) {
+            $q->active();
+        }])->orderBy('name')->get();
+
+        // New-ticket form helpers
+        $clientResults = collect();
+        $clientOpenCounts = collect();
+        $selected = null;
+        $selectedOpenTickets = collect();
+        $selectedTotal = 0;
+
+        if ($this->showCreateForm) {
+            if ($this->selectedClient) {
+                $selected = Client::withTrashed()->find($this->selectedClient);
+
+                if ($selected) {
+                    $selectedOpenTickets = Ticket::where('client_id', $selected->id)->active()
+                        ->with('complainType')->orderByDesc('id')->limit(5)->get();
+                    $selectedTotal = Ticket::where('client_id', $selected->id)->count();
+                }
+            } elseif (mb_strlen(trim($this->clientSearch)) >= 2) {
+                $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($this->clientSearch)) . '%';
+
+                $clientResults = Client::query()
+                    ->where(function ($q) use ($like) {
+                        $q->where('name', 'like', $like)
+                            ->orWhere('username', 'like', $like)
+                            ->orWhere('contact', 'like', $like)
+                            ->orWhere('secondary_contact', 'like', $like);
+                    })
+                    ->orderByRaw('closed_at IS NOT NULL')
+                    ->orderBy('name')
+                    ->limit(8)
+                    ->get();
+
+                $clientOpenCounts = $clientResults->isEmpty() ? collect() : Ticket::whereIn('client_id', $clientResults->pluck('id')->all())
+                    ->active()->groupBy('client_id')->selectRaw('client_id, COUNT(*) AS c')->pluck('c', 'client_id');
             }
         }
 
-        // Filter by Ticket ID
-        if (!empty($this->filterTicketId) && is_numeric($this->filterTicketId)) {
-            $query->where('id', (int)$this->filterTicketId);
-        }
-
-        // --- END FILTERS ---
-
-        // 3. Fetch Paginated Tickets
-        $tickets = $query->latest()->paginate(5);
-
-        // 4. Pass to the view
         return view('livewire.ticket-manager', [
-            'tickets' => $tickets,
+            'tickets'             => $tickets,
+            'counts'              => $this->counts(),
+            'technicians'         => $technicians,
+            'complainTypes'       => ComplainType::orderBy('name')->get(['id', 'name']),
+            'repeat'              => $repeat,
+            'timelines'           => $timelines,
+            'shares'              => $tickets->getCollection()->mapWithKeys(function ($t) {
+                return [$t->id => $this->sharePayload($t)];
+            }),
+            'clientResults'       => $clientResults,
+            'clientOpenCounts'    => $clientOpenCounts,
+            'selected'            => $selected,
+            'selectedOpenTickets' => $selectedOpenTickets,
+            'selectedTotal'       => $selectedTotal,
         ]);
     }
 }

@@ -115,6 +115,17 @@
             </div>
         </div>
 
+        @if(($walletSettledMonth ?? 0) > 0)
+            <div class="alert alert-light border d-flex align-items-center gap-2 mb-4" style="border-radius:10px;">
+                <i class="fas fa-piggy-bank text-info"></i>
+                <div class="small">
+                    <b>৳ {{ number_format($walletSettledMonth, 0) }}</b> of this month's bills were settled from clients' advance / security deposit.
+                    That is not new cash — it was counted when the client handed it over.
+                    See <a href="{{ route('client-wallet.index') }}">Advance &amp; Deposit</a> for the full cash book.
+                </div>
+            </div>
+        @endif
+
         <div class="filter-card mb-4">
             <form id="payment-filter-form" class="row g-3 align-items-end">
                 <div class="col-md-3">

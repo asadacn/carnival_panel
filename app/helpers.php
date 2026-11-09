@@ -15,84 +15,15 @@ if (!function_exists('report_header')) {
 
 
 if (!function_exists('sms')) {
-function sms($contacts, $message, $type = 'unicode')
-{
-    $api_key  = trim((string) config('services.mram.api_key'));
-    $senderid = trim((string) config('services.mram.sender_id'));
-
-    // -----------------------------
-    // Number normalization
-    // -----------------------------
-    if ($contacts instanceof \Illuminate\Support\Collection) {
-        $contacts = $contacts->toArray();
+    /**
+     * Send an SMS. True only when the gateway really accepted it (a bare "1007" answer is a refusal, not a success).
+     * Use App\Services\SmsGateway::send() when you need to know WHY it was refused.
+     */
+    function sms($contacts, $message, $type = 'unicode')
+    {
+        return (bool) app(\App\Services\SmsGateway::class)->send($contacts, (string) $message, (string) $type)['ok'];
     }
-
-    if (is_string($contacts)) {
-        $contacts = [$contacts];
-    }
-
-    // প্রতিটি নাম্বারের আগে 88 যোগ করা
-    $contacts = array_values(array_filter(array_map(function ($number) {
-        $number = preg_replace('/\D/', '', (string) $number);
-
-        if (str_starts_with($number, '01')) {
-            $number = '88' . $number;
-        } elseif (str_starts_with($number, '1')) {
-            $number = '880' . $number;
-        }
-
-        return preg_match('/^8801\d{9}$/', $number) ? $number : null;
-    }, $contacts)));
-
-    if (!$api_key || !$senderid || !$contacts) {
-        Log::error('SMS request rejected before API call', [
-            'has_api_key' => (bool) $api_key,
-            'has_senderid' => (bool) $senderid,
-            'contact_count' => count($contacts),
-        ]);
-        return false;
-    }
-
-    // একসাথে join করা MRAM API অনুযায়ী
-    $contacts = implode('+', $contacts);
-
-    // -----------------------------
-    // API call
-    // -----------------------------
-    try {
-        $response = Http::timeout(20)->asForm()->post("https://sms.mram.com.bd/smsapi", [
-            "api_key"  => $api_key,
-            "type"     => $type,
-            "contacts" => $contacts,
-            "senderid" => $senderid,
-            "msg"      => $message,
-        ]);
-
-        $body = $response->body();
-
-        Log::info('SMS API response', [
-            'contacts' => $contacts,
-            'status' => $response->status(),
-            'response' => $body,
-        ]);
-
-        // The provider returns a plain-text error instead of a reliable HTTP error code.
-        if (stripos($body, 'error') !== false || stripos($body, 'failed') !== false || !$response->successful()) {
-            Log::error('SMS API failed', [
-                'contacts' => $contacts,
-                'status'   => $response->status(),
-                'response' => $body,
-            ]);
-            return false;
-        }
-
-        return true;
-
-    } catch (\Exception $e) {
-        Log::error('SMS exception: ' . $e->getMessage(), ['contacts' => $contacts]);
-        return false;
-    }
-}}
+}
 
 if (!function_exists('sms_count')) {
     function sms_count($text)
@@ -174,84 +105,44 @@ if (!function_exists('logSms')) {
      */
     function logSms($contacts, $message, $type = 'unicode', $clientId = null, $username = null, $messageType = 'single')
     {
-        $isSent = sms($contacts, $message, $type);
+        $result = app(\App\Services\SmsGateway::class)->sendAndLog($contacts, (string) $message, $clientId, $username, (string) $messageType, (string) $type);
 
-        try {
-            $charCount = mb_strlen($message, 'UTF-8');
-            $smsParts  = $charCount <= 70 ? 1 : (int) ceil($charCount / 67);
-
-            $log = new \App\Models\SMSLOG();
-            $log->client_id         = $clientId;
-            $log->client_identifier = $username;
-            $log->user_id           = auth()->id();
-            $log->contact           = is_array($contacts) ? implode(',', $contacts) : $contacts;
-            $log->sms               = $message;
-            $log->character_count   = $charCount;
-            $log->sms_count         = $smsParts;
-            $log->message_type      = $messageType;
-            $log->encoding          = $type;
-            $log->gateway           = 'mram';
-            $log->status            = $isSent ? '1' : '0';
-            $log->error_message     = $isSent ? null : 'Gateway dispatch failed';
-            $log->sent_at           = $isSent ? now() : null;
-            $log->save();
-        } catch (\Throwable $e) {
-            Log::error('SMS log persistence failed: ' . $e->getMessage());
-        }
-
-        return $isSent;
+        return (bool) $result['ok'];
     }
 }
 
 //SMS BALANCE CHECKER
 
 if (!function_exists('sms_balance')) {
-    function sms_balance()
+    /**
+     * SMS balance in BDT as text ("343.88"), or "N/A" when the gateway cannot be asked.
+     * Cached for 5 minutes; a failed lookup is not cached, so the number comes back as soon as the gateway does.
+     * Pass true to ask again right now.
+     */
+    function sms_balance($fresh = false)
     {
-        return Cache::remember('sms_balance', 300, function () {
-            $api_key = config('services.mram.api_key') ?? env('MRAM_API_KEY');
-            Log::info('SMS balance check start', ['api_key_present' => !empty($api_key)]);
+        if ($fresh) {
+            Cache::forget('sms_balance');
+        }
 
-            if (!$api_key) {
-                Log::warning('SMS balance: API key missing');
-                return 'N/A';
-            }
+        $cached = Cache::get('sms_balance');
+        if ($cached !== null) {
+            return $cached;
+        }
 
-            $endpoints = [
-                "https://sms.mram.com.bd/miscapi/{$api_key}/getBalance",
-                "https://sms.mram.com.bd/miscapi/{$api_key}/balance",
-                "https://sms.mram.com.bd/api/getBalance?api_key={$api_key}",
-            ];
+        try {
+            $balance = app(\App\Services\SmsGateway::class)->balance();
+        } catch (\Throwable $e) {
+            $balance = null;
+        }
 
-            foreach ($endpoints as $url) {
-                try {
-                    $response = Http::timeout(10)->get($url);
-                    Log::info('SMS balance API response', ['url' => $url, 'status' => $response->status(), 'body' => $response->body()]);
-
-                    if (!$response->successful()) {
-                        continue;
-                    }
-
-                    $body = $response->body();
-
-                    if (preg_match('/BDT\s*([\d,.]+)/', $body, $matches)) {
-                        Log::info('SMS balance matched BDT', ['value' => $matches[1]]);
-                        return $matches[1];
-                    }
-
-                    if (is_numeric(trim($body))) {
-                        Log::info('SMS balance matched numeric', ['value' => trim($body)]);
-                        return trim($body);
-                    }
-                } catch (\Exception $e) {
-                    Log::warning('SMS balance API exception', ['url' => $url, 'error' => $e->getMessage()]);
-                    continue;
-                }
-            }
-
-            Log::warning('SMS balance: no valid response from any endpoint');
+        if ($balance === null) {
             return 'N/A';
-        });
+        }
+
+        Cache::put('sms_balance', $balance, 300);
+
+        return $balance;
     }
 }
 

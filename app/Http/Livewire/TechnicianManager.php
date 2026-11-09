@@ -20,7 +20,14 @@ class TechnicianManager extends Component
 
     public function render()
     {
-        $this->technicians = Technician::orderBy('id', 'desc')->get();
+        // open / total tickets per technician, so the list shows who is busy
+        $this->technicians = Technician::withCount([
+            'tickets as open_tickets' => function ($q) {
+                $q->active();
+            },
+            'tickets as total_tickets',
+        ])->orderBy('id', 'desc')->get();
+
         return view('livewire.technician-manager');
     }
 
@@ -80,7 +87,18 @@ class TechnicianManager extends Component
 
     public function delete($id)
     {
-        Technician::findOrFail($id)->delete();
+        $tech = Technician::findOrFail($id);
+
+        // Deleting would silently remove the technician from every old ticket (and from the analytics).
+        $tickets = $tech->tickets()->count();
+        if ($tickets > 0) {
+            session()->flash('error', "{$tech->name} has {$tickets} ticket" . ($tickets > 1 ? 's' : '')
+                . ' on record, so they cannot be deleted. Set them to Inactive instead: they will no longer appear in the assign list.');
+
+            return;
+        }
+
+        $tech->delete();
         session()->flash('success', 'Technician deleted!');
     }
 }

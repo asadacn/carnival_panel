@@ -278,5 +278,31 @@ class Client extends Model
     {
         return $this->hasMany(SMSLOG::class, 'client_id', 'id')->latest();
     }
+
+    // ── Wallet (advance + security deposit) ──────────────────────────────────
+
+    /**
+     * Ledger of money this client has handed over that is not income yet.
+     */
+    public function walletTransactions()
+    {
+        return $this->hasMany(ClientWalletTransaction::class)->orderBy('id', 'desc');
+    }
+
+    /**
+     * Prepaid money (অগ্রিম) waiting to be used against future bills.
+     */
+    public function getAdvanceBalanceAttribute(): float
+    {
+        return ClientWalletTransaction::balanceFor((int) $this->id, ClientWalletTransaction::WALLET_ADVANCE);
+    }
+
+    /**
+     * Refundable security deposit (জামানত) held for this client.
+     */
+    public function getSecurityDepositBalanceAttribute(): float
+    {
+        return ClientWalletTransaction::balanceFor((int) $this->id, ClientWalletTransaction::WALLET_DEPOSIT);
+    }
 }
 

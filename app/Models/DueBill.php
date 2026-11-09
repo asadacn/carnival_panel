@@ -36,6 +36,38 @@ class DueBill extends Model
         'reminder_sent_at' => 'datetime',
     ];
 
+    protected static function booted()
+    {
+        // Before a bill (and, by DB cascade, its payments) disappears, hand back any
+        // advance / security-deposit money that had been used to pay it.
+        static::deleting(function (DueBill $bill) {
+            app(\App\Services\ClientWalletService::class)->releaseForBill($bill);
+        });
+    }
+
+    /**
+     * Recalculate paid_amount and status from the bill's payment rows.
+     * Same rules the payment screens use: paid / partially_paid / unpaid.
+     */
+    public function syncPaymentStatus(): self
+    {
+        $totalPaid = round((float) $this->payments()->sum('amount'), 2);
+
+        $this->paid_amount = $totalPaid;
+
+        if ($totalPaid >= round((float) $this->amount, 2)) {
+            $this->status = 'paid';
+        } elseif ($totalPaid > 0) {
+            $this->status = 'partially_paid';
+        } else {
+            $this->status = 'unpaid';
+        }
+
+        $this->save();
+
+        return $this;
+    }
+
     // ── Relationships ─────────────────────────────────────────────────────────
 
     /**

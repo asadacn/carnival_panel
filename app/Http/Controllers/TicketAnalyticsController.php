@@ -34,9 +34,10 @@ class TicketAnalyticsController extends Controller
             ->count();
 
         $avgResolutionHours = null;
-        $resolved = Ticket::whereNotNull('closed_at')->where('status', 'closed')->get();
+        $resolved = Ticket::whereIn('status', ['closed', 'resolved'])->get(['opened_at', 'closed_at', 'created_at', 'updated_at']);
         if ($resolved->count()) {
-            $avg = $resolved->avg(fn($t) => Carbon::parse($t->opened_at)->diffInHours($t->closed_at));
+            // Tickets closed before closed_at was being recorded fall back to their last update time
+            $avg = $resolved->avg(fn($t) => Carbon::parse($t->opened_at ?? $t->created_at)->diffInHours($t->closed_at ?? $t->updated_at));
             $avgResolutionHours = round($avg, 1);
         }
 

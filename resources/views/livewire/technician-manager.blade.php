@@ -9,6 +9,9 @@
             @if (session()->has('success'))
                 <div class="alert alert-success">{{ session('success') }}</div>
             @endif
+            @if (session()->has('error'))
+                <div class="alert alert-warning">{{ session('error') }}</div>
+            @endif
 
             <form wire:submit.prevent="{{ $isEdit ? 'update' : 'store' }}">
                 <div class="row g-3">
@@ -59,6 +62,8 @@
                         <th>Phone</th>
                         <th>Telegram</th>
                         <th>WhatsApp</th>
+                        <th class="text-center">Open tickets</th>
+                        <th class="text-center">All tickets</th>
                         <th>Status</th>
                         <th class="text-center">Action</th>
                     </tr>
@@ -71,6 +76,10 @@
                             <td>{{ $t->phone }}</td>
                             <td>{{ $t->telegram_id }}</td>
                             <td>{{ $t->whatsapp_number }}</td>
+                            <td class="text-center">
+                                <a href="{{ route('tickets.live', ['tech' => $t->id]) }}" class="badge bg-{{ $t->open_tickets ? 'primary' : 'light text-dark border' }} text-decoration-none" title="Show this technician's tickets">{{ $t->open_tickets }}</a>
+                            </td>
+                            <td class="text-center text-muted">{{ $t->total_tickets }}</td>
                             <td>
                                 <span class="badge bg-{{ $t->status === 'active' ? 'success' : 'secondary' }}">
                                     {{ ucfirst($t->status) }}

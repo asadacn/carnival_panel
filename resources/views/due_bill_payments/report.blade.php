@@ -140,7 +140,7 @@
                 <div class="col-md-3">
                     <div class="summary-card" style="--metric-accent:#10b981; --metric-soft:rgba(16,185,129,.10);">
                         <div class="summary-content">
-                            <h6>{{ ucfirst($method) }}</h6>
+                            <h6>{{ \App\Models\DueBillPayment::METHOD_LABELS[$method] ?? ucfirst($method) }}</h6>
                             <h3>৳ {{ number_format($amount, 0) }}</h3>
                         </div>
                         <div class="summary-icon">

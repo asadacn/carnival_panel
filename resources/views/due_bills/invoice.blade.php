@@ -776,7 +776,7 @@
                             @foreach($bill->payments as $payment)
                             <tr>
                                 <td>{{ $payment->payment_date ? $payment->payment_date->format('d-m-Y') : '-' }}</td>
-                                <td><span class="badge bg-light text-dark border">{{ ucfirst($payment->payment_method) }}</span></td>
+                                <td><span class="badge bg-light text-dark border">{{ $payment->method_label }}</span></td>
                                 <td class="text-muted font-monospace small">{{ $payment->transaction_id ?? '-' }}</td>
                                 <td class="text-right font-weight-bold text-success">{{ isp_setting('currency_symbol', '৳', $ispCode) }} {{ number_format($payment->amount, 2) }}</td>
                             </tr>

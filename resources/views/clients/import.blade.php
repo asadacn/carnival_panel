@@ -420,8 +420,12 @@
                     <code>Carnival_ID, Name, Address, Mobile, Email, Package, Expiration, Status</code>
                 </li>
                 <li>
-                    <strong>Bijoy / ICC</strong><br>
-                    <code>Cust ID, Username, Name, Package, Exp Date, Mobile, Status, Flat/Level, House, Road, Area, Email</code>
+                    <strong>Bijoy</strong> <span class="text-muted">(heading on row 1)</span><br>
+                    <code>Login ID, Client Name, Mobile Number, Package, Subscription Status, Expired Date, Address</code>
+                </li>
+                <li>
+                    <strong>ICC</strong> <span class="text-muted">(heading on row 2)</span><br>
+                    <code>Username, Name, Package, Exp Date, Mobile, Status, Flat/Level, House, Road, Area, Email</code>
                 </li>
             </ul>
             <div class="guide-meta">
@@ -442,7 +446,7 @@
             </div>
             <div class="card-body" style="background-color: #f8f9fa;">
                 <div class="row text-center g-3">
-                    <div class="col-4">
+                    <div class="col-6 col-md-3">
                         <div class="p-3 rounded" style="background-color:#d1e7dd; border: 2px solid #198754;">
                             <div class="fw-bold" style="font-size:2rem; color:#146c43;">
                                 {{ count(session('import_new', [])) }}
@@ -453,24 +457,36 @@
                         </div>
                     </div>
 
-                    <div class="col-4">
+                    <div class="col-6 col-md-3">
                         <div class="p-3 rounded" style="background-color:#cff4fc; border: 2px solid #0dcaf0;">
                             <div class="fw-bold" style="font-size:2rem; color:#055160;">
-                                {{ count(session('import_changes', [])) }}
+                                {{ collect(session('import_changes', []))->pluck('username')->unique()->count() }}
                             </div>
                             <div class="fw-semibold" style="color:#055160; font-size:0.85rem;">
-                                Fields Updated
+                                Clients Updated
+                            </div>
+                            <div style="color:#055160; font-size:0.75rem;">{{ count(session('import_changes', [])) }} field change(s)</div>
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-md-3">
+                        <div class="p-3 rounded" style="background-color:#e9ecef; border: 2px solid #adb5bd;">
+                            <div class="fw-bold" style="font-size:2rem; color:#343a40;">
+                                {{ count(session('import_skipped', [])) }}
+                            </div>
+                            <div class="fw-semibold" style="color:#343a40; font-size:0.85rem;">
+                                Already Up To Date
                             </div>
                         </div>
                     </div>
 
-                    <div class="col-4">
+                    <div class="col-6 col-md-3">
                         <div class="p-3 rounded" style="background-color:#fff3cd; border: 2px solid #ffc107;">
                             <div class="fw-bold" style="font-size:2rem; color:#664d03;">
                                 {{ count(session('import_errors', [])) }}
                             </div>
                             <div class="fw-semibold" style="color:#664d03; font-size:0.85rem;">
-                                Skipped Rows
+                                Rows With Errors
                             </div>
                         </div>
                     </div>
@@ -550,7 +566,7 @@
             <div class="card-header d-flex justify-content-between align-items-center" style="background-color:#ffc107;">
                 <span class="fw-bold" style="color:#332701;">
                     <i class="fa fa-exclamation-triangle me-1"></i>
-                    {{ count(session('import_errors')) }} row(s) skipped
+                    {{ count(session('import_errors')) }} problem(s): these rows were not imported
                 </span>
                 <button class="btn btn-sm btn-dark" type="button" data-bs-toggle="collapse" data-bs-target="#skippedRows">
                     <i class="fa fa-chevron-down"></i>
@@ -608,6 +624,7 @@ function initImportForm() {
 
     let timerInterval = null;
     let startTime     = null;
+    let animationId   = 0;     // bumped to stop a running progress animation
 
     // ── File selected preview ──────────────────────────────────
     if (fileInput) {
@@ -669,6 +686,7 @@ function initImportForm() {
         // ── Phase 3: Response received (90 → 100%) ─────────────
         xhr.addEventListener('load', function () {
             clearInterval(timerInterval);
+            animationId++;   // the server answered: stop the fake 'Processing rows...' progress
 
             if (xhr.status === 200) {
                 setProgress(100, 'Import complete!', '#198754');
@@ -699,14 +717,34 @@ function initImportForm() {
                     importBtn.disabled = false;
                     importBtn.innerHTML = '<i class="fa fa-upload me-1"></i> Retry';
                 }
+                // Show the real reason: a validation message, or what the importer reported.
+                let detail = 'An error occurred during import.';
+                try {
+                    const data = JSON.parse(xhr.responseText);
+                    if (data.errors) {
+                        detail = Object.values(data.errors).reduce((all, list) => all.concat(list), []).join('\n');
+                    } else if (data.message) {
+                        detail = data.message;
+                    }
+                } catch (e) {
+                    if (xhr.status === 419) {
+                        detail = 'Your session expired. Reload the page and try again.';
+                    } else if (xhr.status === 413) {
+                        detail = 'The file is too large for the server.';
+                    } else if (xhr.status >= 500) {
+                        detail = 'The server returned an error (' + xhr.status + '). Details are in storage/logs/laravel.log.';
+                    }
+                }
+                if (progressStatus) progressStatus.textContent = detail;
                 if (typeof Swal !== 'undefined') {
-                    Swal.fire('Import Failed', 'An error occurred during import.', 'error');
+                    Swal.fire({ icon: 'error', title: 'Import Failed', text: detail });
                 }
             }
         });
 
         xhr.addEventListener('error', function () {
             clearInterval(timerInterval);
+            animationId++;
             setProgress(100, 'Network error!', '#dc3545');
             if (progressLabel) {
                 progressLabel.innerHTML =
@@ -740,8 +778,10 @@ function initImportForm() {
     function animateTo(target, from, duration, statusText, color) {
         const startVal = from;
         const startTs  = performance.now();
+        const mine     = ++animationId;
 
         function step(now) {
+            if (mine !== animationId) return;   // cancelled
             const elapsed  = now - startTs;
             const progress = Math.min(elapsed / duration, 1);
             const current  = Math.round(startVal + (target - startVal) * progress);

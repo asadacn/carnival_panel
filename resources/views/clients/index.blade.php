@@ -88,6 +88,7 @@
         white-space: nowrap;
     }
 </style>
+@include('clients.partials.list_styles')
 @endsection
 @section('content')
     <section class="section">
@@ -120,15 +121,6 @@
                 <a href="{{ route('clients.create') }}" class="btn font-weight-bold shadow-sm d-inline-flex align-items-center gap-2 btn-cta-primary">
                     <i class="fas fa-plus-circle"></i> <span>Add New Client</span>
                 </a>
-
-                <a href="#" id="bulk_btn" style="display: none" data-bs-toggle="modal" data-bs-target="#smsModal"
-                   class="btn font-weight-bold shadow-sm d-inline-flex align-items-center gap-2 btn-cta-warning">
-                    <i class="fas fa-paper-plane"></i> <span>Bulk SMS</span> <span id="bulk_count" class="badge bg-white text-dark rounded-pill ms-1"></span>
-                </a>
-
-                <button type="button" class="btn font-weight-bold shadow-sm d-inline-flex align-items-center gap-2 btn-cta-danger" id="quick-bill-btn" style="display: none;">
-                    <i class="fas fa-receipt"></i> <span>Quick Bill</span> <span id="quick_bill_count" class="badge bg-white text-dark rounded-pill ms-1"></span>
-                </button>
 
                 <div class="btn-group">
                     <button type="button" class="btn btn-outline-secondary dropdown-toggle font-weight-bold d-inline-flex align-items-center gap-1 btn-cta-secondary" data-bs-toggle="dropdown" aria-expanded="false">
@@ -269,93 +261,7 @@
             @endif
         </div><!-- End of dashboard-section -->
 
-        <!-- Search & Filter Hub Card -->
-        <div class="card shadow-sm border-0 mb-3" style="border-radius: 12px; background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%); border: 1px solid #e2e8f0 !important;">
-            <div class="card-body p-3">
-                <!-- Quick Filter Pills -->
-                <div class="d-flex align-items-center gap-2 flex-wrap mb-3" id="quick-filter-chips">
-                    <span class="text-muted small fw-bold me-1" style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.5px;">
-                        <i class="fas fa-filter text-primary me-1"></i> Quick Filters:
-                    </span>
-                    <button type="button" class="btn btn-xs chip-btn active" data-filter-type="all">All Clients</button>
-                    <button type="button" class="btn btn-xs chip-btn" data-filter-type="status" data-filter-value="Active">
-                        <i class="fas fa-check-circle text-success"></i> Active
-                    </button>
-                    <button type="button" class="btn btn-xs chip-btn" data-filter-type="status" data-filter-value="Expired">
-                        <i class="fas fa-clock text-danger"></i> Expired
-                    </button>
-                    <button type="button" class="btn btn-xs chip-btn" data-filter-type="status" data-filter-value="Closed">
-                        <i class="fas fa-user-slash text-secondary"></i> Closed
-                    </button>
-                    <button type="button" class="btn btn-xs chip-btn" data-filter-type="due" data-filter-value="has_due">
-                        <i class="fas fa-exclamation-triangle text-warning"></i> Has Unpaid Due
-                    </button>
-                    <button type="button" class="btn btn-xs chip-btn" data-filter-type="isp" data-filter-value="carnival">
-                        <i class="fas fa-router text-primary"></i> Carnival
-                    </button>
-                    <button type="button" class="btn btn-xs chip-btn" data-filter-type="isp" data-filter-value="bijoy">
-                        <i class="fas fa-broadcast-tower text-info"></i> Bijoy
-                    </button>
-                    <button type="button" class="btn btn-xs chip-btn" data-filter-type="onu" data-filter-value="free">
-                        <i class="fas fa-gift text-info"></i> Free ONU
-                    </button>
-                    <button type="button" class="btn btn-xs chip-btn" data-filter-type="cable" data-filter-value="returned">
-                        <i class="fas fa-plug text-success"></i> Cable Returned
-                    </button>
-                </div>
-
-                <!-- Detailed Filter Row -->
-                <div class="row g-2 align-items-center">
-                    <!-- Instant Search Bar -->
-                    <div class="col-lg-4 col-md-12">
-                        <div class="input-group search-input-group" style="border-radius: 10px; overflow: hidden; border: 1.5px solid #cbd5e1; transition: all 0.2s ease;">
-                            <span class="input-group-text bg-white border-0 text-primary ps-3">
-                                <i class="fas fa-search"></i>
-                            </span>
-                            <input type="text" id="custom-client-search" class="form-control border-0 ps-2 client-filter-input" placeholder="Search by name, ID, phone, package, address..." style="font-size:0.88rem; box-shadow: none;">
-                            <button type="button" class="btn btn-link text-muted pe-3 d-none" id="clear-search-btn" title="Clear search">
-                                <i class="fas fa-times-circle"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Status Filter -->
-                    <div class="col-lg-2 col-md-3 col-sm-6">
-                        <select id="status-filter" class="form-select form-select-sm client-filter-input" style="border-radius: 10px; border: 1.5px solid #cbd5e1; padding: 7px 12px; font-size: 0.85rem;">
-                            <option value="">All Statuses</option>
-                            <option value="Active">Active</option>
-                            <option value="Expired">Expired</option>
-                            <option value="Registered">Registered</option>
-                        </select>
-                    </div>
-
-                    <!-- ISP Filter -->
-                    <div class="col-lg-2 col-md-3 col-sm-6">
-                        <select id="isp-filter" class="form-select form-select-sm client-filter-input" style="border-radius: 10px; border: 1.5px solid #cbd5e1; padding: 7px 12px; font-size: 0.85rem;">
-                            <option value="">All ISPs</option>
-                            <option value="carnival">Carnival</option>
-                            <option value="bijoy">Bijoy</option>
-                        </select>
-                    </div>
-
-                    <!-- Payment Due Filter -->
-                    <div class="col-lg-2 col-md-3 col-sm-6">
-                        <select id="due-filter" class="form-select form-select-sm client-filter-input" style="border-radius: 10px; border: 1.5px solid #cbd5e1; padding: 7px 12px; font-size: 0.85rem;">
-                            <option value="">All Due States</option>
-                            <option value="has_due">Has Unpaid Due</option>
-                            <option value="no_due">Fully Paid</option>
-                        </select>
-                    </div>
-
-                    <!-- Reset Filters Button -->
-                    <div class="col-lg-2 col-md-3 col-sm-6 text-end">
-                        <button type="button" id="reset-filters-btn" class="btn btn-sm w-100 font-weight-bold d-inline-flex align-items-center justify-content-center gap-1" style="border-radius: 10px; background: #ffffff; color: #64748b; border: 1.5px solid #cbd5e1 !important; padding: 7px 12px;">
-                            <i class="fas fa-undo text-danger"></i> <span>Reset Filters</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
+        @include('clients.partials.list_filters')
 
         <style>
             /* ========== CTA BUTTON STYLES ========== */
@@ -431,99 +337,7 @@
                 color: #1d4ed8 !important;
             }
 
-            /* ========== QUICK FILTER CHIPS ========== */
-            .chip-btn {
-                border-radius: 20px;
-                padding: 5px 14px;
-                font-size: 0.8rem;
-                font-weight: 600;
-                background: #f8fafc;
-                color: #64748b;
-                border: 1px solid #e2e8f0;
-                transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-                display: inline-flex;
-                align-items: center;
-                gap: 6px;
-                cursor: pointer;
-            }
-            .chip-btn:hover {
-                background: #f1f5f9;
-                color: #1e293b;
-                transform: translateY(-1px);
-                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-            }
-            .chip-btn.active {
-                background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-                color: #ffffff;
-                border-color: #2563eb;
-                box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
-            }
-            .chip-btn.active i {
-                color: #ffffff !important;
-            }
-            .search-input-group:focus-within {
-                border-color: #2563eb !important;
-                box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
-            }
-
-            /* Allow DataTables action dropdowns to pop out without clipping */
-            .table-responsive {
-                overflow: visible !important;
-            }
-            @media (max-width: 991px) {
-                .table-responsive {
-                    overflow-x: auto !important;
-                }
-            }
-            #clients td {
-                position: relative;
-            }
-            #clients .dropdown-menu {
-                z-index: 1060 !important;
-                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15) !important;
-            }
-
-            /* ========== RESPONSIVE TABLE COLUMNS ========== */
-            @media (max-width: 1199px) {
-                #clients th:nth-child(6),
-                #clients td:nth-child(6) {
-                    display: none;
-                }
-            }
-            @media (max-width: 991px) {
-                #clients th:nth-child(9),
-                #clients td:nth-child(9),
-                #clients th:nth-child(10),
-                #clients td:nth-child(10),
-                #clients th:nth-child(11),
-                #clients td:nth-child(11),
-                #clients th:nth-child(12),
-                #clients td:nth-child(12) {
-                    display: none;
-                }
-                .chip-btn {
-                    font-size: 0.72rem;
-                    padding: 4px 10px;
-                }
-            }
             @media (max-width: 767px) {
-                #clients th:nth-child(5),
-                #clients td:nth-child(5),
-                #clients th:nth-child(7),
-                #clients td:nth-child(7),
-                #clients th:nth-child(8),
-                #clients td:nth-child(8),
-                #clients th:nth-child(14),
-                #clients td:nth-child(14) {
-                    display: none;
-                }
-                .table-responsive {
-                    border-radius: 8px;
-                }
-                .chip-btn {
-                    font-size: 0.68rem;
-                    padding: 3px 8px;
-                }
                 .btn-cta-primary, .btn-cta-warning, .btn-cta-danger, .btn-cta-secondary, .btn-cta-toggle {
                     font-size: 0.78rem;
                     padding: 6px 12px;
@@ -955,35 +769,45 @@
         </style>
 
         <div class="section-body" id="clients-header">
-            <div class="card shadow-sm border-0" style="border-radius: 12px;">
-                <div class="card-body p-3">
-                    <div class="table-responsive">
-                        <table class="table table-hover table-striped w-100" id="clients">
+            <div class="card cl-table-card shadow-sm border-0">
+                <div class="cl-loadbar" aria-hidden="true"></div>
+                <div class="card-body">
+                    <div class="table-responsive cl-table-wrap">
+                        <table class="table cl-table w-100" id="clients">
                             <thead>
                                 <tr>
-                                    <th class="all"></th> {{-- Checkbox --}}
-                                    <th class="all">#</th>
-                                    <th class="all">@lang('models/clients.fields.username')</th>
-                                    <th class="all">@lang('models/clients.fields.name')</th>
-                                    <th class="min-tablet">@lang('models/clients.fields.contact')</th>
-                                    <th class="none">@lang('models/clients.fields.address')</th>
-                                    <th class="min-tablet">@lang('models/clients.fields.package')</th>
-                                    <th class="min-tablet">@lang('models/clients.fields.expiration')</th>
-                                    <th class="none">Cable</th>
-                                    <th class="none">ONU</th>
-                                    <th class="none">Comment</th>
-                                    <th class="none">ISP</th>
-                                    <th class="all">@lang('models/clients.fields.status')</th>
-                                    <th class="min-tablet">Total Due</th>
-                                    <th class="all">Action</th>
+                                    <th class="c-select"><input type="checkbox" id="cl-select-all" class="form-check-input" aria-label="Select all clients on this page" title="Select all on this page"></th>
+                                    <th>ID</th>
+                                    <th class="c-client">Client</th>
+                                    <th class="c-contact">@lang('models/clients.fields.contact')</th>
+                                    <th class="c-package">@lang('models/clients.fields.package')</th>
+                                    <th class="c-validity">@lang('models/clients.fields.expiration')</th>
+                                    <th class="c-status">@lang('models/clients.fields.status')</th>
+                                    <th class="c-due">Total Due</th>
+                                    <th class="c-note">Latest note</th>
+                                    <th class="c-actions">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {{-- DataTables will populate this tbody --}}
+                                {{-- DataTables fills this in (cells: clients/partials/row/*) --}}
                             </tbody>
                         </table>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        {{-- Floating bar: always in reach, however far down the list you are --}}
+        <div class="cl-selbar" id="cl-selection-bar" role="region" aria-label="Selected clients" aria-hidden="true">
+            <div class="cl-selbar-count"><i class="fas fa-check-circle"></i><span id="cl-sel-count">0</span> <span class="cl-sel-word">selected</span></div>
+            <div class="cl-selbar-actions">
+                <button type="button" id="cl-bulk-sms" class="cl-selbtn cl-selbtn-sms" title="Send one SMS to the selected clients" tabindex="-1">
+                    <i class="fas fa-paper-plane"></i> <span>Bulk SMS</span>
+                </button>
+                <button type="button" id="quick-bill-btn" class="cl-selbtn cl-selbtn-bill" title="Create a bill for the selected clients" tabindex="-1">
+                    <i class="fas fa-receipt"></i> <span>Quick Bill</span>
+                </button>
+                <button type="button" id="cl-sel-clear" class="cl-selbar-clear" tabindex="-1">Clear</button>
             </div>
         </div>
     </section>
@@ -998,6 +822,8 @@
                 </div>
 
                 <div class="modal-body">
+                    <div class="cl-sms-to" id="sms-recipient"></div>
+
                     <select class="form-select mb-3 border border-secondary" id="template-select">
                         <option value="">Select From Template</option>
                         @foreach ($templates as $template)
@@ -2100,15 +1926,17 @@
 
 
 @section('scripts')
+    {{-- Receive advance (অগ্রিম) / security deposit (জামানত) from the row menu --}}
+    @include('clients.partials.wallet_scripts')
+    <script>
+        window.walletOnChange = function () {
+            $('#clients').DataTable().ajax.reload(null, false);
+        };
+    </script>
     <script src="{{ asset('js/sms_counter.min.js') }}"></script>
-    <script src="https://cdn.datatables.net/select/1.3.3/js/dataTables.select.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 
     <script>
-        // Global filter state variables
-        window.currentOnuFilter = '';
-        window.currentCableFilter = '';
-
         /* ============================================================
          * ROW MENU vs. SERVER-SIDE REDRAW RACE
          *
@@ -2163,10 +1991,10 @@
 
             document.addEventListener('hidden.bs.dropdown', function(e) {
                 const trigger = e.target.closest('[data-bs-toggle="dropdown"][data-client-id]');
-                if (trigger && !window._clientsMenuWanted) {
-                    if (String(trigger.getAttribute('data-client-id')) === String(window._clientsMenuClientId)) {
-                        window._clientsMenuClientId = null;
-                    }
+                if (trigger && String(trigger.getAttribute('data-client-id')) === String(window._clientsMenuClientId)) {
+                    // the user closed it (a redraw that destroys the row never fires this): stop wanting it open
+                    window._clientsMenuClientId = null;
+                    window._clientsMenuWanted = false;
                 }
             }, true);
 
@@ -2195,241 +2023,25 @@
             });
         })();
 
-        // ------------------ DATA TABLES SETUP ------------------
+        // CSRF token for every AJAX call below (delete, close, SMS, quick bill ...)
+        $.ajaxSetup({
+            headers: {
+                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+            }
+        });
+    </script>
+
+    {{-- The list itself (DataTable, filters, search, selection, row buttons): clients/partials/list_scripts.blade.php --}}
+    @include('clients.partials.copy_script')
+    @include('clients.partials.list_scripts')
+
+    <script>
         $(document).ready(function() {
-            // CSRF Setup for all AJAX calls
-            $.ajaxSetup({
-                headers: {
-                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-                }
-            });
-
-            // Focus instant search input right away on load
-            $('#custom-client-search').focus();
-
-            const table = $('#clients').DataTable({
-                pageLength: 10,
-                processing: true,
-                serverSide: true, // CRITICAL: Server-side processing for performance
-                responsive: true,
-                autoWidth: false,
-                searching: true,
-                select: true,
-                ajax: {
-                    url: "{{ route('clients.index') }}",
-                    data: function(d) {
-                        d.status_filter = $('#status-filter').val();
-                        d.isp_filter    = $('#isp-filter').val();
-                        d.due_filter    = $('#due-filter').val();
-                        d.onu_filter    = window.currentOnuFilter || '';
-                        d.cable_filter  = window.currentCableFilter || '';
-                    },
-                    beforeSend: function(xhr, settings) {
-                        // Only the newest draw matters. Cancel the previous request so an
-                        // out-of-order response cannot re-render rows under the user.
-                        if (window._clientsPendingXhr && window._clientsPendingXhr.readyState !== 4) {
-                            window._clientsPendingXhr.abort();
-                        }
-                        window._clientsPendingXhr = xhr;
-                        window._clientsDrawPending++;
-                    },
-                    complete: function(xhr, status) {
-                        window._clientsDrawPending = Math.max(0, window._clientsDrawPending - 1);
-                        if (window._clientsPendingXhr === xhr) {
-                            window._clientsPendingXhr = null;
-                        }
-                        setTimeout(window.clientsAfterRedraw, 0);
-                    },
-                    error: function(xhr, textStatus, errorThrown) {
-                        // A cancelled (superseded) request must not be reported as a failure
-                        if (textStatus === 'abort') return;
-
-                        try { table.processing(false); } catch (e) {}
-                        setTimeout(function() { $('.dataTables_processing').hide(); }, 50);
-                        const isOffline = !navigator.onLine || xhr.status === 0;
-                        const message = isOffline
-                            ? 'No internet connection. Please check your network and try again.'
-                            : 'Unable to load data. Server may be unreachable.';
-                        $('#clients tbody').html(
-                            '<tr class="text-center">' +
-                            '<td colspan="100" style="padding: 40px 20px; color: #64748b; font-size: 0.9rem;">' +
-                            '<div style="font-size: 2.5rem; margin-bottom: 10px; opacity: 0.7;">' +
-                            (isOffline ? '&#x1F4F6;' : '&#x26A0;&#xFE0F;') +
-                            '</div>' +
-                            '<div style="font-weight: 600; margin-bottom: 4px;">' + message + '</div>' +
-                            '<button type="button" class="btn btn-sm btn-outline-primary mt-2" onclick="$(\'#clients\').DataTable().ajax.reload();">Retry</button>' +
-                            '</td></tr>'
-                        );
-                    }
-                },
-                columns: [
-                    { data: null, defaultContent: '', orderable: false, searchable: false }, // Checkbox
-                    { data: 'DT_RowIndex', name: 'DT_RowIndex', searchable: false, orderable: false },
-                   {
-                        data: 'username',
-                        name: 'username',
-                        createdCell: function (td, cellData, rowData) {
-                            let url = '';
-
-                            // ISP অনুযায়ী লিংকের কন্ডিশন
-                            if (String(rowData.isp_code).toLowerCase() === 'bijoy') {
-                                url = `https://selfcare.bijoy.net/pay/${rowData.username}`;
-                            } else {
-                                // ডিফল্ট অথবা Carnival-এর জন্য আগের লিংক
-                                url = `https://reportpanel.carnival.com.bd/zonecrm/user_details.php?carnivalid=${rowData.username}`;
-                            }
-
-                            $(td).html(`
-                                <div class="d-flex align-items-center gap-2 justify-content-between">
-                                    <a href="${url}" target="_blank">${cellData}</a>
-                                    <i class="far fa-copy text-secondary copy-id-btn" style="cursor: pointer; opacity: 0.7; transition: opacity 0.2s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.7" onclick="copyCustomerId('${cellData}')" title="Copy to clipboard"></i>
-                                </div>
-                            `);
-                        }
-                    },
-                    { data: 'name', name: 'name' },
-                    { data: 'contact', name: 'contact' },
-                    { data: 'address', name: 'address' },
-                    { data: 'package', name: 'package' },
-                    { data: 'expiration', name: 'expiration' },
-                    {
-                        data: 'cable_returned',
-                        name: 'cable_returned',
-                        render: (data) => data == 1 ? '<i class="fa fa-check-circle text-success"></i>' : '-',
-                        searchable: false,
-                        orderable: false
-                    },
-                    {
-                        data: 'onu_free',
-                        name: 'onu_free',
-                        render: (data) => data == 1 ? '<span class="badge bg-success">Free</span>' : '-',
-                        searchable: false,
-                        orderable: false
-                    },
-                    { data: 'latest_comment', name: 'latest_comment', searchable: false, orderable: false },
-                    { data: 'isp_code', name: 'isp_code' },
-                    { data: 'status', name: 'status' },
-                    {
-                        data: 'total_due',
-                        name: 'total_due',
-                        searchable: false,
-                        orderable: false,
-                        render: (data) => data
-                    },
-                    { data: 'action', name: 'action', searchable: false, orderable: false },
-                ],
-                columnDefs: [
-                    { orderable: false, className: 'select-checkbox', targets: 0 }
-                ],
-                select: {
-                    style: 'multi',
-                    selector: 'td:first-child'
-                },
-                rowCallback: function(row, data) {
-                    const statusCell = $("td:eq(12)", row);
-                    if (data.status === "Active") {
-                        statusCell.addClass("text-success");
-                    } else {
-                        statusCell.addClass("text-danger");
-                    }
-                },
-                order: [
-                    [1, 'asc']
-                ]
-            });
-
-            // Connect Instant Search input with DataTables search & toggle clear button.
-            // Debounced: every keystroke used to fire a server-side draw, so several
-            // responses raced each other and re-rendered the tbody under the user.
-            let searchDebounceTimer = null;
-
-            $('#custom-client-search').on('keyup input', function() {
-                const val = $(this).val();
-
-                if (val.length > 0) {
-                    $('#clear-search-btn').removeClass('d-none');
-                } else {
-                    $('#clear-search-btn').addClass('d-none');
-                }
-
-                clearTimeout(searchDebounceTimer);
-                searchDebounceTimer = setTimeout(function() {
-                    table.search(val).draw();
-                }, 250);
-            });
-
-            // Enter searches immediately instead of waiting for the debounce
-            $('#custom-client-search').on('keydown', function(e) {
-                if (e.key !== 'Enter') return;
-
-                e.preventDefault();
-                clearTimeout(searchDebounceTimer);
-                table.search($(this).val()).draw();
-            });
-
-            // Clear search button handler
-            $('#clear-search-btn').on('click', function() {
-                $('#custom-client-search').val('').focus();
-                $(this).addClass('d-none');
-                clearTimeout(searchDebounceTimer);
-                table.search('').draw();
-            });
-
             // Toggle Stats label feedback
             $('#dashboard-section').on('show.bs.collapse', function () {
                 $('#stats-toggle-label').text('Hide Stats');
             }).on('hide.bs.collapse', function () {
                 $('#stats-toggle-label').text('Overview Stats');
-            });
-
-            // Filter dropdown change triggers table reload
-            $('.client-filter-input').on('change', function() {
-                $('.chip-btn').removeClass('active');
-                clearTimeout(searchDebounceTimer);
-                table.draw();
-            });
-
-            // Quick chip button handler
-            $('.chip-btn').on('click', function() {
-                $('.chip-btn').removeClass('active');
-                $(this).addClass('active');
-
-                const type = $(this).data('filter-type');
-                const val  = $(this).data('filter-value') || '';
-
-                // Reset dropdowns & specific states
-                $('#status-filter, #isp-filter, #due-filter').val('');
-                window.currentOnuFilter = '';
-                window.currentCableFilter = '';
-
-                if (type === 'status') $('#status-filter').val(val);
-                else if (type === 'isp') $('#isp-filter').val(val);
-                else if (type === 'due') $('#due-filter').val(val);
-                else if (type === 'onu') window.currentOnuFilter = val;
-                else if (type === 'cable') window.currentCableFilter = val;
-
-                clearTimeout(searchDebounceTimer);
-                table.draw();
-            });
-
-            // Reset filters button
-            $('#reset-filters-btn').on('click', function() {
-                $('#custom-client-search').val('');
-                $('#clear-search-btn').addClass('d-none');
-                clearTimeout(searchDebounceTimer);
-                table.search('');
-                $('#status-filter, #isp-filter, #due-filter').val('');
-                window.currentOnuFilter = '';
-                window.currentCableFilter = '';
-                $('.chip-btn').removeClass('active');
-                $('.chip-btn[data-filter-type="all"]').addClass('active');
-                table.draw();
-            });
-
-            // ISP analytics card filter button integration
-            $(document).on('click', '.filter-by-isp', function() {
-                const isp = $(this).data('isp');
-                $(`.chip-btn[data-filter-type="isp"][data-filter-value="${isp}"]`).click();
             });
 
             // SMS MODAL TEMPLATE SELECTION
@@ -2440,19 +2052,7 @@
 
             // Initial SMS count
             $('#sms-body').countSms('#sms-counter');
-
-            // Bulk SMS count handler
-            table.on('select deselect', function() {
-                const count = table.rows({ selected: true }).count();
-                $('#bulk_count').text(count);
-                count > 0 ? $('#bulk_btn').show('fast') : $('#bulk_btn').hide('fast');
-
-                // Also update quick bill count
-                updateQuickBillCount();
-            });
-
         });
-        // ------------------ END DATA TABLES SETUP ------------------
 
         // ------------------ GLOBAL FUNCTIONS ------------------
 
@@ -2533,12 +2133,12 @@
         }
 
         function sendSMS() {
-            var table = $('#clients').DataTable();
-            var selectedData = table.rows({ selected: true }).data().toArray();
-
-            var clientIds = $.map(selectedData, function(val) {
-                return val.id;
-            });
+            // openSmsModal() (clients/partials/list_scripts.blade.php) records who this message is for:
+            //   single   -> the one client whose menu it was opened from
+            //   selected -> the clients ticked on the list (kept across pages)
+            var target   = window._smsTarget || { mode: 'selected' };
+            var selected = window.clientSelection ? window.clientSelection.list() : [];
+            var limit    = window.SMS_LIMIT || 50;
 
             // Validate message is not empty before showing loader
             var smsText = $('#sms-body').val().trim();
@@ -2547,11 +2147,23 @@
                 return;
             }
 
-            if (selectedData.length > 50) {
+            var isSingle = target.mode === 'single';
+
+            if (isSingle && !target.id) {
+                Swal.fire({ icon: 'error', title: 'No client', text: 'Open this dialog from a client row.' });
+                return;
+            }
+
+            if (!isSingle && selected.length === 0) {
+                Swal.fire({ icon: 'warning', title: 'No clients selected', text: 'Tick the clients you want to message first.' });
+                return;
+            }
+
+            if (!isSingle && selected.length > limit) {
                 Swal.fire({
                     icon: 'error',
                     title: 'Too Many Clients Selected',
-                    text: `You have selected ${selectedData.length} clients. Please select 50 or fewer to send a bulk SMS.`,
+                    text: `You have selected ${selected.length} clients. Please select ${limit} or fewer to send a bulk SMS.`,
                 });
                 return;
             }
@@ -2559,24 +2171,22 @@
             // Show proper loading dialog (must be fired first, THEN showLoading attaches to it)
             Swal.fire({
                 title: 'Sending SMS...',
-                text: selectedData.length > 0
-                    ? `Sending to ${selectedData.length} client(s)...`
-                    : 'Sending message...',
+                text: isSingle ? 'Sending message...' : `Sending to ${selected.length} client(s)...`,
                 allowOutsideClick: false,
                 allowEscapeKey: false,
                 showConfirmButton: false,
                 didOpen: () => { Swal.showLoading(); }
             });
 
-            var ajaxUrl    = selectedData.length > 0 ? '{{ route('bulk_sms') }}' : '{{ route('solo_sms') }}';
-            var ajaxData   = {
+            var ajaxUrl  = isSingle ? '{{ route('solo_sms') }}' : '{{ route('bulk_sms') }}';
+            var ajaxData = {
                 _token: '{{ csrf_token() }}',
                 sms:    smsText,
             };
-            if (selectedData.length > 0) {
-                ajaxData.clients = clientIds;
+            if (isSingle) {
+                ajaxData.client_id = target.id;
             } else {
-                ajaxData.client_id = $('#client_id').val();
+                ajaxData.clients = selected.map(function(c) { return c.id; });
             }
 
             $.ajax({
@@ -2586,14 +2196,19 @@
                 success: function(data) {
                     var ok = (data === true) || (data && data.success === true);
                     if (ok) {
+                        // say what happened when numbers were left out ("3 skipped: the same number twice, or not a mobile number")
+                        var detail = (data && data.message) ? String(data.message) : '';
                         Swal.fire({
                             icon: 'success',
                             title: 'SMS Sent!',
+                            text: detail,
                             showConfirmButton: false,
-                            timer: 1500,
+                            timer: /skipped/i.test(detail) ? 4500 : 1500,
                         });
                         resetText();
                         $('#smsModal').modal('hide');
+                        // a bulk message is done: do not leave the same clients ticked for the next one
+                        if (!isSingle && window.clientSelection) window.clientSelection.clear();
                     } else {
                         Swal.fire({
                             icon: 'error',
@@ -2978,7 +2593,11 @@
 
                     // Server returns the authoritative breakdown after creation
                     var previousDue = parseFloat(response.previous_due) || 0;
-                    var totalDue = parseFloat(response.total_due) || (parseFloat(billAmount) + previousDue);
+                    // total_due can legitimately be 0 (bill paid from advance), so do not use `||` here
+                    var totalDue = (typeof response.total_due !== 'undefined' && response.total_due !== null)
+                        ? parseFloat(response.total_due)
+                        : (parseFloat(billAmount) + previousDue);
+                    var advanceApplied = parseFloat(response.advance_applied) || 0;
                     var previousBills = response.previous_bills || [];
                     var currency = _qbCurrency || '৳';
 
@@ -3025,6 +2644,7 @@
                         '📍 *Address:* ' + (_qbClientAddress || 'N/A') + '\n' +
                         '📅 *Period:* ' + currentMonthYear + '\n' +
                         '💰 *New Bill:* ' + currency + qbFormatMoney(parseFloat(billAmount)) + '\n' +
+                        (advanceApplied > 0 ? '🎁 *Paid from Advance:* ' + currency + qbFormatMoney(advanceApplied) + '\n' : '') +
                         dueBlockMd +
                         '🔥 *TOTAL DUE:* ' + currency + qbFormatMoney(totalDue) + '\n' +
                         '-----------------------------';
@@ -3037,6 +2657,7 @@
                         '📍 <b>Address:</b> ' + (_qbClientAddress || 'N/A') + '\n' +
                         '📅 <b>Period:</b> ' + currentMonthYear + '\n' +
                         '💰 <b>New Bill:</b> ' + currency + qbFormatMoney(parseFloat(billAmount)) + '\n' +
+                        (advanceApplied > 0 ? '🎁 <b>Paid from Advance:</b> ' + currency + qbFormatMoney(advanceApplied) + '\n' : '') +
                         (previousDue > 0
                             ? '📌 <b>Previous Dues:</b>\n' +
                               previousBills.map(function(bill) {
@@ -3066,6 +2687,11 @@
                                         <span class="qb-total-strip-label"><i class="fas fa-money-bill-wave"></i> New Bill (${currentMonthYear})</span>
                                         <span class="qb-total-strip-value">${currency}${qbFormatMoney(parseFloat(billAmount))}</span>
                                     </div>
+                                    ${advanceApplied > 0 ? `
+                                    <div class="qb-total-strip qb-strip-neutral">
+                                        <span class="qb-total-strip-label"><i class="fas fa-gift"></i> Paid from Advance</span>
+                                        <span class="qb-total-strip-value" style="color:#15803d;">− ${currency}${qbFormatMoney(advanceApplied)}</span>
+                                    </div>` : ''}
                                     <div class="qb-total-strip qb-strip-amber">
                                         <span class="qb-total-strip-label"><i class="fas fa-hourglass-half"></i> Previous Due</span>
                                         <span class="qb-total-strip-value">${currency}${qbFormatMoney(previousDue)}</span>
@@ -3189,19 +2815,13 @@
 
         // Update quick bill button count in toolbar
         function updateQuickBillCount() {
-            const count = $('#bulk_count').text();
-            $('#quick_bill_count').text(count);
-            if (parseInt(count) > 0) {
-                $('#quick-bill-btn').show('fast');
-            } else {
-                $('#quick-bill-btn').hide('fast');
-            }
+            // nothing to do: the floating selection bar (clients/partials/list_scripts.blade.php) shows the count
         }
 
         // Handle bulk quick bill creation
         function createQuickBillForSelected() {
-            const table = $('#clients').DataTable();
-            const selectedData = table.rows({ selected: true }).data().toArray();
+            // the ticked clients, kept across pages by the list script: {id, name, contact, address}
+            const selectedData = window.clientSelection ? window.clientSelection.list() : [];
 
             if (selectedData.length === 0) {
                 Swal.fire('Error', 'Please select at least one client', 'error');
@@ -3280,11 +2900,11 @@
                         rowsHtml += `
                             <tr style="${rowStyle}">
                                 <td class="align-middle text-start ps-2">
-                                    <div class="fw-bold text-dark" style="font-size:0.85rem;">${c.name}</div>
-                                    <small class="text-muted">${c.username} ${c.contact ? '· ' + c.contact : ''}</small>
+                                    <div class="fw-bold text-dark" style="font-size:0.85rem;">${_esc(c.name)}</div>
+                                    <small class="text-muted">${_esc(c.username)} ${c.contact ? '· ' + _esc(c.contact) : ''}</small>
                                 </td>
                                 <td class="align-middle text-center">
-                                    <span class="badge bg-light text-dark border" style="font-size:0.75rem;">${c.package_name}</span>
+                                    <span class="badge bg-light text-dark border" style="font-size:0.75rem;">${_esc(c.package_name)}</span>
                                 </td>
                                 <td class="align-middle text-center">
                                     ${previousDueCell}
@@ -3534,7 +3154,11 @@
                                         client_id: item.client_id,
                                         amount: item.amount,
                                         previous_due: (typeof response.previous_due !== 'undefined') ? parseFloat(response.previous_due) : item.previous_due,
-                                        total_due: parseFloat(response.total_due) || ((parseFloat(item.amount) || 0) + (parseFloat(item.previous_due) || 0))
+                                        // total_due can be 0 when the bill was paid from advance, so no `||` fallback
+                                        total_due: (typeof response.total_due !== 'undefined' && response.total_due !== null)
+                                            ? parseFloat(response.total_due)
+                                            : ((parseFloat(item.amount) || 0) + (parseFloat(item.previous_due) || 0)),
+                                        advance_applied: parseFloat(response.advance_applied) || 0
                                     };
                                 }).catch(function(xhr) {
                                     return {
@@ -3555,6 +3179,7 @@
                         const totalSumBilled = successful.reduce((acc, curr) => acc + (parseFloat(curr.amount) || 0), 0);
                         const previousDueSum = successful.reduce((acc, curr) => acc + (parseFloat(curr.previous_due) || 0), 0);
                         const grandTotalDue = successful.reduce((acc, curr) => acc + (parseFloat(curr.total_due) || 0), 0);
+                        const advanceUsedSum = successful.reduce((acc, curr) => acc + (parseFloat(curr.advance_applied) || 0), 0);
 
                         const totalsHtml = `
                             <div class="qb-total-list text-start" style="font-size:0.85rem;">
@@ -3562,6 +3187,11 @@
                                     <span class="qb-total-strip-label"><i class="fas fa-calculator"></i> Total Billed (${successful.length} bills)</span>
                                     <span class="qb-total-strip-value">৳ ${totalSumBilled.toLocaleString()}</span>
                                 </div>
+                                ${advanceUsedSum > 0 ? `
+                                <div class="qb-total-strip qb-strip-neutral">
+                                    <span class="qb-total-strip-label"><i class="fas fa-gift"></i> Paid from Advance</span>
+                                    <span class="qb-total-strip-value" style="color:#15803d;">− ৳ ${advanceUsedSum.toLocaleString()}</span>
+                                </div>` : ''}
                                 <div class="qb-total-strip qb-strip-amber">
                                     <span class="qb-total-strip-label"><i class="fas fa-hourglass-half"></i> Previous Dues Carried</span>
                                     <span class="qb-total-strip-value">৳ ${previousDueSum.toLocaleString()}</span>
@@ -3971,11 +3601,10 @@
                         });
                     };
 
-                    if (navigator.clipboard && window.isSecureContext) {
-                        navigator.clipboard.writeText(text).then(showCopied).catch(() => fallbackCopy(text, showCopied));
-                    } else {
-                        fallbackCopy(text, showCopied);
-                    }
+                    // shared helper (clients/partials/copy_script.blade.php): works over plain http too, and says so when the browser refuses
+                    window.copyToClipboard(text).then(showCopied, function () {
+                        Swal.fire({ title: 'Copy it by hand', text: 'Your browser did not allow copying. Press Ctrl+C:', input: 'textarea', inputValue: text, inputAttributes: { readonly: 'readonly' }, showConfirmButton: false, showCloseButton: true, didOpen: function () { var f = Swal.getInput(); if (f) { f.focus(); f.select(); } } });
+                    });
                 },
                 error: function() {
                     Swal.fire({ icon: 'error', title: 'Error', text: 'Could not load client details.' });

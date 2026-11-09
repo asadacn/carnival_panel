@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ClientCommentController;
+use App\Http\Controllers\ClientWalletController;
 use App\Http\Controllers\CardSellerController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\HotspotZoneController;
@@ -44,6 +45,7 @@ Route::get('clients/stats/isp', [ClientController::class, 'getIspStatistics'])->
 
 // Closed Clients Cable Return Management (must be before resource)
 Route::get('clients/closed', [ClientController::class, 'closed'])->name('clients.closed');
+Route::post('clients/closed/bulk', [ClientController::class, 'bulkClosedAction'])->name('clients.closed.bulk');
 Route::resource('clients', ClientController::class);
 //Clients Import Export
 Route::get('client/export/', [ClientController::class, 'export'])->name('clients.export');
@@ -105,12 +107,22 @@ Route::resource('sMSTEMPALTES', App\Http\Controllers\SMS_TEMPALTEController::cla
 Route::post('solo_sms',[SmsController::class,"send_sms"])->name('solo_sms');
 Route::post('bulk_sms',[SmsController::class,"bulk_sms"])->name('bulk_sms');
 Route::get('bulk_sms/preview',[SmsController::class,"preview_bulk_contacts"])->name('bulk_sms.preview');
+Route::post('bulk_sms/campaigns',[SmsController::class,"bulk_campaign_start"])->name('bulk_sms.start');
+Route::get('bulk_sms/campaigns/unfinished',[SmsController::class,"bulk_campaign_unfinished"])->name('bulk_sms.unfinished');
+Route::get('bulk_sms/campaigns/{campaign}',[SmsController::class,"bulk_campaign_show"])->name('bulk_sms.campaign');
+Route::post('bulk_sms/campaigns/{campaign}/batch',[SmsController::class,"bulk_campaign_batch"])->name('bulk_sms.batch');
+Route::post('bulk_sms/campaigns/{campaign}/retry',[SmsController::class,"bulk_campaign_retry"])->name('bulk_sms.retry');
+Route::post('bulk_sms/campaigns/{campaign}/cancel',[SmsController::class,"bulk_campaign_cancel"])->name('bulk_sms.cancel');
+Route::post('sms/test',[SmsController::class,"sms_test"])->name('sms.test');
+Route::get('sms/balance',[SmsController::class,"sms_balance_json"])->name('sms.balance');
 Route::get('create_bulk_sms',[SmsController::class,"create_bulk_sms"])->name('create_bulk_sms');
 Route::get('reg_bulk_sms',[SmsController::class,"reg_bulk_sms"])->name('reg_bulk_sms');
 Route::get('sms/log',[SmsController::class,"sms_log"])->name('sms_log');
 
 Route::post('bulk-voice-campaign', [App\Http\Controllers\SmsController::class, 'bulk_voice_campaign'])->name('bulk_voice_campaign');
 Route::get('bulk-voice-campaign/{campaignId}/status', [App\Http\Controllers\SmsController::class, 'get_voice_campaign_status'])->name('bulk_voice_campaign.status');
+Route::post('voice/broadcasts', [App\Http\Controllers\SmsController::class, 'voice_broadcast_store'])->name('voice.broadcasts.store');
+Route::delete('voice/broadcasts/{id}', [App\Http\Controllers\SmsController::class, 'voice_broadcast_destroy'])->name('voice.broadcasts.destroy');
 
 Route::resource('cardSellers', App\Http\Controllers\CardSellerController::class);
 
@@ -128,6 +140,15 @@ Route::get('/technicians', TechnicianManager::class)->name('technicians');
 
 // Due Bills Management
 Route::get('due-bills/report', [App\Http\Controllers\DueBillController::class, 'report'])->name('due-bills.report');
+Route::get('due-bills/report/export', [App\Http\Controllers\DueBillController::class, 'reportExport'])->name('due-bills.report.export');
+Route::get('due-bills/report/print', [App\Http\Controllers\DueBillController::class, 'reportPrint'])->name('due-bills.report.print');
+// Monthly bills for many clients at once (declared before the resource so "generate" is not read as a bill id)
+Route::get('due-bills/generate', [App\Http\Controllers\DueBillController::class, 'generate'])->name('due-bills.generate');
+Route::get('due-bills/generate/preview', [App\Http\Controllers\DueBillController::class, 'generatePreview'])->name('due-bills.generate.preview');
+Route::post('due-bills/generate', [App\Http\Controllers\DueBillController::class, 'generateRun'])->name('due-bills.generate.run');
+// "Collect payment" dialog (bills list + bill page)
+Route::get('due-bills/{id}/collect', [App\Http\Controllers\DueBillController::class, 'collectInfo'])->whereNumber('id')->name('due-bills.collect-info');
+Route::post('due-bills/{id}/collect', [App\Http\Controllers\DueBillController::class, 'collect'])->whereNumber('id')->name('due-bills.collect');
 Route::get('due-bills/{id}/invoice', [App\Http\Controllers\DueBillController::class, 'invoice'])->name('due-bills.invoice');
 Route::post('due-bills/{id}/mark-paid', [App\Http\Controllers\DueBillController::class, 'markAsPaid'])->name('due-bills.mark-paid');
 Route::post('due-bills/{id}/send-reminder', [App\Http\Controllers\DueBillController::class, 'sendReminder'])->name('due-bills.send-reminder');
@@ -145,6 +166,16 @@ Route::get('due-bill-payments/{id}/invoice', [App\Http\Controllers\DueBillPaymen
 Route::resource('due-bill-payments', App\Http\Controllers\DueBillPaymentController::class);
 Route::get('clients/{id}/payment-history', [App\Http\Controllers\DueBillPaymentController::class, 'clientPaymentHistory'])->name('clients.payment-history');
 Route::get('clients/{id}/payments-statement-pdf', [App\Http\Controllers\DueBillPaymentController::class, 'paymentStatementPdf'])->name('clients.payments-statement-pdf');
+
+// Client Wallet: advance (অগ্রিম) & security deposit (জামানত)
+Route::get('client-wallet', [ClientWalletController::class, 'index'])->name('client-wallet.index');
+Route::get('client-wallet/{id}/receipt', [ClientWalletController::class, 'receipt'])->name('client-wallet.receipt');
+Route::post('client-wallet/{id}/void', [ClientWalletController::class, 'void'])->name('client-wallet.void');
+Route::get('clients/{clientId}/wallet', [ClientWalletController::class, 'snapshot'])->name('client-wallet.snapshot');
+Route::post('clients/{clientId}/wallet/receive', [ClientWalletController::class, 'receive'])->name('client-wallet.receive');
+Route::post('clients/{clientId}/wallet/refund', [ClientWalletController::class, 'refund'])->name('client-wallet.refund');
+Route::post('clients/{clientId}/wallet/settle-deposit', [ClientWalletController::class, 'settleDeposit'])->name('client-wallet.settle');
+Route::post('clients/{clientId}/wallet/apply-advance', [ClientWalletController::class, 'applyAdvance'])->name('client-wallet.apply');
 
 // ISP Settings Management
 Route::get('isp-settings', [App\Http\Controllers\IspSettingController::class, 'index'])->name('isp-settings.index');

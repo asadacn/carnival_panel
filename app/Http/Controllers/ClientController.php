@@ -20,6 +20,8 @@ use App\Models\Client;
 use App\Models\Isp;
 use App\Models\Package;
 use App\Models\SMS_TEMPALTE;
+use App\Services\ClientListQuery;
+use App\Services\ClosedClientsQuery;
 use Maatwebsite\Excel\Facades\Excel;
 
 use Yajra\DataTables\DataTables;
@@ -40,223 +42,13 @@ class ClientController extends AppBaseController
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $data = Client::query()
-                ->withCount('comments')
-                ->with('latestComment');
-
-            if ($request->filled('status_filter')) {
-                $status = $request->status_filter;
-                if ($status === 'Expired') {
-                    $data->where(function($q) {
-                        $q->where('status', 'Expired')
-                          ->orWhere(function($sub) {
-                              $sub->whereNotNull('expiration')->where('expiration', '<', now());
-                          });
-                    });
-                } elseif ($status === 'Closed') {
-                    $data->whereNotNull('closed_at');
-                } else {
-                    $data->where('status', $status);
-                }
-            }
-
-            if ($request->filled('isp_filter')) {
-                $data->where('isp_code', strtolower($request->isp_filter));
-            }
-
-            if ($request->filled('due_filter')) {
-                if ($request->due_filter === 'has_due') {
-                    $data->whereIn('id', function($q) {
-                        $q->select('client_id')
-                          ->from('due_bills')
-                          ->whereIn('status', ['unpaid', 'partially_paid', 'overdue'])
-                          ->whereRaw('(amount - paid_amount) > 0');
-                    });
-                } elseif ($request->due_filter === 'no_due') {
-                    $data->whereNotIn('id', function($q) {
-                        $q->select('client_id')
-                          ->from('due_bills')
-                          ->whereIn('status', ['unpaid', 'partially_paid', 'overdue'])
-                          ->whereRaw('(amount - paid_amount) > 0');
-                    });
-                }
-            }
-
-            if ($request->filled('onu_filter') && $request->onu_filter === 'free') {
-                $data->where('onu_free', 1);
-            }
-
-            if ($request->filled('cable_filter') && $request->cable_filter === 'returned') {
-                $data->where('cable_returned', 1);
-            }
-
-            return DataTables::of($data)
-                ->addIndexColumn()
-                ->addColumn('total_due', function ($client) {
-                    try {
-                        $due = DB::table('due_bills')
-                            ->where('client_id', $client->id)
-                            ->whereIn('status', ['unpaid', 'partially_paid', 'overdue'])
-                            ->selectRaw('SUM(amount - paid_amount) as total')
-                            ->value('total') ?? 0;
-
-                        if ($due > 0) {
-                            return '<span class="badge bg-danger" style="font-size: 0.9rem;">৳ ' . number_format($due, 0) . '</span>';
-                        }
-                        return '<span class="text-success">✓ Paid</span>';
-                    } catch (\Exception $e) {
-                        return '-';
-                    }
-                })
-                ->addColumn('action', function ($client) {
-                    $name    = addslashes($client->name);
-                    $contact = addslashes($client->contact);
-                    $address = addslashes($client->address ?? '');
-                    $commentCount = $client->comments_count ?? 0;
-
-                    $viewUrl       = route('clients.show', $client->id);
-                    $editUrl       = route('clients.edit', $client->id);
-                    $billsUrl      = route('clients.due-bills', $client->id);
-                    $addPaymentUrl = route('due-bill-payments.create', ['client_id' => $client->id]);
-                    $ticketUrl     = route('tickets.live') . '?client_id=' . $client->id . '&client_name=' . urlencode($client->name);
-
-                    $commentBadge = $commentCount > 0
-                        ? "<span class=\"badge rounded-pill bg-primary\" style=\"font-size:0.68rem; padding: 2px 6px;\">$commentCount</span>"
-                        : '';
-
-                    $closedAction = !$client->closed_at
-                        ? '<li><a class="dropdown-item py-2 text-warning fw-semibold" href="#" onclick="addToClosedList(' . $client->id . ', \'' . $name . '\')"><i class="fas fa-user-slash me-2"></i> Add to Closed List</a></li>'
-                        : '<li><a class="dropdown-item py-2 text-success fw-semibold" href="#" onclick="removeFromClosedList(' . $client->id . ', \'' . $name . '\')"><i class="fas fa-user-check me-2"></i> Remove from Closed List</a></li>';
-
-                    $btn = <<<EOT
-                    <div class="btn-group btn-group-sm" role="group" style="position: relative;">
-                        <a href="{$editUrl}" class="btn btn-sm border-0 px-2" title="Edit Client" style="border-top-left-radius: 8px; border-bottom-left-radius: 8px; background:#fffbebf0; color:#d97706; border:1px solid #cbd5e1 !important; border-end-0 !important;" onmouseover="this.style.background='#fef3c7'" onmouseout="this.style.background='#fffbebf0'">
-                            <i class="fa fa-edit"></i>
-                        </a>
-                        <button type="button" class="btn btn-sm border-0 px-2" title="Copy details for technician" onclick="copyClientDetails({$client->id})" style="border-radius:0; background:#ecfefff0; color:#0891b2; border:1px solid #cbd5e1 !important; border-end-0 !important;" onmouseover="this.style.background='#cffafe'" onmouseout="this.style.background='#ecfefff0'">
-                            <i class="fa fa-copy"></i>
-                        </button>
-                        <button type="button" class="btn btn-sm border-0 px-2 d-inline-flex align-items-center gap-1" title="Comments & Notes" onclick="openCommentModal({$client->id}, '{$name}')" style="border-radius:0; background:#f0f9fff0; color:#0284c7; border:1px solid #cbd5e1 !important; border-end-0 !important;" onmouseover="this.style.background='#e0f2fe'" onmouseout="this.style.background='#f0f9fff0'">
-                            <i class="fa fa-comment"></i> {$commentBadge}
-                        </button>
-                        <button type="button" class="btn btn-sm border-0 px-2 dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" data-client-id="{$client->id}" aria-expanded="false" style="border-top-right-radius: 8px; border-bottom-right-radius: 8px; background:#f8fafcf0; color:#64748b; border:1px solid #cbd5e1 !important;" onmouseover="this.style.background='#e2e8f0'" onmouseout="this.style.background='#f8fafcf0'" title="More Options">
-                            <span class="visually-hidden">Toggle Options</span>
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0" style="border-radius:10px; font-size:0.85rem; min-width: 175px; z-index: 1050;">
-                            <li>
-                                <a class="dropdown-item py-2" href="#" onclick="copyClientDetails({$client->id})">
-                                    <i class="fa fa-copy me-2" style="color:#0891b2;"></i> Copy Details
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item py-2" href="{$viewUrl}">
-                                    <i class="fa fa-eye text-primary me-2"></i> View Profile
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item py-2" href="#" onclick="showQuickBillModal({$client->id}, '{$name}', '{$contact}', '{$address}')">
-                                    <i class="fas fa-receipt text-warning me-2"></i> Quick Bill
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item py-2" href="{$addPaymentUrl}">
-                                    <i class="fas fa-money-bill-wave text-success me-2"></i> Add Payment
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item py-2" href="{$billsUrl}">
-                                    <i class="fas fa-file-invoice text-info me-2"></i> View Due Bills
-                                </a>
-                            </li>
-                            <li><hr class="dropdown-divider my-1"></li>
-                            <li>
-                                <a class="dropdown-item py-2" href="#" onclick="showQr({$client->id}, '{$name}', '{$contact}')">
-                                    <i class="fas fa-qrcode text-dark me-2"></i> Show QR Code
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item py-2" href="#" data-bs-toggle="modal" onclick="setSmsId({$client->id})" data-bs-target="#smsModal">
-                                    <i class="fa fa-paper-plane me-2" style="color:#6366f1;"></i> Send SMS
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item py-2" href="#" onclick="openCommentModal({$client->id}, '{$name}')">
-                                    <i class="fas fa-comments me-2" style="color:#06b6d4;"></i> Client Notes {$commentBadge}
-                                </a>
-                            </li>
-                            <li><hr class="dropdown-divider my-1"></li>
-                            <li>
-                                <a class="dropdown-item py-2 fw-semibold" href="{$ticketUrl}" title="Open a new support ticket for this client">
-                                    <i class="fas fa-ticket-alt me-2" style="color:#8b5cf6;"></i> <span style="color:#8b5cf6;">Open Ticket</span>
-                                </a>
-                            </li>
-                            {$closedAction}
-                            <li><hr class="dropdown-divider my-1"></li>
-                            <li>
-                                <a class="dropdown-item py-2 text-danger fw-semibold" href="#" onclick="deleteClient({$client->id})" data-id="{$client->id}">
-                                    <i class="fa fa-trash me-2"></i> Delete Client
-                                </a>
-                            </li>
-                        </ul>
-                    </div>
-EOT;
-                    return $btn;
-                })
-                ->addColumn('latest_comment', function ($client) {
-                    $latest = $client->latestComment;
-                    if (!$latest) return '<span class="text-muted" style="font-size:0.78rem;">—</span>';
-
-                    $typeColors = [
-                        'note'    => ['bg' => '#e0e7ff', 'color' => '#3730a3', 'icon' => '📝'],
-                        'info'    => ['bg' => '#dbeafe', 'color' => '#1d4ed8', 'icon' => 'ℹ️'],
-                        'success' => ['bg' => '#d1fae5', 'color' => '#065f46', 'icon' => '✅'],
-                        'alert'   => ['bg' => '#fee2e2', 'color' => '#991b1b', 'icon' => '⚠️'],
-                    ];
-                    $tc       = $typeColors[$latest->type] ?? $typeColors['note'];
-                    $body     = e(mb_strimwidth($latest->body, 0, 55, '…'));
-                    $author   = e($latest->author_name);
-                    $timeAgo  = e($latest->time_ago);
-                    $clientId = $client->id;
-                    $clientName = addslashes($client->name);
-
-                    return "
-                        <div class='lc-cell' onclick=\"openCommentModal({$clientId}, '{$clientName}')\" title=\"Click to view all comments\">
-                            <div class='lc-badge' style='background:{$tc['bg']};color:{$tc['color']};'>{$tc['icon']}</div>
-                            <div class='lc-content'>
-                                <span class='lc-body'>{$body}</span>
-                                <span class='lc-meta'>{$author} · {$timeAgo}</span>
-                            </div>
-                        </div>";
-                })
-                ->rawColumns(['action', 'total_due', 'latest_comment', 'expiration'])
-                ->editColumn('expiration', function ($row) {
-                    if (empty($row->expiration)) {
-                        return '<span class="badge bg-secondary text-white px-2 py-1" style="font-weight:500; font-size:0.75rem;">N/A</span>';
-                    }
-
-                    try {
-                        // Ensure it's a Carbon instance
-                        $dt = $row->expiration instanceof \Carbon\Carbon
-                            ? $row->expiration
-                            : \Carbon\Carbon::parse($row->expiration);
-
-                        // Convert to Asia/Dhaka timezone
-                        $dt = $dt->copy()->setTimezone('Asia/Dhaka');
-                        $dateStr = $dt->format('d-m-Y');
-                        $human   = $dt->diffForHumans();
-
-                        return '<span class="fw-semibold text-dark">' . $dateStr . '</span> <small class="text-muted text-nowrap">/ ' . $human . '</small>';
-                    } catch (\Exception $e) {
-                        return '<span class="badge bg-secondary text-white px-2 py-1" style="font-weight:500; font-size:0.75rem;">N/A</span>';
-                    }
-                })
-                ->editColumn('isp_code', function ($row) {
-                    return ucfirst($row->isp_code);
-                })
-                ->make(true);
+            return $this->clientsTable($request);
         }
 
         $templates = SMS_TEMPALTE::all();
+
+        // ISPs that actually have clients: they become the ISP filter chips.
+        $ispOptions = Client::query()->whereNotNull('isp_code')->distinct()->orderBy('isp_code')->pluck('isp_code');
 
         Cache::forget('clients_index_stats');
 
@@ -304,6 +96,7 @@ EOT;
 
         return view('clients.index', compact(
             'templates',
+            'ispOptions',
             'ActiveClientsCount',
             'expiredClientsCount',
             'closedClientsCount',
@@ -314,6 +107,70 @@ EOT;
             'overdueBillsCount',
             'ispWiseActiveClients'
         ));
+    }
+
+    /**
+     * Rows for the Clients table (/clients, ajax / DataTables server-side).
+     *
+     * Every cell that is HTML comes from a small Blade partial (resources/views/clients/partials/row/),
+     * so names, addresses and notes are escaped by Blade instead of being glued into strings here.
+     * The Due and Advance figures are part of the one list query (see ClientListQuery), so a page costs
+     * a fixed handful of queries however many rows it shows, and "Total Due" can be sorted.
+     */
+    private function clientsTable(Request $request)
+    {
+        $data = ClientListQuery::applyFilters(ClientListQuery::base(), [
+            'status' => $request->input('status_filter'),
+            'isp'    => $request->input('isp_filter'),
+            'due'    => $request->input('due_filter'),
+            'onu'    => $request->input('onu_filter'),
+            'cable'  => $request->input('cable_filter'),
+        ]);
+
+        $table = DataTables::of($data);
+
+        // Our own search (phone formats, second number, d-m-Y dates) replaces the built-in one.
+        $term = trim((string) data_get($request->input('search'), 'value', ''));
+        if ($term !== '') {
+            $table->filter(function ($query) use ($term) {
+                ClientListQuery::applySearch($query, $term);
+            });
+        }
+
+        $cell = function (string $partial) {
+            return function ($client) use ($partial) {
+                return view('clients.partials.row.' . $partial, ['client' => $client])->render();
+            };
+        };
+
+        return $table
+            // Sorting by columns that are not plain table columns.
+            ->orderColumn('total_due', 'due_total $1')
+            ->orderColumn('expiration', 'expiration IS NULL, expiration $1')   // clients without an expiry go last either way
+            ->setRowId(function ($client) {
+                return 'client-' . $client->id;
+            })
+            ->setRowClass(function ($client) {
+                $classes = [];
+                if ($client->closed_at) {
+                    $classes[] = 'is-closed';
+                }
+                if ($client->expiration && $client->expiration->copy()->startOfDay()->lte(now()->startOfDay())) {
+                    $classes[] = 'is-expired';
+                }
+
+                return implode(' ', $classes);
+            })
+            ->addColumn('select_cell', $cell('select'))
+            ->addColumn('client_cell', $cell('client'))
+            ->addColumn('contact_cell', $cell('contact'))
+            ->addColumn('status_cell', $cell('status'))
+            ->addColumn('total_due', $cell('due'))
+            ->addColumn('latest_comment', $cell('note'))
+            ->addColumn('action', $cell('actions'))
+            ->editColumn('expiration', $cell('validity'))
+            ->rawColumns(['select_cell', 'client_cell', 'contact_cell', 'status_cell', 'expiration', 'total_due', 'latest_comment', 'action'])
+            ->make(true);
     }
 
     /**
@@ -532,7 +389,19 @@ EOT;
             ->with(['sender:id,name', 'campaign:id,title'])
             ->paginate(15, ['*'], 'sms_page');
 
-        return view('clients.show', compact('client', 'templates', 'packages', 'clientSmsStats', 'clientSmsLogs'));
+        // Advance (অগ্রিম) and security deposit (জামানত) held for this client
+        $wallet         = app(\App\Services\ClientWalletService::class);
+        $walletReady    = $wallet->isReady();
+        $walletBalances = $walletReady ? $wallet->balances($client) : ['advance' => 0.0, 'deposit' => 0.0];
+        $walletDues     = $walletReady ? $wallet->outstandingDues($client) : 0.0;
+        $walletLedger   = $walletReady
+            ? $client->walletTransactions()->with(['dueBill:id,month,year', 'creator:id,name'])->limit(100)->get()
+            : collect();
+
+        return view('clients.show', compact(
+            'client', 'templates', 'packages', 'clientSmsStats', 'clientSmsLogs',
+            'walletReady', 'walletBalances', 'walletDues', 'walletLedger'
+        ));
     }
 
     /**
@@ -605,6 +474,32 @@ EOT;
             }
             Flash::error(__('messages.not_found', ['model' => __('models/clients.singular')]));
             return redirect(route('clients.index'));
+        }
+
+        // A client who still holds advance / security deposit must be settled first. Otherwise
+        // that money (which we owe back) would silently disappear from every client list.
+        $walletService = app(\App\Services\ClientWalletService::class);
+        if ($walletService->isReady()) {
+            $held = $walletService->balances($client);
+
+            if ($held['advance'] > 0 || $held['deposit'] > 0) {
+                $parts = [];
+                if ($held['advance'] > 0) {
+                    $parts[] = 'advance ৳' . number_format($held['advance'], 2);
+                }
+                if ($held['deposit'] > 0) {
+                    $parts[] = 'security deposit ৳' . number_format($held['deposit'], 2);
+                }
+                $message = 'This client still holds ' . implode(' and ', $parts)
+                    . '. Refund or settle it first (Advance & Deposit), then delete the client.';
+
+                if (request()->ajax() || request()->wantsJson()) {
+                    // 200 on purpose: the delete dialog shows `message` for any non-success status
+                    return response()->json(['status' => 'error', 'message' => $message]);
+                }
+                Flash::error($message);
+                return redirect(route('clients.show', $id));
+            }
         }
 
         $this->clientRepository->delete($id);
@@ -699,23 +594,41 @@ EOT;
             'import_errors',
             'import_changes',
             'import_new',
+            'import_skipped',
+            'import_error_fatal',
         ]);
 
         try {
-            Excel::import(new ClientsImport($isp_code), $file);
+            $readerType = null;
+
+            if ($file->getClientOriginalExtension() === 'xls'
+                && $this->isSpreadsheetXml($file)) {
+                // .xls এক্সটেনশন থাকলেও ভেতরে Excel 2003 XML (SpreadsheetML) থাকতে পারে।
+                // ডিফল্ট Xls (BIFF) রিডার সেই ফাইল ফেল করবে, তাই Xml রিডার বাধ্য করি।
+                $readerType = Excel::XML;
+            }
+
+            Excel::import(new ClientsImport($isp_code), $file, null, $readerType);
             Cache::forget('clients_index_stats');
 
             // 3. Collect results from session (set by ClientsImport)
-            $errors  = session('import_errors', []);
-            $changes = session('import_changes', []);
-            $newRows = session('import_new', []);
+            $errors    = session('import_errors', []);
+            $changes   = session('import_changes', []);
+            $newRows   = session('import_new', []);
+            $unchanged = session('import_skipped', []);
 
-            // 4. Summary flash message
+            // 4. Summary flash message: say what really happened to the rows
+            $updatedClients = collect($changes)->pluck('username')->unique()->count();
+            $moved          = collect($changes)->where('field', 'isp_code')->count();
+
             Flash::success(sprintf(
-                'Import done for %s — %d new, %d field(s) updated, %d skipped.',
+                'Import done for %s — %d new, %d existing client(s) updated (%d field changes%s), %d unchanged, %d row(s) with errors.',
                 ucfirst($isp_code),
                 count($newRows),
+                $updatedClients,
                 count($changes),
+                $moved ? ", {$moved} moved here from another ISP" : '',
+                count($unchanged),
                 count($errors)
             ));
 
@@ -725,6 +638,7 @@ EOT;
                 'import_errors'  => $errors,
                 'import_changes' => $changes,
                 'import_new'     => $newRows,
+                'import_skipped' => $unchanged,
             ]);
 
         } catch (\Maatwebsite\Excel\Validators\ValidationException $e) {
@@ -733,14 +647,50 @@ EOT;
                 "Row {$f->row()}: " . implode(', ', $f->errors())
             )->toArray();
 
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Import failed — validation errors found.', 'errors' => ['file' => $failures]], 422);
+            }
+
             Flash::error('Import failed — validation errors found.');
             return back()->with('import_errors', $failures);
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             // Fatal error — bad file, wrong format, DB error etc.
+            \Log::error('Import failed: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
+            // The import page uploads with XHR and shows this message in a pop-up.
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $e->getMessage()], 422);
+            }
+
             Flash::error('Import failed: ' . $e->getMessage());
             return back()->with('import_error_fatal', $e->getMessage());
         }
+    }
+
+    /**
+     * একটি .xls ফাইলের আসল কন্টেন্ট Excel 2003 XML (SpreadsheetML) কিনা চেক করে।
+     * এক্সটেনশন ವಿಶ್ವস্ত নয় — অনেক সফটওয়্যার শুধু এক্সটেনশন .xls দিয়েই XML রেকর্ড লিখে ফেলে।
+     */
+    private function isSpreadsheetXml($file): bool
+    {
+        $handle = $file->openFile('r');
+        $head   = $handle->fread(8192);
+        $handle->close();
+
+        if (!is_string($head) || $head === '') {
+            return false;
+        }
+
+        if (!str_starts_with(ltrim($head), '<?xml')) {
+            return false;
+        }
+
+        return stripos($head, 'schemas-microsoft-com:office:spreadsheet') !== false
+            || stripos($head, '<workbook') !== false;
     }
 
     /**
@@ -759,181 +709,121 @@ EOT;
     public function closed(Request $request)
     {
         if ($request->ajax()) {
-            $data = Client::closed()
-                ->withCount('comments')
-                ->with('latestComment');
-
-            if ($request->filled('isp_filter')) {
-                $data->where('isp_code', strtolower($request->isp_filter));
-            }
-
-            if ($request->filled('cable_filter')) {
-                if ($request->cable_filter === 'returned') {
-                    $data->where('cable_returned', 1);
-                } elseif ($request->cable_filter === 'not_returned') {
-                    $data->where('cable_returned', 0)->where('cable_owner', 'company');
-                }
-            }
-
-            if ($request->filled('onu_filter')) {
-                if ($request->onu_filter === 'returned') {
-                    $data->where('onu_returned', 1);
-                } elseif ($request->onu_filter === 'not_returned') {
-                    $data->where('onu_returned', 0)->where('onu_owner', 'company');
-                }
-            }
-
-            return DataTables::of($data)
-                ->addIndexColumn()
-                ->addColumn('customer', function ($client) {
-                    $name = e($client->name ?? 'Unknown');
-                    $uid  = e($client->username ?? '-');
-                    $initials = '';
-                    if (!empty($client->name)) {
-                        $parts = preg_split('/\s+/', trim($client->name));
-                        foreach ($parts as $p) {
-                            if (mb_strlen($initials) >= 2) break;
-                            if ($p !== '') $initials .= mb_strtoupper(mb_substr($p, 0, 1));
-                        }
-                    }
-                    if ($initials === '') $initials = '?';
-                    return '<div class="customer-cell">'
-                         . '<div class="customer-avatar">' . $initials . '</div>'
-                         . '<div class="customer-meta">'
-                         .   '<span class="customer-name">' . $name . '</span>'
-                         .   '<span class="customer-id">ID: ' . $uid . '</span>'
-                         . '</div>'
-                         . '</div>';
-                })
-                ->addColumn('address', function ($client) {
-                    $addr = $client->address ?? '-';
-                    $short = mb_strlen($addr) > 60 ? e(mb_strimwidth($addr, 0, 60, '…')) : e($addr);
-                    return '<span class="address-cell" title="' . e($addr) . '"><i class="fas fa-map-marker-alt text-muted me-1"></i>' . $short . '</span>';
-                })
-                ->addColumn('total_due', function ($client) {
-                    try {
-                        $due = DB::table('due_bills')
-                            ->where('client_id', $client->id)
-                            ->whereIn('status', ['unpaid', 'partially_paid', 'overdue'])
-                            ->selectRaw('SUM(amount - paid_amount) as total')
-                            ->value('total') ?? 0;
-
-                        if ($due > 0) {
-                            return '<span class="badge bg-danger" style="font-size: 0.85rem;">৳ ' . number_format($due, 0) . '</span>';
-                        }
-                        return '<span class="badge bg-success" style="font-size: 0.85rem;">✓ Paid</span>';
-                    } catch (\Exception $e) {
-                        return '-';
-                    }
-                })
-                ->addColumn('cable_status', function ($client) {
-                    if ($client->cable_returned) {
-                        $date = $client->cable_returned_at
-                            ? \Carbon\Carbon::parse($client->cable_returned_at)->setTimezone('Asia/Dhaka')->format('d-m-Y')
-                            : '';
-                        $sub = $date ? '<small class="d-block opacity-75 mt-1" style="font-size:0.65rem; font-weight:500;">' . $date . '</small>' : '';
-                        return '<span class="status-pill status-returned"><span class="dot"></span> Returned' . $sub . '</span>';
-                    }
-                    $reason = $client->cable_return_reason ? e(mb_strimwidth($client->cable_return_reason, 0, 30, '…')) : 'Not yet returned';
-                    return '<span class="status-pill status-pending" title="' . e($client->cable_return_reason ?? 'Not yet returned') . '"><span class="dot"></span> ' . $reason . '</span>';
-                })
-                ->addColumn('cable_action', function ($client) {
-                    $id = $client->id;
-                    $name = addslashes($client->name);
-                    $returned = $client->cable_returned ? 1 : 0;
-                    $reason = addslashes($client->cable_return_reason ?? '');
-
-                    if ($client->cable_returned) {
-                        $toggleBtn = '<button type="button" class="btn-icon btn-danger-icon" title="Mark as Not Returned" onclick="quickToggleReturn(' . $id . ', \'cable\', 0, \'' . $name . '\')"><i class="fas fa-undo"></i></button>';
-                    } else {
-                        $toggleBtn = '<button type="button" class="btn-icon btn-success-icon" title="Mark as Returned" onclick="quickToggleReturn(' . $id . ', \'cable\', 1, \'' . $name . '\')"><i class="fas fa-check"></i></button>';
-                    }
-                    $manageBtn = '<button type="button" class="btn-icon btn-info-icon" title="Manage Cable Return" onclick="openCableReturnModal(' . $id . ', \'' . $name . '\', ' . $returned . ', \'' . $reason . '\')"><i class="fas fa-cog"></i></button>';
-                    return '<div class="action-stack">' . $toggleBtn . $manageBtn . '</div>';
-                })
-                ->addColumn('onu_status', function ($client) {
-                    if ($client->onu_returned) {
-                        $date = $client->onu_returned_at
-                            ? \Carbon\Carbon::parse($client->onu_returned_at)->setTimezone('Asia/Dhaka')->format('d-m-Y')
-                            : '';
-                        $sub = $date ? '<small class="d-block opacity-75 mt-1" style="font-size:0.65rem; font-weight:500;">' . $date . '</small>' : '';
-                        return '<span class="status-pill status-returned"><span class="dot"></span> Returned' . $sub . '</span>';
-                    }
-                    $reason = $client->onu_return_reason ? e(mb_strimwidth($client->onu_return_reason, 0, 30, '…')) : 'Not yet returned';
-                    return '<span class="status-pill status-pending" title="' . e($client->onu_return_reason ?? 'Not yet returned') . '"><span class="dot"></span> ' . $reason . '</span>';
-                })
-                ->addColumn('onu_action', function ($client) {
-                    $id = $client->id;
-                    $name = addslashes($client->name);
-                    $returned = $client->onu_returned ? 1 : 0;
-                    $reason = addslashes($client->onu_return_reason ?? '');
-
-                    if ($client->onu_returned) {
-                        $toggleBtn = '<button type="button" class="btn-icon btn-danger-icon" title="Mark ONU as Not Returned" onclick="quickToggleReturn(' . $id . ', \'onu\', 0, \'' . $name . '\')"><i class="fas fa-undo"></i></button>';
-                    } else {
-                        $toggleBtn = '<button type="button" class="btn-icon btn-success-icon" title="Mark ONU as Returned" onclick="quickToggleReturn(' . $id . ', \'onu\', 1, \'' . $name . '\')"><i class="fas fa-check"></i></button>';
-                    }
-                    $manageBtn = '<button type="button" class="btn-icon btn-warning-icon" title="Manage ONU Return" onclick="openOnuReturnModal(' . $id . ', \'' . $name . '\', ' . $returned . ', \'' . $reason . '\')"><i class="fas fa-cog"></i></button>';
-                    return '<div class="action-stack">' . $toggleBtn . $manageBtn . '</div>';
-                })
-                ->addColumn('closed_at_formatted', function ($client) {
-                    if (!$client->closed_at) return '-';
-                    return \Carbon\Carbon::parse($client->closed_at)->setTimezone('Asia/Dhaka')->format('d-m-Y H:i');
-                })
-                ->addColumn('action', function ($client) {
-                    $name = addslashes($client->name);
-                    $editUrl = route('clients.edit', $client->id);
-                    $viewUrl = route('clients.show', $client->id);
-
-                    $copyPayload = [
-                        'name'      => $client->name,
-                        'username'  => $client->username,
-                        'contact'   => $client->contact,
-                        'address'   => $client->address,
-                        'isp'       => $client->isp_code,
-                        'package'   => $client->package_name ?? null,
-                        'onu_brand' => $client->onu_brand,
-                        'onu_serial'=> $client->onu_serial,
-                        'onu_mac'   => $client->Onu_mac,
-                        'cable'     => $client->cable,
-                        'closed_at' => $client->closed_at,
-                    ];
-                    $copyJson = json_encode($copyPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-
-                    $btn = '<div class="action-stack">'
-                         . '<button type="button" class="btn-icon btn-copy-icon" title="Copy details for technician" onclick="copyClientDetails(' . $client->id . ')"><i class="fas fa-copy"></i></button>'
-                         . '<a href="' . $editUrl . '" class="btn-icon btn-warning-icon" title="Edit Client"><i class="fas fa-edit"></i></a>'
-                         . '<a href="' . $viewUrl . '" class="btn-icon btn-info-icon" title="View Profile"><i class="fas fa-eye"></i></a>'
-                         . '<button type="button" class="btn-icon btn-success-icon" title="Restore / Remove from Closed List" onclick="removeFromClosedList(' . $client->id . ', \'' . $name . '\')"><i class="fas fa-user-check"></i></button>'
-                         . '</div>';
-                    return $btn;
-                })
-                ->rawColumns(['customer', 'address', 'total_due', 'cable_status', 'onu_status', 'cable_action', 'onu_action', 'closed_at_formatted', 'action'])
-                ->editColumn('isp_code', function ($row) {
-                    return ucfirst($row->isp_code);
-                })
-                ->make(true);
+            return $this->closedTable($request);
         }
 
-        $stats = Cache::remember('clients_closed_stats', 300, function () {
-            return [
-                'totalClosed' => Client::closed()->count(),
-                'cableReturnedCount' => Client::closed()->where('cable_returned', 1)->count(),
-                'cablePendingCount' => Client::closed()->where('cable_returned', 0)->where('cable_owner', 'company')->count(),
-                'onuReturnedCount' => Client::closed()->where('onu_returned', 1)->count(),
-                'onuPendingCount' => Client::closed()->where('onu_returned', 0)->where('onu_owner', 'company')->count(),
+        return view('clients.closed', [
+            'stats'            => ClosedClientsQuery::stats(),
+            'ispOptions'       => Client::closed()->whereNotNull('isp_code')->distinct()->orderBy('isp_code')->pluck('isp_code'),
+            'overdueAfterDays' => ClosedClientsQuery::OVERDUE_AFTER_DAYS,
+        ]);
+    }
+
+    /**
+     * Rows for the Closed Clients table (ajax / DataTables server-side).
+     *
+     * Cells are Blade partials (resources/views/clients/partials/closed_row/ and .../row/), so names and notes are
+     * escaped by Blade. Money held comes with the list query (no query per row), and every draw carries fresh
+     * counters ("stats") for the KPI cards and the filter chips.
+     */
+    private function closedTable(Request $request)
+    {
+        $data = ClosedClientsQuery::applyFilters(ClosedClientsQuery::base(), [
+            'focus' => $request->input('focus'),
+            'isp'   => $request->input('isp_filter'),
+            'cable' => $request->input('cable_filter'),
+            'onu'   => $request->input('onu_filter'),
+        ]);
+
+        $table = DataTables::of($data);
+
+        $term = trim((string) data_get($request->input('search'), 'value', ''));
+        if ($term !== '') {
+            $table->filter(function ($query) use ($term) {
+                ClientListQuery::applySearch($query, $term);
+            });
+        }
+
+        $cell = function (string $partial, array $extra = []) {
+            return function ($client) use ($partial, $extra) {
+                return view($partial, ['client' => $client] + $extra)->render();
+            };
+        };
+
+        return $table
+            ->orderColumn('wallet', '(deposit_total + advance_total) $1')
+            ->setRowId(function ($client) {
+                return 'client-' . $client->id;
+            })
+            ->setRowClass(function ($client) {
+                $states = [ClosedClientsQuery::equipmentState($client, 'cable'), ClosedClientsQuery::equipmentState($client, 'onu')];
+                if (in_array('overdue', $states, true)) {
+                    return 'is-overdue';
+                }
+
+                return in_array('pending', $states, true) ? '' : 'is-done';
+            })
+            ->addColumn('select_cell', $cell('clients.partials.row.select'))
+            ->addColumn('client_cell', $cell('clients.partials.row.client', ['compact' => true]))
+            ->addColumn('contact_cell', $cell('clients.partials.row.contact'))
+            ->addColumn('cable_cell', $cell('clients.partials.closed_row.equipment', ['kind' => 'cable']))
+            ->addColumn('onu_cell', $cell('clients.partials.closed_row.equipment', ['kind' => 'onu']))
+            ->addColumn('wallet', $cell('clients.partials.closed_row.money'))
+            ->addColumn('closed_cell', $cell('clients.partials.closed_row.closed'))
+            ->addColumn('action', $cell('clients.partials.closed_row.actions'))
+            ->rawColumns(['select_cell', 'client_cell', 'contact_cell', 'cable_cell', 'onu_cell', 'wallet', 'closed_cell', 'action'])
+            ->with('stats', function () {
+                return ClosedClientsQuery::stats();
+            })
+            ->make(true);
+    }
+
+    /**
+     * Bulk action on closed clients (AJAX): mark the cable / ONU as returned, or take them off the closed list.
+     * Only clients that are on the closed list are touched, and equipment that is already back keeps its date.
+     */
+    public function bulkClosedAction(Request $request)
+    {
+        $data = $request->validate([
+            'action' => 'required|in:cable_returned,onu_returned,restore',
+            'ids'    => 'required|array|min:1|max:200',
+            'ids.*'  => 'integer|distinct',
+            'date'   => 'nullable|date',
+            'note'   => 'nullable|string|max:500',
+        ]);
+
+        $asked = count($data['ids']);
+        $query = Client::closed()->whereIn('id', $data['ids']);
+
+        if ($data['action'] === 'restore') {
+            $updated = $query->update(['closed_at' => null]);
+            $message = $updated . ' ' . \Illuminate\Support\Str::plural('client', $updated) . ' restored to the active list.';
+        } else {
+            $kind   = $data['action'] === 'cable_returned' ? 'cable' : 'onu';
+            $values = [
+                $kind . '_returned'    => 1,
+                $kind . '_returned_at' => filled($data['date'] ?? null) ? $data['date'] : now(),
             ];
-        });
+            if (filled($data['note'] ?? null)) {
+                $values[$kind . '_return_reason'] = $data['note'];
+            }
 
-        extract($stats);
+            $updated = $query->where($kind . '_returned', 0)->update($values);
+            $message = ($kind === 'cable' ? 'Cable' : 'ONU') . ' marked as returned for '
+                . $updated . ' ' . \Illuminate\Support\Str::plural('client', $updated) . '.';
+        }
 
-        return view('clients.closed', compact(
-            'totalClosed',
-            'cableReturnedCount',
-            'cablePendingCount',
-            'onuReturnedCount',
-            'onuPendingCount'
-        ));
+        $skipped = $asked - $updated;
+        if ($skipped > 0) {
+            $message .= ' ' . $skipped . ' skipped (already done, or not on the closed list).';
+        }
+
+        return response()->json([
+            'success' => true,
+            'updated' => $updated,
+            'skipped' => $skipped,
+            'message' => $message,
+        ]);
     }
 
     /**

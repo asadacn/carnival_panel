@@ -2,8 +2,9 @@
 @section('title')
     Cable Return Management
 @endsection
-@section('page_css')
-    <link rel="stylesheet" href="https://cdn.datatables.net/select/1.3.3/css/select.dataTables.min.css">
+@section('css')
+    {{-- shared with /clients: search + filter hub, table, cards on narrow screens, floating selection bar --}}
+    @include('clients.partials.list_styles')
 @endsection
 @section('content')
     <section class="section">
@@ -14,7 +15,7 @@
                         <span class="page-title-icon"><i class="fas fa-network-wired"></i></span>
                         Cable Return Management
                     </h1>
-                    <p class="page-subtitle">Track, manage and reconcile equipment returns for closed client accounts.</p>
+                    <p class="page-subtitle">Closed accounts: what still has to come back, what money is held, and who to chase.</p>
                 </div>
                 <div class="section-header-breadcrumb d-flex align-items-center gap-2">
                     <a href="{{ route('clients.index') }}" class="btn btn-back">
@@ -30,143 +31,186 @@
         @include('stisla-templates::common.errors')
 
         <div class="section-body">
+            @php
+                $pct = function ($done, $todo) {
+                    $all = $done + $todo;
+                    return $all > 0 ? (int) round($done / $all * 100) : 0;
+                };
+                $money = function ($v) {
+                    return fmod($v, 1) == 0 ? number_format($v, 0) : number_format($v, 2);
+                };
+            @endphp
 
-            <div class="kpi-band">
-                <div class="db-kpi-card" style="--kpi-accent:#4f46e5; --kpi-soft:rgba(79,70,229,.10);">
-                    <div class="db-kpi-icon" style="background: var(--kpi-soft, rgba(79,70,229,.10)); color: var(--kpi-accent, #4f46e5);">
-                        <i class="fas fa-user-slash"></i>
-                    </div>
+            {{-- The cards are live (they follow every change on this page) and each one is a filter: click it. --}}
+            <div class="kpi-band" id="closed-kpis">
+                <div class="db-kpi-card" data-kpi-focus="" style="--kpi-accent:#4f46e5; --kpi-soft:rgba(79,70,229,.12);" title="Show everyone on the closed list">
+                    <div class="db-kpi-icon" style="background: var(--kpi-soft); color: var(--kpi-accent);"><i class="fas fa-user-slash"></i></div>
                     <div class="db-kpi-body">
-                        <span class="db-kpi-label">Total Closed</span>
-                        <span class="db-kpi-value">{{ $totalClosed }}</span>
-                        <span class="db-kpi-value" style="font-size:.74rem;font-weight:700;color:#64748b;">Accounts in queue</span>
+                        <span class="db-kpi-label">Closed accounts</span>
+                        <span class="db-kpi-value" data-stat="total">{{ $stats['total'] }}</span>
+                        <span class="cx-kpi-sub">on the closed list</span>
                     </div>
-                    <span class="db-kpi-arrow"><i class="fas fa-arrow-right"></i></span>
                 </div>
 
-                @php
-                    $cablePct   = $totalClosed > 0 ? round(($cableReturnedCount / $totalClosed) * 100) : 0;
-                @endphp
-                <div class="db-kpi-card" style="--kpi-accent:#10b981; --kpi-soft:rgba(16,185,129,.10);">
-                    <div class="db-kpi-icon" style="background: var(--kpi-soft, rgba(16,185,129,.10)); color: var(--kpi-accent, #10b981);">
-                        <i class="fas fa-plug"></i>
-                    </div>
+                <div class="db-kpi-card" data-kpi-focus="cable_pending" style="--kpi-accent:#2563eb; --kpi-soft:rgba(37,99,235,.12);" title="Show clients whose cable is still out">
+                    <div class="db-kpi-icon" style="background: var(--kpi-soft); color: var(--kpi-accent);"><i class="fas fa-plug"></i></div>
                     <div class="db-kpi-body">
-                        <span class="db-kpi-label">Cable Returned</span>
-                        <span class="db-kpi-value">{{ $cableReturnedCount }}<small>/{{ $totalClosed }}</small></span>
-                        <span class="db-kpi-value" style="font-size:.74rem;font-weight:700;color:#64748b;">{{ $cablePct }}% complete</span>
+                        <span class="db-kpi-label">Cable collected</span>
+                        <span class="db-kpi-value"><span data-stat="cable_returned">{{ $stats['cable_returned'] }}</span><small>/<span data-stat="cable_expected">{{ $stats['cable_returned'] + $stats['cable_pending'] }}</span></small></span>
+                        <span class="cx-kpi-bar"><span data-bar="cable" style="width: {{ $pct($stats['cable_returned'], $stats['cable_pending']) }}%"></span></span>
+                        <span class="cx-kpi-sub"><span data-stat="cable_pending">{{ $stats['cable_pending'] }}</span> still out</span>
                     </div>
-                    <span class="db-kpi-arrow"><i class="fas fa-arrow-right"></i></span>
                 </div>
 
-                <div class="db-kpi-card" style="--kpi-accent:#ef4444; --kpi-soft:rgba(239,68,68,.10);">
-                    <div class="db-kpi-icon" style="background: var(--kpi-soft, rgba(239,68,68,.10)); color: var(--kpi-accent, #ef4444);">
-                        <i class="fas fa-exclamation-triangle"></i>
-                    </div>
+                <div class="db-kpi-card" data-kpi-focus="onu_pending" style="--kpi-accent:#8b5cf6; --kpi-soft:rgba(139,92,246,.12);" title="Show clients whose ONU is still out">
+                    <div class="db-kpi-icon" style="background: var(--kpi-soft); color: var(--kpi-accent);"><i class="fas fa-server"></i></div>
                     <div class="db-kpi-body">
-                        <span class="db-kpi-label">Cable Pending</span>
-                        <span class="db-kpi-value">{{ $cablePendingCount }}</span>
-                        <span class="db-kpi-value" style="font-size:.74rem;font-weight:700;color:#64748b;">Awaiting return</span>
+                        <span class="db-kpi-label">ONU collected</span>
+                        <span class="db-kpi-value"><span data-stat="onu_returned">{{ $stats['onu_returned'] }}</span><small>/<span data-stat="onu_expected">{{ $stats['onu_returned'] + $stats['onu_pending'] }}</span></small></span>
+                        <span class="cx-kpi-bar"><span data-bar="onu" style="width: {{ $pct($stats['onu_returned'], $stats['onu_pending']) }}%"></span></span>
+                        <span class="cx-kpi-sub"><span data-stat="onu_pending">{{ $stats['onu_pending'] }}</span> still out</span>
                     </div>
-                    <span class="db-kpi-arrow"><i class="fas fa-arrow-right"></i></span>
                 </div>
 
-                @php
-                    $onuPct   = $totalClosed > 0 ? round(($onuReturnedCount / $totalClosed) * 100) : 0;
-                @endphp
-                <div class="db-kpi-card" style="--kpi-accent:#8b5cf6; --kpi-soft:rgba(139,92,246,.10);">
-                    <div class="db-kpi-icon" style="background: var(--kpi-soft, rgba(139,92,246,.10)); color: var(--kpi-accent, #8b5cf6);">
-                        <i class="fas fa-router"></i>
-                    </div>
+                <div class="db-kpi-card" data-kpi-focus="overdue" style="--kpi-accent:#ef4444; --kpi-soft:rgba(239,68,68,.12);" title="Closed {{ $overdueAfterDays }} days ago or longer and something is still out">
+                    <div class="db-kpi-icon" style="background: var(--kpi-soft); color: var(--kpi-accent);"><i class="fas fa-exclamation-triangle"></i></div>
                     <div class="db-kpi-body">
-                        <span class="db-kpi-label">ONU Returned</span>
-                        <span class="db-kpi-value">{{ $onuReturnedCount }}<small>/{{ $totalClosed }}</small></span>
-                        <span class="db-kpi-value" style="font-size:.74rem;font-weight:700;color:#64748b;">{{ $onuPct }}% complete</span>
-                    </div>
-                    <span class="db-kpi-arrow"><i class="fas fa-arrow-right"></i></span>
-                </div>
-            </div>
-
-            <div class="pro-card mb-3">
-                <div class="pro-card-header">
-                    <div class="pro-card-title">
-                        <i class="fas fa-sliders-h"></i><span>Filter &amp; Search</span>
-                    </div>
-                    <div class="pro-card-meta">
-                        <span class="filter-meta-pill"><i class="fas fa-database"></i> <span id="record-count">{{ $totalClosed }}</span> records</span>
+                        <span class="db-kpi-label">Overdue</span>
+                        <span class="db-kpi-value" data-stat="overdue">{{ $stats['overdue'] }}</span>
+                        <span class="cx-kpi-sub">closed {{ $overdueAfterDays }}+ days, still out</span>
                     </div>
                 </div>
-                <div class="pro-card-body">
-                    <div class="pro-filter-row">
-                        <div class="pro-filter-group">
-                            <label class="pro-filter-label">Status</label>
-                            <div class="pro-chip-set" id="quick-filter-chips">
-                                <button type="button" class="pro-chip active" data-filter-type="all"><i class="fas fa-layer-group"></i> All</button>
-                                <button type="button" class="pro-chip chip-success" data-filter-type="cable" data-filter-value="returned"><i class="fas fa-plug"></i> Cable Returned</button>
-                                <button type="button" class="pro-chip chip-danger" data-filter-type="cable" data-filter-value="not_returned"><i class="fas fa-exclamation-circle"></i> Cable Pending</button>
-                                <button type="button" class="pro-chip chip-success" data-filter-type="onu" data-filter-value="returned"><i class="fas fa-router"></i> ONU Returned</button>
-                                <button type="button" class="pro-chip chip-warning" data-filter-type="onu" data-filter-value="not_returned"><i class="fas fa-exclamation-circle"></i> ONU Pending</button>
-                                <button type="button" class="pro-chip chip-dark" data-filter-type="both_pending"><i class="fas fa-bolt"></i> Both Pending</button>
-                            </div>
-                        </div>
 
-                        <div class="pro-filter-side">
-                            <div class="pro-filter-field">
-                                <label class="pro-filter-label">ISP</label>
-                                <select id="isp-filter" class="pro-control">
-                                    <option value="">All ISPs</option>
-                                    <option value="carnival">Carnival</option>
-                                    <option value="bijoy">Bijoy</option>
-                                </select>
-                            </div>
-                            <div class="pro-filter-field pro-filter-search">
-                                <label class="pro-filter-label">Search</label>
-                                <div class="pro-search">
-                                    <i class="fas fa-search"></i>
-                                    <input type="text" id="custom-closed-search" placeholder="Search name, ID, address…">
-                                </div>
-                            </div>
-                            <div class="pro-filter-field pro-filter-actions">
-                                <label class="pro-filter-label">&nbsp;</label>
-                                <button type="button" id="reset-filters-btn" class="btn btn-pro-reset">
-                                    <i class="fas fa-undo"></i> Reset
-                                </button>
-                            </div>
-                        </div>
+                <div class="db-kpi-card" data-kpi-focus="money" style="--kpi-accent:#0891b2; --kpi-soft:rgba(8,145,178,.12);" title="Show clients we hold a deposit or advance for">
+                    <div class="db-kpi-icon" style="background: var(--kpi-soft); color: var(--kpi-accent);"><i class="fas fa-piggy-bank"></i></div>
+                    <div class="db-kpi-body">
+                        <span class="db-kpi-label">Money held</span>
+                        <span class="db-kpi-value">৳<span data-stat="money_total">{{ $money($stats['deposit_sum'] + $stats['advance_sum']) }}</span></span>
+                        <span class="cx-kpi-sub">deposit ৳<span data-stat="deposit_sum">{{ $money($stats['deposit_sum']) }}</span> · advance ৳<span data-stat="advance_sum">{{ $money($stats['advance_sum']) }}</span></span>
                     </div>
                 </div>
             </div>
 
-            <div class="pro-card">
-                <div class="pro-card-header">
-                    <div class="pro-card-title">
-                        <i class="fas fa-table"></i><span>Closed Client Records</span>
+            {{-- Search + sort + filter chips (same behaviour as /clients; the counts are live) --}}
+            <div class="card cl-hub shadow-sm mb-3" id="cl-hub">
+                <div class="card-body p-3">
+                    <div class="cl-toolbar">
+                        <div class="cl-search">
+                            <i class="fas fa-search cl-search-icon"></i>
+                            <input type="search" id="custom-closed-search" class="form-control"
+                                   placeholder="Search name, customer ID, phone, address…"
+                                   autocomplete="off" spellcheck="false" inputmode="search" aria-label="Search closed clients">
+                            <button type="button" class="cl-search-clear d-none" id="clear-search-btn" title="Clear search (Esc)" aria-label="Clear search">
+                                <i class="fas fa-times-circle"></i>
+                            </button>
+                            <kbd class="cl-kbd d-none d-md-inline" title="Press / to search">/</kbd>
+                        </div>
+
+                        <div class="cl-sort">
+                            <label for="cl-sort-select" class="visually-hidden">Sort closed clients by</label>
+                            <i class="fas fa-sort-amount-down"></i>
+                            <select id="cl-sort-select" class="form-select">
+                                <option value="recent">Recently closed first</option>
+                                <option value="oldest">Longest closed first</option>
+                                <option value="name">Name A → Z</option>
+                                <option value="money">Most money held first</option>
+                                <option value="custom" hidden>Sorted by column</option>
+                            </select>
+                        </div>
                     </div>
-                    <div class="pro-card-meta">
-                        <span class="pro-legend"><span class="dot dot-success"></span> Returned</span>
-                        <span class="pro-legend"><span class="dot dot-warning"></span> Pending</span>
-                        <span class="pro-legend"><span class="dot dot-danger"></span> Overdue</span>
+
+                    <div class="cl-chips" id="quick-filter-chips">
+                        <div class="cl-chip-group">
+                            <button type="button" class="chip-btn chip-btn-all active" data-filter-type="all">All closed</button>
+                        </div>
+
+                        <div class="cl-chip-group">
+                            <span class="cl-chip-label">To collect</span>
+                            <button type="button" class="chip-btn" data-filter-type="focus" data-filter-value="cable_pending">
+                                <i class="fas fa-plug text-primary"></i> Cable pending <span class="cl-count" data-count="cable_pending">{{ $stats['cable_pending'] }}</span>
+                            </button>
+                            <button type="button" class="chip-btn" data-filter-type="focus" data-filter-value="onu_pending">
+                                <i class="fas fa-server" style="color:#8b5cf6;"></i> ONU pending <span class="cl-count" data-count="onu_pending">{{ $stats['onu_pending'] }}</span>
+                            </button>
+                            <button type="button" class="chip-btn" data-filter-type="focus" data-filter-value="both_pending">
+                                <i class="fas fa-bolt text-warning"></i> Both pending <span class="cl-count" data-count="both_pending">{{ $stats['both_pending'] }}</span>
+                            </button>
+                            <button type="button" class="chip-btn" data-filter-type="focus" data-filter-value="overdue">
+                                <i class="fas fa-exclamation-triangle text-danger"></i> Overdue <span class="cl-count" data-count="overdue">{{ $stats['overdue'] }}</span>
+                            </button>
+                            <button type="button" class="chip-btn" data-filter-type="focus" data-filter-value="nothing_pending">
+                                <i class="fas fa-check-double text-success"></i> Nothing pending <span class="cl-count" data-count="nothing_pending">{{ $stats['nothing_pending'] }}</span>
+                            </button>
+                        </div>
+
+                        <div class="cl-chip-group">
+                            <span class="cl-chip-label">Money</span>
+                            <button type="button" class="chip-btn" data-filter-type="focus" data-filter-value="money">
+                                <i class="fas fa-piggy-bank text-info"></i> Deposit / advance held <span class="cl-count" data-count="money_clients">{{ $stats['money_clients'] }}</span>
+                            </button>
+                        </div>
+
+                        @if($ispOptions->count() > 1)
+                            <div class="cl-chip-group">
+                                <span class="cl-chip-label">ISP</span>
+                                @foreach($ispOptions as $ispCode)
+                                    <button type="button" class="chip-btn" data-filter-type="isp" data-filter-value="{{ strtolower($ispCode) }}">
+                                        <i class="fas {{ strtolower($ispCode) === 'bijoy' ? 'fa-broadcast-tower text-info' : 'fa-wifi text-primary' }}"></i> {{ ucfirst($ispCode) }}
+                                    </button>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="cl-summary" id="cl-summary" aria-live="polite">
+                        <span class="cl-summary-count" id="cl-summary-count">Loading…</span>
+                        <span id="cl-summary-tokens"></span>
+                        <button type="button" class="cl-clear-all js-clear-all d-none" id="reset-filters-btn">
+                            <i class="fas fa-undo me-1"></i> Clear search &amp; filters
+                        </button>
                     </div>
                 </div>
-                <div class="pro-card-body p-0">
-                    <div class="pro-table-wrap">
-                        <table class="table pro-table align-middle w-100" id="closed-clients">
+            </div>
+
+            <div class="card cl-table-card shadow-sm border-0" id="closed-card">
+                <div class="cl-loadbar" aria-hidden="true"></div>
+                <div class="card-body">
+                    <div class="table-responsive cl-table-wrap">
+                        <table class="table cl-table cx-table w-100" id="closed-clients">
                             <thead>
                                 <tr>
-                                    <th class="th-index">#</th>
-                                    <th>Customer</th>
-                                    <th>Contact</th>
-                                    <th>Address</th>
-                                    <th colspan="2" class="th-group th-group-cable"><i class="fas fa-plug"></i> Cable</th>
-                                    <th colspan="2" class="th-group th-group-onu"><i class="fas fa-router"></i> ONU</th>
-                                    <th>Closed On</th>
-                                    <th>ISP</th>
-                                    <th class="th-actions">Actions</th>
+                                    <th class="c-select"><input type="checkbox" id="cl-select-all" class="form-check-input" aria-label="Select all clients on this page" title="Select all on this page"></th>
+                                    <th class="c-client">Client</th>
+                                    <th class="c-contact">Contact</th>
+                                    <th class="c-cable"><i class="fas fa-plug"></i> Cable</th>
+                                    <th class="c-onu"><i class="fas fa-server"></i> ONU</th>
+                                    <th class="c-money" title="Money held for this client: security deposit (জামানত) and advance (অগ্রিম)"><i class="fas fa-piggy-bank"></i> Deposit / Advance</th>
+                                    <th class="c-closed">Closed</th>
+                                    <th class="c-actions">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody></tbody>
+                            <tbody>
+                                {{-- DataTables fills this in (cells: clients/partials/closed_row/* and clients/partials/row/*) --}}
+                            </tbody>
                         </table>
                     </div>
+                </div>
+            </div>
+
+            {{-- Floating bar: bulk actions stay in reach however far down the list you are --}}
+            <div class="cl-selbar" id="cl-selection-bar" role="region" aria-label="Selected closed clients" aria-hidden="true">
+                <div class="cl-selbar-count"><i class="fas fa-check-circle"></i><span id="cl-sel-count">0</span> <span class="cl-sel-word">selected</span></div>
+                <div class="cl-selbar-actions">
+                    <button type="button" id="cl-bulk-cable" class="cl-selbtn cx-selbtn-cable" tabindex="-1" title="Mark the cable of the selected clients as returned">
+                        <i class="fas fa-plug"></i> <span class="cx-long">Cable returned</span><span class="cx-short">Cable</span>
+                    </button>
+                    <button type="button" id="cl-bulk-onu" class="cl-selbtn cx-selbtn-onu" tabindex="-1" title="Mark the ONU of the selected clients as returned">
+                        <i class="fas fa-server"></i> <span class="cx-long">ONU returned</span><span class="cx-short">ONU</span>
+                    </button>
+                    <button type="button" id="cl-bulk-restore" class="cl-selbtn cx-selbtn-restore" tabindex="-1" title="Take the selected clients off the closed list">
+                        <i class="fas fa-user-check"></i> <span class="cx-long">Restore</span><span class="cx-short">Restore</span>
+                    </button>
+                    <button type="button" id="cl-sel-clear" class="cl-selbar-clear" tabindex="-1" title="Clear the selection" aria-label="Clear the selection"><i class="fas fa-times d-md-none"></i><span class="d-none d-md-inline">Clear</span></button>
                 </div>
             </div>
         </div>
@@ -225,7 +269,7 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content pro-modal">
                 <div class="pro-modal-header pro-modal-header-warning">
-                    <div class="pro-modal-icon"><i class="fas fa-router"></i></div>
+                    <div class="pro-modal-icon"><i class="fas fa-server"></i></div>
                     <div>
                         <h5 class="pro-modal-title">Manage ONU Return</h5>
                         <p class="pro-modal-sub">Update ONU equipment return for this client.</p>
@@ -274,10 +318,14 @@
 
 @endsection
 
-@section('page_js')
-    <script src="https://cdn.datatables.net/select/1.3.3/js/dataTables.select.min.js"></script>
-@endsection
-
 @section('scripts')
+    @include('clients.partials.copy_script')
     @include('clients.partials.closed_scripts')
+    @include('clients.partials.wallet_scripts')
+    <script>
+        // After settling a deposit / refunding an advance, just refresh the table.
+        window.walletOnChange = function () {
+            if (typeof window.closedTable !== 'undefined' && window.closedTable) { window.closedTable.ajax.reload(null, false); } else { window.location.reload(); }
+        };
+    </script>
 @endsection

@@ -66,7 +66,7 @@
                                     <td>{{ $payment->payment_date->format('d-m-Y') }}</td>
                                     <td>{{ $payment->dueBill->month_year ?? '-' }}</td>
                                     <td>৳ {{ number_format($payment->amount, 2) }}</td>
-                                    <td><span class="badge bg-info">{{ ucfirst($payment->payment_method) }}</span></td>
+                                    <td><span class="badge bg-info">{{ $payment->method_label }}</span></td>
                                     <td>{{ $payment->transaction_id ?? '-' }}</td>
                                     <td>
                                         <a href="{{ route('due-bill-payments.show', $payment->id) }}" class="btn btn-sm btn-info">

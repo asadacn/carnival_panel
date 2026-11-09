@@ -494,7 +494,7 @@
                                         @foreach($bill->payments as $payment)
                                         <tr>
                                             <td>{{ $payment->payment_date ? $payment->payment_date->format('d-m-Y') : '-' }}</td>
-                                            <td><span style="background:#f1f5f9;color:#334155;border:1px solid #e2e8f0;padding:2px 6px;border-radius:4px;font-size:9px;font-weight:600;">{{ ucfirst($payment->payment_method) }}</span></td>
+                                            <td><span style="background:#f1f5f9;color:#334155;border:1px solid #e2e8f0;padding:2px 6px;border-radius:4px;font-size:9px;font-weight:600;">{{ $payment->method_label }}</span></td>
                                             <td class="text-muted" style="font-family:monospace;font-size:9px;">{{ $payment->transaction_id ?? '-' }}</td>
                                             <td class="text-right font-weight-bold text-success">{{ $currencySymbol }} {{ bdtFormat($payment->amount) }}</td>
                                         </tr>

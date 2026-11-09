@@ -234,7 +234,15 @@
                 <h3 class="page__heading m-0 text-dark fw-bold">Bulk Communications</h3>
                 <small class="text-muted">Broadcast SMS and Voice Campaign Portal</small>
             </div>
-            <div class="filter-container">
+            <div class="filter-container d-flex align-items-center flex-wrap" style="gap:10px;">
+                <span class="bc-balance is-unknown" id="sms-balance-chip" title="SMS balance at the gateway (BDT)">
+                    <i class="fas fa-wallet"></i>
+                    <span class="bc-balance-text">SMS balance: {{ is_numeric($smsBalance) ? '৳' . number_format((float) $smsBalance, 2) : 'unknown' }}</span>
+                    <button type="button" title="Check again"><i class="fas fa-sync-alt"></i></button>
+                </span>
+                <a href="{{ route('sms_log') }}" class="btn btn-outline-secondary rounded-pill px-3">
+                    <i class="fas fa-history mr-1"></i> SMS log
+                </a>
                 <a href="{{ route('sMSTEMPALTES.index') }}" class="btn btn-outline-primary rounded-pill px-4">
                     <i class="fas fa-arrow-left mr-1"></i> @lang('crud.back')
                 </a>
@@ -243,6 +251,8 @@
 
         <div class="content">
             @include('stisla-templates::common.errors')
+
+            <div id="unfinished-banner"></div>
 
             <div class="section-body">
                 <div class="row">
@@ -361,33 +371,39 @@
                                             </div>
 
                                             <div class="form-group mb-4">
-                                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                                <div class="d-flex justify-content-between align-items-center flex-wrap mb-1" style="gap:6px;">
                                                     <label for="sms-body" class="m-0">SMS Body Content:</label>
-                                                    <span id="sms-counter" class="badge badge-light border px-2 py-1">
-                                                        Messages: <span class="messages text-primary fw-bold">1</span> |
-                                                        Remaining: <span class="remaining text-success fw-bold">160</span>
+                                                    <span id="sms-counter" class="badge badge-light border px-2 py-1" style="white-space:normal;text-align:left;">
+                                                        Characters: <span class="length text-dark fw-bold">0</span> |
+                                                        SMS: <span class="messages text-primary fw-bold">0</span> |
+                                                        Left in this SMS: <span class="remaining text-success fw-bold">70</span>
                                                     </span>
                                                 </div>
                                                 <textarea name="sms_body" id="sms-body" style="min-height: 120px;" class="form-control form-control-custom"
                                                     placeholder="Type your SMS message content here..." required></textarea>
+                                                <div class="bc-unit-note">Sent as Unicode so Bangla works: 70 characters per SMS, 67 per part when it is longer (English text too).</div>
+                                            </div>
+
+                                            <div class="bc-test">
+                                                <label for="test_number"><i class="fas fa-vial"></i> Send a test to my phone first:</label>
+                                                <input type="tel" id="test_number" class="form-control form-control-sm form-control-custom" placeholder="01XXXXXXXXX" inputmode="tel" autocomplete="off">
+                                                <button type="button" id="btn_send_test" class="btn btn-outline-info btn-sm rounded-pill px-3"><i class="fas fa-vial"></i> Send test</button>
                                             </div>
 
                                             <div class="d-flex justify-content-between align-items-center pt-2 border-top flex-wrap gap-2">
                                                 <div>
-                                                    <button type="button" onclick="previewContacts('sms')" class="btn btn-outline-info rounded-pill px-3 mr-2">
+                                                    <button type="button" onclick="previewContacts('sms', false, 'info')" class="btn btn-outline-info rounded-pill px-3 mr-2">
                                                         <i class="fas fa-eye mr-1"></i> Preview Contacts
                                                     </button>
                                                     <button type="button" onclick="resetText()" class="btn btn-outline-secondary rounded-pill px-3">
                                                         <i class="fas fa-redo mr-1"></i> Reset
                                                     </button>
                                                 </div>
-                                                <button type="button" onclick="confirmAndSend('sms')" class="btn btn-success rounded-pill px-4 shadow-sm">
+                                                <button type="button" id="btn_send_sms" onclick="confirmAndSend('sms')" class="btn btn-success rounded-pill px-4 shadow-sm" disabled title="Choose who gets it and write the message first">
                                                     <i class="fas fa-paper-plane mr-1"></i> Send Bulk SMS
                                                 </button>
                                             </div>
-                                            <div class="mt-2 text-center">
-                                                <span id="sms_preview_result" class="badge badge-preview bg-light border text-dark" style="display:none;"></span>
-                                            </div>
+                                            <div id="sms_preview_result" class="bc-audience" aria-live="polite"></div>
                                         </form>
                                     </div>
 
@@ -472,20 +488,35 @@
                                             </div>
 
                                             <div class="form-group mb-3">
-                                                <label for="broadcast_id">Select Voice Audio Message:</label>
-                                                <div class="input-icon-group">
-                                                    <i class="fas fa-microphone-alt"></i>
-                                                    <select name="broadcast_id" id="broadcast_id" class="form-control form-control-custom" required>
-                                                        <option value="">Select pre-recorded voice audio...</option>
-                                                        <option value="1679">Broadcast #1679 — Carnival Expiring Tomorrow Audio</option>
-                                                        <option value="1678">Broadcast #1678 — Carnival Expired Today Audio</option>
-                                                        <option value="custom_id">-- Input Custom Approved Broadcast ID --</option>
-                                                    </select>
+                                                <label for="broadcast_id">Voice message to play:</label>
+                                                <div class="d-flex align-items-center" style="gap:8px;">
+                                                    <div class="input-icon-group flex-grow-1">
+                                                        <i class="fas fa-microphone-alt"></i>
+                                                        <select name="broadcast_id" id="broadcast_id" class="form-control form-control-custom" required>
+                                                            <option value="">Select a saved voice message…</option>
+                                                            @foreach ($voiceBroadcasts as $voice)
+                                                                <option value="{{ $voice['id'] }}" data-saved="1">#{{ $voice['id'] }} — {{ $voice['name'] }}</option>
+                                                            @endforeach
+                                                            <option value="custom_id">➕ Use another voice message ID…</option>
+                                                        </select>
+                                                    </div>
+                                                    <button type="button" id="btn_drop_broadcast" class="btn btn-outline-danger btn-sm rounded-pill" style="display:none;" title="Remove it from this list"><i class="fas fa-trash-alt"></i></button>
                                                 </div>
-                                                <div id="custom_broadcast_div" class="mt-2" style="display:none;">
-                                                    <input type="number" id="custom_broadcast_input" class="form-control form-control-custom border-warning" placeholder="Enter Approved Voice Broadcast ID (e.g. 12345)">
+                                                <div id="custom_broadcast_div" class="mt-2 p-3 border rounded bg-light" style="display:none;">
+                                                    <div class="row">
+                                                        <div class="col-md-5 mb-2">
+                                                            <input type="number" id="custom_broadcast_input" class="form-control form-control-custom border-warning" placeholder="Approved voice message ID (e.g. 12345)" min="1">
+                                                        </div>
+                                                        <div class="col-md-7 mb-2">
+                                                            <input type="text" id="custom_broadcast_name" class="form-control form-control-custom" maxlength="80" placeholder="A name to recognise it (optional)">
+                                                        </div>
+                                                    </div>
+                                                    <label class="d-flex align-items-center gap-2 mb-0 small">
+                                                        <input type="checkbox" id="custom_broadcast_save" class="form-check-input" checked>
+                                                        <span>Save it in the list for next time</span>
+                                                    </label>
                                                 </div>
-                                                <small class="form-text text-muted">Refers to the approved voice broadcast audio ID on Elit Call dashboard.</small>
+                                                <small class="form-text text-muted">The approved voice message (audio) ID from your Elit Call dashboard. Saved ones appear in this list: no code change needed.</small>
                                             </div>
 
                                             <div class="form-group mb-3">
@@ -504,27 +535,25 @@
                                                 <div class="input-icon-group">
                                                     <i class="fas fa-phone-square"></i>
                                                     <input type="text" name="sender" id="sender" class="form-control form-control-custom bg-light"
-                                                        value="9610990410" required readonly>
+                                                        value="{{ $voiceCallerId }}" required readonly>
                                                 </div>
                                                 <small class="form-text text-muted">Your registered Elit Call virtual number.</small>
                                             </div>
 
                                             <div class="d-flex justify-content-between align-items-center pt-2 border-top flex-wrap gap-2">
                                                 <div>
-                                                    <button type="button" onclick="previewContacts('voice')" class="btn btn-outline-info rounded-pill px-3 mr-2">
+                                                    <button type="button" onclick="previewContacts('voice', false, 'info')" class="btn btn-outline-info rounded-pill px-3 mr-2">
                                                         <i class="fas fa-eye mr-1"></i> Preview Contacts
                                                     </button>
                                                     <button type="reset" class="btn btn-outline-secondary rounded-pill px-3">
                                                         <i class="fas fa-redo mr-1"></i> Reset
                                                     </button>
                                                 </div>
-                                                <button type="button" onclick="confirmAndSend('voice')" class="btn btn-info rounded-pill px-4 shadow-sm text-white">
+                                                <button type="button" id="btn_send_voice" onclick="confirmAndSend('voice')" class="btn btn-info rounded-pill px-4 shadow-sm text-white">
                                                     <i class="fas fa-bullhorn mr-1"></i> Start Voice Campaign
                                                 </button>
                                             </div>
-                                            <div class="mt-2 text-center">
-                                                <span id="voice_preview_result" class="badge badge-preview bg-light border text-dark" style="display:none;"></span>
-                                            </div>
+                                            <div id="voice_preview_result" class="bc-audience" aria-live="polite"></div>
                                         </form>
                                     </div>
 
@@ -553,6 +582,11 @@
                                             </button>
                                         </div>
                                     </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <small class="text-muted font-weight-bold d-block mb-2">Recent campaigns</small>
+                                    <ul class="vh-list" id="voice_history"></ul>
                                 </div>
 
                                 <div id="campaign_status_result" class="mt-4" style="display:none;">
@@ -633,19 +667,26 @@
         $('#sms-body').countSms('#sms-counter');
 
         // Dynamic Title Generator for Voice Campaign
-        $('#voice_client_status, #broadcast_id').on('change', function() {
-            var group = $('#voice_client_status option:selected').text();
-            var broadcast = $('#broadcast_id option:selected').text();
+        function updateVoiceTitle() {
+            var status = $('#voice_client_status').val();
+            var voiceId = $('#broadcast_id').val();
+            if (!status || !voiceId) { return; }
 
-            if ($('#voice_client_status').val() && $('#broadcast_id').val()) {
-                let status = $('#voice_client_status').val();
-                let groupText = status === 'custom' ? 'Custom Numbers' : group;
-                let broadcastText = broadcast.includes(' - ') ? broadcast.split(' - ')[1].replace(/\(|\)/g, '').trim() : broadcast;
+            // "Expiring Tomorrow (8 Clients)" -> "Expiring Tomorrow": the count would be out of date by the time it is read
+            var groupText = status === 'custom' ? 'Custom Numbers' : $.trim($('#voice_client_status option:selected').text()).replace(/\s*\(\d+\s*clients?\)$/i, '');
+            var voiceText;
 
-                var newTitle = 'Voice - ' + groupText + ' - ' + broadcastText;
-                $('#campaign_title').val(newTitle);
+            if (voiceId === 'custom_id') {
+                var typedId = $.trim($('#custom_broadcast_input').val());
+                voiceText = $.trim($('#custom_broadcast_name').val()) || (typedId ? 'Voice #' + typedId : '');
+            } else {
+                voiceText = $.trim($('#broadcast_id option:selected').text()).replace(/^#\d+\s*[—-]\s*/, '');   // "#1679 — Name" -> "Name"
             }
-        });
+
+            $('#campaign_title').val('Voice - ' + groupText + (voiceText ? ' - ' + voiceText : ''));
+        }
+        $('#voice_client_status, #broadcast_id').on('change', updateVoiceTitle);
+        $('#custom_broadcast_input, #custom_broadcast_name').on('input', updateVoiceTitle);
 
         // Toggle Custom Numbers Input (SMS)
         $('#sms_client_status').on('change', function() {
@@ -681,6 +722,7 @@
             } else {
                 $('#custom_broadcast_div').slideUp(200);
                 $('#custom_broadcast_input').prop('required', false).val('');
+                $('#custom_broadcast_name').val('');
             }
         });
 
@@ -818,183 +860,7 @@
             .map(function() { return this.value; }).get();
     }
 
-    // Contact Preview Function
-    function previewContacts(tab, showModal) {
-        var prefix = tab === 'sms' ? 'sms' : 'voice';
-        var clientStatus, customContacts, resultBadge, ispCode, monthsSel, yearsSel, selectedAreas;
-
-        if (tab === 'sms') {
-            clientStatus   = $('#sms_client_status').val();
-            customContacts = $('#sms_custom_numbers').val();
-            resultBadge    = $('#sms_preview_result');
-            ispCode        = $('#sms_isp_code input[type="checkbox"]:checked').map(function() {
-                return this.value;
-            }).get();
-            selectedAreas = $('#sms_area_code').val() || [];
-        } else {
-            clientStatus   = $('#voice_client_status').val();
-            customContacts = $('#voice_custom_numbers').val();
-            resultBadge    = $('#voice_preview_result');
-            ispCode        = $('#voice_isp_code input[type="checkbox"]:checked').map(function() {
-                return this.value;
-            }).get();
-            selectedAreas = $('#voice_area_code').val() || [];
-        }
-
-        monthsSel = selectedMonths(prefix);
-        yearsSel = selectedYears(prefix);
-
-        if (!clientStatus) return;
-
-        if (clientStatus === 'expired_selected_months' && monthsSel.length === 0) {
-            if (showModal) {
-                Swal.fire({
-                    title: 'Month required',
-                    text: 'Choose at least one expired month before previewing or sending.',
-                    icon: 'warning'
-                });
-            }
-            return;
-        }
-
-        resultBadge.html('<i class="fas fa-spinner fa-spin mr-1"></i> Calculating contacts...').removeClass().addClass('badge badge-preview bg-light border text-primary').show();
-
-        $.ajax({
-            url: '{{ route("bulk_sms.preview") }}',
-            method: 'GET',
-            data: {
-                client_status:   clientStatus,
-                custom_contacts: customContacts,
-                isp_code:        ispCode,
-                months:          monthsSel,
-                years:           yearsSel,
-                area:            selectedAreas,
-                _token:          '{{ csrf_token() }}'
-            },
-            success: function(res) {
-                if (res.error) {
-                    resultBadge.html('<i class="fas fa-exclamation-triangle mr-1"></i> Error: ' + res.error).removeClass().addClass('badge badge-preview bg-danger text-white').show();
-                    return;
-                }
-
-                var label = (res.isp || 'All ISPs') + ' — ' + (res.label || res.status || 'Selected Group');
-                var warningHtml = res.warning
-                    ? '<div class="alert alert-warning py-2 px-3 mt-2 mb-0 small">' + escapeHtml(res.warning) + '</div>'
-                    : '';
-
-                if (res.count === 0) {
-                    resultBadge.html('<i class="fas fa-exclamation-circle mr-1"></i> 0 contacts matched (' + label + ')').removeClass().addClass('badge badge-warning text-dark').show();
-                } else {
-                    resultBadge.html('<i class="fas fa-check-circle mr-1"></i> ' + res.count + ' contact(s) queued (' + label + ')').removeClass().addClass('badge badge-success text-white').show();
-                }
-
-                var monthSummary = 'All months';
-                if (Array.isArray(res.months) && res.months.length) {
-                    monthSummary = res.months.map(function(month) {
-                        return MONTH_NAMES[parseInt(month, 10)] || ('Month ' + month);
-                    }).join(', ');
-                }
-
-                var yearSummary = 'Every year';
-                if (Array.isArray(res.years) && res.years.length) {
-                    yearSummary = res.years.join(', ');
-                }
-
-                var areaSummary = 'All addresses';
-                if (Array.isArray(res.areas) && res.areas.length) {
-                    areaSummary = res.areas.join(', ');
-                }
-
-                var smsBody = '';
-                var smsStats = { messages: 1, remaining: 160 };
-                if (tab === 'sms') {
-                    smsBody = $('#sms-body').val() || '';
-                    if (typeof SmsCounter !== 'undefined' && typeof SmsCounter.count === 'function') {
-                        smsStats = SmsCounter.count(smsBody);
-                    }
-                }
-
-                var smsPreview = smsBody ? (smsBody.length > 80 ? smsBody.substring(0, 80) + '...' : smsBody) : '—';
-                var smsMetaRows = '';
-                if (tab === 'sms') {
-                    smsMetaRows = '<div class="preview-detail-row"><span class="preview-detail-label">SMS Text</span><span class="preview-detail-value">' + escapeHtml(smsPreview) + '</span></div>'
-                        + '<div class="preview-detail-row"><span class="preview-detail-label">Total SMS</span><span class="preview-detail-value">' + (smsStats.messages || 1) + '</span></div>'
-                        + '<div class="preview-detail-row"><span class="preview-detail-label">Remaining Characters</span><span class="preview-detail-value">' + (smsStats.remaining || 160) + '</span></div>';
-                }
-
-                var modalHtml = '<div class="preview-detail-list text-left">'
-                    + '<div class="preview-detail-row"><span class="preview-detail-label">Total Contacts</span><span class="preview-detail-value">' + res.count + '</span></div>'
-                    + '<div class="preview-detail-row"><span class="preview-detail-label">Target Group</span><span class="preview-detail-value">' + (res.label || res.status || 'Selected Group') + '</span></div>'
-                    + '<div class="preview-detail-row"><span class="preview-detail-label">ISP</span><span class="preview-detail-value">' + (res.isp || 'All ISPs') + '</span></div>'
-                    + '<div class="preview-detail-row"><span class="preview-detail-label">Months</span><span class="preview-detail-value">' + escapeHtml(monthSummary) + '</span></div>'
-                    + '<div class="preview-detail-row"><span class="preview-detail-label">Years</span><span class="preview-detail-value">' + escapeHtml(yearSummary) + '</span></div>'
-                    + '<div class="preview-detail-row"><span class="preview-detail-label">Addresses</span><span class="preview-detail-value">' + escapeHtml(areaSummary) + '</span></div>'
-                    + smsMetaRows
-                    + '</div>' + warningHtml;
-
-                if (showModal) {
-                    var noContacts = parseInt(res.count, 10) === 0;
-
-                    if (tab === 'sms') {
-                        Swal.fire({
-                            title: noContacts ? 'No contacts matched' : 'SMS Contact Preview',
-                            html: modalHtml,
-                            icon: noContacts ? 'warning' : 'info',
-                            showCancelButton: !noContacts,
-                            confirmButtonText: noContacts ? 'Close' : 'Confirm & Send',
-                            cancelButtonText: 'Cancel',
-                            allowOutsideClick: false,
-                            width: 680,
-                            customClass: {
-                                popup: 'bulk-preview-modal'
-                            }
-                        }).then(function(result) {
-                            if (result.isConfirmed && !noContacts) {
-                                $('#sms_form').trigger('submit');
-                            }
-                        });
-                    } else {
-                        Swal.fire({
-                            title: noContacts ? 'No contacts matched' : 'Voice Contact Preview',
-                            html: modalHtml,
-                            icon: noContacts ? 'warning' : 'info',
-                            showCancelButton: !noContacts,
-                            confirmButtonText: noContacts ? 'Close' : 'Confirm & Start Voice',
-                            cancelButtonText: 'Cancel',
-                            allowOutsideClick: false,
-                            width: 680,
-                            customClass: {
-                                popup: 'bulk-preview-modal'
-                            }
-                        }).then(function(result) {
-                            if (result.isConfirmed && !noContacts) {
-                                $('#voice_campaign_form').trigger('submit');
-                            }
-                        });
-                    }
-                }
-            },
-            error: function() {
-                resultBadge.html('<i class="fas fa-times-circle mr-1"></i> Request failed').removeClass().addClass('badge badge-danger text-white').show();
-            }
-        });
-    }
-
-    function confirmAndSend(tab) {
-        if (tab === 'sms') {
-            if (!$('#sms_client_status').val()) {
-                Swal.fire({ title: 'Target group required', text: 'Select a client group before sending.', icon: 'warning' });
-                return;
-            }
-            previewContacts('sms', true);
-        } else {
-            if (!$('#voice_client_status').val()) {
-                Swal.fire({ title: 'Target group required', text: 'Select a client group before sending.', icon: 'warning' });
-                return;
-            }
-            previewContacts('voice', true);
-        }
-    }
+    // previewContacts() / confirmAndSend() live in partials/send_flow.blade.php (counts, confirmation, progress, resume)
 
     // Query Campaign Status via Elit Call API
     function checkCampaignStatus(silent) {
@@ -1065,6 +931,8 @@
         });
     }
 </script>
+
+@include('bulksms.partials.send_flow')
 
 @if(session('voice_campaign_id'))
 <script>

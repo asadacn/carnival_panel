@@ -16,6 +16,7 @@
                 @php
                     $statusValue = strtolower((string) $sMSLOG->status);
                     $isSent = in_array($statusValue, ['1', 'sent', 'delivered'], true);
+                    $isWaiting = in_array($statusValue, ['pending', 'sending'], true);   // queued by a bulk campaign, not sent yet
                     $clientReference = $sMSLOG->client_identifier ?: ($sMSLOG->client_id ?: '-');
                     $clientInitial = strtoupper(substr((string) $clientReference, 0, 1));
                     $messageType = strtolower((string) ($sMSLOG->message_type ?: 'single'));
@@ -25,6 +26,8 @@
                         'bill'        => ['Bill', 'success'],
                         'bill_payment' => ['Bill payment', 'warning'],
                         'reminder'    => ['Reminder', 'danger'],
+                        'wallet'      => ['Advance / deposit', 'info'],
+                        'ticket'      => ['Ticket', 'dark'],
                     ];
                     $typeLabel = $messageTypes[$messageType] ?? ['Custom', 'secondary'];
                 @endphp
@@ -51,7 +54,7 @@
                             {{ $typeLabel[0] }}
                         </span>
                         @if($messageType === 'bulk' && $sMSLOG->campaign)
-                            <span class="sms-campaign" title="{{ $sMSLOG->campaign->title }}">{{ $sMSLOG->campaign->title }}</span>
+                            <a class="sms-campaign" href="{{ route('sms_log', ['campaign_id' => $sMSLOG->campaign_id]) }}" title="Show this whole campaign: {{ $sMSLOG->campaign->title }}">{{ $sMSLOG->campaign->title }}</a>
                         @endif
                     </td>
                     <td class="text-center">
@@ -69,10 +72,19 @@
                         @endif
                     </td>
                     <td class="text-center">
-                        <span class="sms-status @if($isSent) bg-success-subtle text-success border border-success-subtle @else bg-danger-subtle text-danger border border-danger-subtle @endif" @if(!$isSent && $sMSLOG->error_message) title="{{ $sMSLOG->error_message }}" @endif>
-                            <i class="fas @if($isSent) fa-check-circle @else fa-times-circle @endif me-1"></i>
-                            {{ $isSent ? __('models/sMSLOGS.labels.sent') : __('models/sMSLOGS.labels.failed') }}
-                        </span>
+                        @if($isWaiting)
+                            <span class="sms-status bg-warning-subtle text-warning border border-warning-subtle">
+                                <i class="fas fa-hourglass-half me-1"></i> Waiting
+                            </span>
+                        @else
+                            <span class="sms-status @if($isSent) bg-success-subtle text-success border border-success-subtle @else bg-danger-subtle text-danger border border-danger-subtle @endif">
+                                <i class="fas @if($isSent) fa-check-circle @else fa-times-circle @endif me-1"></i>
+                                {{ $isSent ? __('models/sMSLOGS.labels.sent') : __('models/sMSLOGS.labels.failed') }}
+                            </span>
+                            @if(!$isSent && $sMSLOG->error_message)
+                                <div class="sms-reason" title="{{ $sMSLOG->error_message }}">{{ $sMSLOG->error_message }}</div>
+                            @endif
+                        @endif
                     </td>
                     <td>
                         <span class="sms-sender">
