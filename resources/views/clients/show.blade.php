@@ -1,93 +1,20 @@
 @extends('layouts.app')
 
 @section('title')
-    @lang('models/clients.singular') @lang('crud.details')
+    {{ $client->name }}
 @endsection
 
 @section('content')
     <section class="section client-detail-page">
-        <div class="section-header modern-detail-header">
-            <div class="d-flex align-items-center gap-3">
-                <a href="{{ route('clients.index') }}" class="btn btn-ghost btn-back shadow-sm" title="Back to Clients">
-                    <i class="fas fa-arrow-left"></i>
-                </a>
-                <div class="d-flex align-items-center gap-3">
-                    <div class="client-name-pill text-uppercase fw-bold px-4 py-2 rounded-circle shadow-glow"
-                         style="background: {{ $client->status == 'Active' ? 'linear-gradient(135deg, #10b981, #059669)' : ($client->status == 'Expired' ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'linear-gradient(135deg, #2563eb, #1d4ed8)') }}">
-                        {{ substr(strtoupper($client->name), 0, 1) }}
-                    </div>
-                    <div>
-                        <h1 class="mb-0 fw-bold text-dark">{{ $client->name }}</h1>
-                        <p class="text-muted mb-0 small">
-                            <i class="fas fa-id-badge me-1"></i> {{ $client->username ?? 'N/A' }}
-                        </p>
-                        <p class="text-muted mb-0 small client-isp-indicator d-flex align-items-center gap-1 mt-1">
-                            <img src="{{ isp_logo($client->isp_code) }}" alt="{{ isp_name($client->isp_code) }}">
-                            <span>{{ isp_name($client->isp_code, 'Carnival Internet') }}</span>
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="d-flex align-items-center gap-2 flex-wrap section-header-breadcrumb">
-                <a href="{{ route('clients.edit', $client->id) }}" class="btn btn-cta-secondary btn-sm shadow-sm" title="Edit Client">
-                    <i class="fas fa-edit me-1"></i> Edit
-                </a>
-
-                @if($client->total_due > 0)
-                <a href="{{ route('due-bill-payments.create', ['client_id' => $client->id]) }}" class="btn btn-cta-success btn-sm shadow-sm" title="Add Payment">
-                    <i class="fas fa-money-bill-wave me-1"></i> Add Payment
-                </a>
-                @endif
-
-                <a href="{{ route('clients.due-bills', $client->id) }}" class="btn btn-cta-secondary btn-sm shadow-sm" title="View Due Bills">
-                    <i class="fas fa-file-invoice me-1"></i> Bills
-                </a>
-
-                <a href="{{ route('clients.payment-history', $client->id) }}" class="btn btn-cta-secondary btn-sm shadow-sm" title="Payment History">
-                    <i class="fas fa-history me-1"></i> Payments
-                </a>
-
-                <a href="{{ route('clients.bills-statement-pdf', $client->id) }}" class="btn btn-cta-info btn-sm shadow-sm" target="_blank" title="Bill Statement (PDF)">
-                    <i class="fas fa-file-pdf"></i>
-                </a>
-                <a href="{{ route('clients.payments-statement-pdf', $client->id) }}" class="btn btn-cta-info btn-sm shadow-sm" target="_blank" title="Payment Statement (PDF)">
-                    <i class="fas fa-file-invoice"></i>
-                </a>
-
-                <a href="#" class="btn btn-cta-secondary btn-sm shadow-sm" title="Send SMS" onclick="setSmsId({{ $client->id }})" data-bs-toggle="modal" data-bs-target="#smsModal">
-                    <i class="fas fa-paper-plane"></i>
-                </a>
-
-                <a href="#" class="btn btn-cta-secondary btn-sm shadow-sm" title="Show QR" onclick="showQr({{ $client->id }}, '{{ addslashes($client->name) }}', '{{ addslashes($client->contact ?? '') }}')">
-                    <i class="fas fa-qrcode"></i>
-                </a>
-
-                @if(!$client->closed_at)
-                <button type="button" class="btn btn-cta-warning btn-sm shadow-sm" title="Close Client" onclick="addToClosedList({{ $client->id }}, '{{ addslashes($client->name) }}')">
-                    <i class="fas fa-user-slash"></i>
-                </button>
-                @else
-                <button type="button" class="btn btn-cta-success btn-sm shadow-sm" title="Reopen Client" onclick="removeFromClosedList({{ $client->id }}, '{{ addslashes($client->name) }}')">
-                    <i class="fas fa-user-check"></i>
-                </button>
-                @endif
-
-                <button type="button" class="btn btn-cta-danger btn-sm shadow-sm" title="Delete Client" onclick="deleteClient({{ $client->id }})">
-                    <i class="fas fa-trash"></i>
-                </button>
-
-                <button type="button" class="btn btn-cta-primary btn-sm shadow-sm" title="Add Note" onclick="openCommentModal({{ $client->id }}, '{{ addslashes($client->name) }}')">
-                    <i class="fas fa-comment-plus me-1"></i> Note
-                </button>
-            </div>
-        </div>
+        @include('clients.profile.header')
 
         @include('stisla-templates::common.errors')
 
-        <div class="section-body">
-            @include('clients.show_fields')
-        </div>
+        @include('clients.show_fields')
+
+        {{-- Collect payment (shared with the bills list) and New bill dialogs --}}
+        @include('due_bills.partials.collect_modal')
+        @include('clients.profile.new_bill_modal')
 
         <!-- Comment Modal -->
         <div class="modal fade" id="commentModal" tabindex="-1" aria-labelledby="commentModalLabel" aria-hidden="true">
@@ -234,53 +161,7 @@
     .modal { z-index: 2060 !important; }
     .modal > .modal-dialog { z-index: 2070 !important; }
 
-    .modern-detail-header {
-        background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-        border-bottom: 1px solid #e2e8f0;
-        padding: 18px 28px;
-        position: sticky;
-        top: 0;
-        z-index: 10;
-    }
-    .modern-detail-header h1 { font-size: 1.4rem; }
-
-    .client-isp-indicator {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 0.78rem;
-        color: #64748b;
-    }
-    .client-isp-indicator img {
-        max-height: 18px;
-        max-width: 60px;
-        object-fit: contain;
-    }
-
-    .client-name-pill {
-        width: 44px; height: 44px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.3rem;
-        letter-spacing: 1px;
-        color: #fff;
-    }
-    .shadow-glow { box-shadow: 0 0 0 3px rgba(255,255,255,0.5), 0 2px 8px rgba(0,0,0,0.08); }
-
-    .btn-ghost {
-        background: rgba(248, 250, 255, 0.85);
-        border: 1.5px solid #e2e8f0;
-        color: #475569;
-        border-radius: 8px;
-        padding: 7px 14px;
-        transition: all 0.2s ease;
-    }
-    .btn-ghost:hover {
-        background: #f1f5f9;
-        color: #1e293b;
-        transform: translateX(-1px);
-    }
+@include('clients.profile.styles')
 
     /* CTA Button variants matching index page */
     .btn-cta-primary   { background: linear-gradient(135deg,#059669 0%,#10b981 100%); color:#fff !important; border:none; border-radius:10px; padding:7px 16px; transition:all 0.25s ease; box-shadow:0 4px 12px rgba(16,185,129,.25); }
@@ -296,7 +177,6 @@
     .btn-cta-danger  { background: linear-gradient(135deg,#dc2626 0%,#ef4444 100%); color:#fff !important; border:none; border-radius:10px; padding:7px 16px; transition:all 0.25s ease; box-shadow:0 4px 12px rgba(239,68,68,.25); }
     .btn-cta-danger:hover { transform:translateY(-2px); box-shadow:0 6px 16px rgba(239,68,68,.38); color:#fff !important; }
 
-    /* ---------- Card & section styles (injected via show_fields) ---------- */
 
     /* ===== COMMENT MODAL ===== */
     .comment-modal-dialog { max-width: 560px; }
@@ -429,6 +309,8 @@
 @section('scripts')
 <script src="{{ asset('js/sms_counter.min.js') }}"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+@include('clients.partials.copy_script')
+@include('clients.profile.scripts')
 <script>
     $.ajaxSetup({ headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') } });
 
@@ -695,7 +577,7 @@
     // Relocate modals to document.body to escape stacking contexts created by
     // .main-content (transform animation) and .client-detail-page (opacity animation)
     function _relocateModals() {
-        $('#commentModal, #smsModal, #qrModal, #verifyPasswordModal').each(function () {
+        $('#commentModal, #smsModal, #qrModal, #verifyPasswordModal, #dbCollectModal, #cpNewBillModal').each(function () {
             if (this.parentNode !== document.body) {
                 document.body.appendChild(this);
             }
@@ -704,7 +586,7 @@
     _relocateModals();
 
     // Ensure modals are in document.body every time before they open
-    $('#commentModal, #smsModal, #qrModal, #verifyPasswordModal').on('show.bs.modal', function () {
+    $('#commentModal, #smsModal, #qrModal, #verifyPasswordModal, #dbCollectModal, #cpNewBillModal').on('show.bs.modal', function () {
         _relocateModals();
         // Force Bootstrap to place its backdrop on document.body too
         $('.modal-backdrop').each(function () {

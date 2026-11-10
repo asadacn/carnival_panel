@@ -168,7 +168,7 @@
         search: { search: state.q },
         dom: "<'cl-table-body'tr><'cl-footer'<'cl-info'i><'cl-len'l><'cl-pager'p>>",
         language: {
-            processing: 'Loading…',
+            processing: 'Loading closed clients…',
             info: 'Showing _START_–_END_ of _TOTAL_ closed clients',
             infoEmpty: 'No closed clients to show',
             infoFiltered: '',

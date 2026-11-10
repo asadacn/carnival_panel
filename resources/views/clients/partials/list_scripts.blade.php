@@ -145,7 +145,7 @@
         search: { search: state.q },
         dom: "<'cl-table-body'tr><'cl-footer'<'cl-info'i><'cl-len'l><'cl-pager'p>>",
         language: {
-            processing: 'Loading…',
+            processing: 'Loading clients…',
             info: 'Showing _START_–_END_ of _TOTAL_ clients',
             infoEmpty: 'No clients to show',
             infoFiltered: '',

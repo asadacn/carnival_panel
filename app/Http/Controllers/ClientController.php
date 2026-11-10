@@ -21,6 +21,7 @@ use App\Models\Isp;
 use App\Models\Package;
 use App\Models\SMS_TEMPALTE;
 use App\Services\ClientListQuery;
+use App\Services\ClientProfileService;
 use App\Services\ClosedClientsQuery;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -171,6 +172,81 @@ class ClientController extends AppBaseController
             ->editColumn('expiration', $cell('validity'))
             ->rawColumns(['select_cell', 'client_cell', 'contact_cell', 'status_cell', 'expiration', 'total_due', 'latest_comment', 'action'])
             ->make(true);
+    }
+
+    /**
+     * Navbar quick search (GET /ajax/clients-quick-search?q=...).
+     *
+     * Same matching as the Clients list search box (name, customer ID, either phone however it is typed,
+     * address, package, d-m-Y dates), but only a handful of rows, best matches first:
+     * exact customer ID / phone, then names starting with the term, then open clients before closed ones.
+     */
+    public function quickSearch(Request $request)
+    {
+        $term = mb_substr(trim((string) $request->query('q', '')), 0, 120);
+
+        if (mb_strlen($term) < 2) {
+            return response()->json(['term' => $term, 'total' => 0, 'results' => []]);
+        }
+
+        $limit  = 8;
+        $digits = ClientListQuery::phoneDigits($term);
+        $like   = ClientListQuery::escapeLike($term);
+
+        $query = ClientListQuery::applySearch(Client::query(), $term);
+        $total = (clone $query)->count();
+
+        $rank = 'CASE WHEN username = ? THEN 0';
+        $bindings = [$term];
+        if (strlen($digits) >= 7) {
+            $rank .= " WHEN REPLACE(REPLACE(REPLACE(contact, '-', ''), ' ', ''), '+', '') LIKE ? THEN 1";
+            $bindings[] = '%' . $digits;
+        }
+        $rank .= ' WHEN name LIKE ? THEN 2 ELSE 3 END';
+        $bindings[] = $like . '%';
+
+        $clients = $query
+            ->select(['id', 'isp_code', 'name', 'contact', 'username', 'package', 'address', 'status', 'expiration', 'closed_at'])
+            ->selectRaw(ClientListQuery::dueSql() . ' AS due_total')
+            ->orderByRaw($rank, $bindings)
+            ->orderByRaw('closed_at IS NOT NULL')
+            ->orderBy('name')
+            ->limit($limit)
+            ->get();
+
+        $today = now()->startOfDay();
+
+        $results = $clients->map(function (Client $client) use ($today) {
+            if ($client->closed_at) {
+                $state = 'Closed';
+            } elseif ($client->expiration && $client->expiration->copy()->startOfDay()->lt($today)) {
+                $state = 'Expired';
+            } else {
+                $state = $client->status ?: 'Active';
+            }
+
+            return [
+                'id'         => $client->id,
+                'name'       => $client->name,
+                'username'   => $client->username,
+                'contact'    => $client->contact,
+                'package'    => $client->package,
+                'address'    => $client->address ? \Illuminate\Support\Str::limit($client->address, 60) : null,
+                'isp_code'   => $client->isp_code,
+                'state'      => $state,
+                'expiration' => $client->expiration ? $client->expiration->format('d-m-Y') : null,
+                'due'        => round((float) $client->due_total, 2),
+                'url'        => route('clients.show', $client->id),
+                'bills_url'  => route('clients.due-bills', $client->id),
+            ];
+        })->values();
+
+        return response()->json([
+            'term'     => $term,
+            'total'    => $total,
+            'results'  => $results,
+            'list_url' => route('clients.index', ['q' => $term]),
+        ]);
     }
 
     /**
@@ -398,10 +474,47 @@ class ClientController extends AppBaseController
             ? $client->walletTransactions()->with(['dueBill:id,month,year', 'creator:id,name'])->limit(100)->get()
             : collect();
 
+        // Bills, payments, due summary and activity (one place for the whole profile)
+        $profile  = app(ClientProfileService::class);
+        $billing  = $profile->billing($client);
+        $activity = $profile->activity($client, $billing);
+
         return view('clients.show', compact(
             'client', 'templates', 'packages', 'clientSmsStats', 'clientSmsLogs',
-            'walletReady', 'walletBalances', 'walletDues', 'walletLedger'
+            'walletReady', 'walletBalances', 'walletDues', 'walletLedger', 'billing', 'activity'
         ));
+    }
+
+    /**
+     * The money panels of the client profile, re-rendered after an action on the page
+     * (collect a payment, create a bill, send a reminder) so it updates without a reload.
+     */
+    public function billingPanel($clientId)
+    {
+        $client  = Client::findOrFail($clientId);
+        $profile = app(ClientProfileService::class);
+        $billing = $profile->billing($client);
+        $data    = ['client' => $client, 'billing' => $billing];
+
+        return response()->json([
+            'html' => [
+                'summary'  => view('clients.profile.summary', $data)->render(),
+                'bills'    => view('clients.profile.bills', $data)->render(),
+                'payments' => view('clients.profile.payments', $data)->render(),
+                'activity' => view('clients.profile.activity', ['activity' => $profile->activity($client, $billing), 'billing' => $billing])->render(),
+            ],
+            'counts' => [
+                'bills'    => $billing['bills']->count(),
+                'open'     => $billing['open_count'],
+                'payments' => $billing['payments_total_count'],
+            ],
+            'total_due'       => $billing['total_due'],
+            'collect_bill_id' => $billing['collect_bill_id'],
+            'has_current_bill' => (bool) $billing['current_bill'],
+            'billed_periods'  => $billing['bills']->map(function ($b) {
+                return sprintf('%04d-%02d', $b->year, $b->month);
+            })->values(),
+        ]);
     }
 
     /**

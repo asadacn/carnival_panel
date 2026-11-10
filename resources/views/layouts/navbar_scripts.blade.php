@@ -1,0 +1,425 @@
+{{-- Navbar behaviour: shadow on scroll and the quick client search (resources/views/layouts/header.blade.php). --}}
+@php
+    $navSearchText = [
+        'hint'      => __('messages.quick_search_hint'),
+        'recent'    => __('messages.quick_search_recent'),
+        'clear'     => __('messages.quick_search_clear'),
+        'clients'   => __('messages.quick_search_clients'),
+        'found'     => __('messages.quick_search_found'),
+        'noResult'  => __('messages.quick_search_no_result'),
+        'addClient' => __('messages.quick_search_add_client'),
+        'seeAll'    => __('messages.quick_search_see_all'),
+        'openList'  => __('messages.quick_search_open_list'),
+        'error'     => __('messages.quick_search_error'),
+        'keys'      => __('messages.quick_search_keys'),
+        'due'       => __('messages.quick_search_due'),
+        'noDue'     => __('messages.quick_search_no_due'),
+        'bills'     => __('messages.quick_search_bills'),
+        'copyId'    => __('messages.quick_search_copy_id'),
+        'copied'    => __('messages.quick_search_copied'),
+    ];
+@endphp
+@include('clients.partials.copy_script')
+<script>
+(function () {
+    'use strict';
+
+    // ── shadow once the page is scrolled ──────────────────────────────
+    var navbar = document.querySelector('.main-navbar');
+    if (navbar) {
+        var onScroll = function () { navbar.classList.toggle('is-scrolled', window.scrollY > 4); };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+    }
+
+    // ── quick client search ───────────────────────────────────────────
+    var root = document.getElementById('navSearch');
+    if (!root) return;
+
+    var T = @json($navSearchText);
+
+    var input     = document.getElementById('navSearchInput');
+    var panel     = document.getElementById('navSearchPanel');
+    var clearBtn  = document.getElementById('navSearchClear');
+    var openBtn   = document.getElementById('navSearchOpen');
+    var backBtn   = document.getElementById('navSearchBack');
+    var searchUrl = root.getAttribute('data-url');
+    var listUrl   = root.getAttribute('data-list-url');
+    var createUrl = root.getAttribute('data-create-url');
+    var currency  = root.getAttribute('data-currency') || '';
+
+    var RECENT_KEY = 'navQuickSearchRecent';
+    var RECENT_MAX = 6;
+    var MIN_CHARS  = 2;
+
+    var timer = null, controller = null, seq = 0;
+    var cache = {};          // term -> response, so typing back and forth does not refetch
+    var active = -1;         // index of the highlighted row
+    var lastTerm = '';
+
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function fmt(str, vars) {
+        return String(str).replace(/:(\w+)/g, function (m, k) { return vars[k] != null ? vars[k] : m; });
+    }
+
+    // Escapes the text, then marks the typed words inside it.
+    function highlight(text, term) {
+        text = String(text == null ? '' : text);
+        var words = term.split(/\s+/).filter(function (w) { return w.length > 0; })
+            .map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
+        if (!words.length || !text) return esc(text);
+        var re = new RegExp('(' + words.join('|') + ')', 'ig');
+        return text.split(re).map(function (part, i) {
+            return i % 2 ? '<mark>' + esc(part) + '</mark>' : esc(part);
+        }).join('');
+    }
+
+    function money(n) {
+        return currency + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    }
+
+    function initial(name) {
+        var s = String(name || '?').trim();
+        return esc((s.charAt(0) || '?').toUpperCase());
+    }
+
+    function listLink(term) {
+        return listUrl + '?q=' + encodeURIComponent(term);
+    }
+
+    // ── recent clients (this browser only) ─────────────────────────────
+    function readRecent() {
+        try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]') || []; } catch (e) { return []; }
+    }
+
+    function remember(c) {
+        if (!c || !c.id) return;
+        try {
+            var list = readRecent().filter(function (r) { return r.id !== c.id; });
+            list.unshift({ id: c.id, name: c.name, username: c.username, contact: c.contact, isp_code: c.isp_code, url: c.url, bills_url: c.bills_url });
+            localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, RECENT_MAX)));
+        } catch (e) { /* storage blocked: recents are only a convenience */ }
+    }
+
+    // ── panel ───────────────────────────────────────────────────────────
+    var rows = [];   // data behind the rows currently shown
+
+    function open() {
+        panel.hidden = false;
+        root.classList.add('is-open');
+        input.setAttribute('aria-expanded', 'true');
+    }
+
+    function close() {
+        panel.hidden = true;
+        root.classList.remove('is-open');
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+        active = -1;
+    }
+
+    function ispBadge(code) {
+        code = String(code || '').trim();
+        if (!code) return '';
+        var slug = code.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        return '<span class="nqs-isp nqs-isp-' + esc(slug) + '">' + esc(code.toUpperCase()) + '</span>';
+    }
+
+    // Customer ID with a copy button. A <span role="button"> (not a <button>) because it sits inside the row's link.
+    function idHtml(c, term) {
+        if (!c.username) return '';
+        return '<span class="nqs-id">' + highlight(c.username, term) + '</span>' +
+            '<span class="nqs-copy" role="button" tabindex="-1" data-copy="' + esc(c.username) + '"' +
+            ' title="' + esc(T.copyId) + '" aria-label="' + esc(T.copyId + ' ' + c.username) + '"><i class="far fa-copy"></i></span>';
+    }
+
+    function rowHtml(c, i, term, recent) {
+        var meta = [c.contact, c.package].filter(Boolean).map(function (m) { return highlight(m, term); });
+        var id = idHtml(c, term);
+        if (id) meta.unshift(id);
+        var side = '';
+        if (!recent) {
+            var st = String(c.state || '').toLowerCase();
+            side = '<span class="nqs-side">' +
+                '<span class="nqs-badge st-' + esc(st) + '">' + esc(c.state) + '</span>' +
+                (c.due > 0
+                    ? '<span class="nqs-due">' + esc(T.due) + ' ' + esc(money(c.due)) + '</span>'
+                    : '<span class="nqs-due is-clear">' + esc(T.noDue) + '</span>') +
+                '</span>';
+        }
+        return '<div class="nqs-row" data-index="' + i + '">' +
+            '<a class="nqs-item" id="nqs-opt-' + i + '" role="option" href="' + esc(c.url) + '">' +
+                '<span class="nqs-avatar' + (recent ? ' is-recent' : '') + '">' + (recent ? '<i class="fas fa-history"></i>' : initial(c.name)) + '</span>' +
+                '<span class="nqs-main">' +
+                    '<span class="nqs-name-row"><span class="nqs-name">' + highlight(c.name, term) + '</span>' + ispBadge(c.isp_code) + '</span>' +
+                    '<span class="nqs-meta">' + meta.join(' · ') +
+                        (c.address && !recent ? ' · ' + highlight(c.address, term) : '') + '</span>' +
+                '</span>' +
+                side +
+            '</a>' +
+            (c.bills_url ? '<a class="nqs-bills" href="' + esc(c.bills_url) + '" tabindex="-1" title="' + esc(T.bills) + '"><i class="fas fa-file-invoice"></i> ' + esc(T.bills) + '</a>' : '') +
+        '</div>';
+    }
+
+    function footer(term, total, shown) {
+        var link = term.length >= MIN_CHARS
+            ? '<a href="' + esc(listLink(term)) + '">' + esc(total > shown ? fmt(T.seeAll, { count: total }) : T.openList) + ' &rarr;</a>'
+            : '<span></span>';
+        return '<div class="nqs-footer">' + link + '<span class="nqs-keys">' + esc(T.keys) + '</span></div>';
+    }
+
+    function renderIdle() {
+        rows = readRecent();
+        var html = '';
+        if (rows.length) {
+            html += '<div class="nqs-section"><span>' + esc(T.recent) + '</span><button type="button" data-action="clear-recent">' + esc(T.clear) + '</button></div>';
+            html += rows.map(function (c, i) { return rowHtml(c, i, '', true); }).join('');
+        }
+        html += '<div class="nqs-empty"><i class="fas fa-search"></i>' + esc(T.hint) + '</div>';
+        panel.innerHTML = html;
+        active = -1;
+        open();
+    }
+
+    function renderResults(term, data) {
+        rows = data.results || [];
+        var html;
+        if (!rows.length) {
+            html = '<div class="nqs-empty"><i class="fas fa-user-slash"></i>' + esc(fmt(T.noResult, { term: term })) +
+                '<div class="mt-2"><a href="' + esc(createUrl) + '"><i class="fas fa-user-plus me-1"></i>' + esc(T.addClient) + '</a></div></div>';
+        } else {
+            html = '<div class="nqs-section"><span>' + esc(T.clients) + '</span><span>' + esc(fmt(T.found, { count: data.total })) + '</span></div>' +
+                rows.map(function (c, i) { return rowHtml(c, i, term, false); }).join('');
+        }
+        panel.innerHTML = html + footer(term, data.total || 0, rows.length);
+        setActive(rows.length ? 0 : -1);
+        open();
+    }
+
+    function renderError() {
+        rows = [];
+        panel.innerHTML = '<div class="nqs-empty"><i class="fas fa-exclamation-triangle"></i>' + esc(T.error) + '</div>';
+        active = -1;
+        open();
+    }
+
+    function setActive(i) {
+        var list = panel.querySelectorAll('.nqs-row');
+        if (!list.length) { active = -1; return; }
+        if (i < 0) i = list.length - 1;
+        if (i >= list.length) i = 0;
+        list.forEach(function (el) { el.classList.remove('is-active'); });
+        active = i;
+        var el = list[i];
+        el.classList.add('is-active');
+        input.setAttribute('aria-activedescendant', 'nqs-opt-' + i);
+        el.scrollIntoView({ block: 'nearest' });
+    }
+
+    // ── searching ───────────────────────────────────────────────────────
+    function search(term) {
+        lastTerm = term;
+        if (cache[term]) { renderResults(term, cache[term]); return; }
+
+        if (controller) controller.abort();
+        controller = window.AbortController ? new AbortController() : null;
+        var mine = ++seq;
+        root.classList.add('is-loading');
+
+        fetch(searchUrl + '?q=' + encodeURIComponent(term), {
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin',
+            signal: controller ? controller.signal : undefined
+        })
+            .then(function (r) {
+                if (r.status === 401 || r.status === 419) { window.location.reload(); throw new Error('auth'); }
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
+            .then(function (data) {
+                cache[term] = data;
+                if (mine === seq && input.value.trim() === term) renderResults(term, data);
+            })
+            .catch(function (e) {
+                if (e && e.name === 'AbortError') return;
+                if (mine === seq) renderError();
+            })
+            .finally(function () {
+                if (mine === seq) root.classList.remove('is-loading');
+            });
+    }
+
+    function onInput() {
+        var term = input.value.trim();
+        root.classList.toggle('has-value', input.value.length > 0);
+        clearTimeout(timer);
+
+        if (term.length < MIN_CHARS) {
+            seq++;   // drop any answer still on its way
+            if (controller) controller.abort();
+            root.classList.remove('is-loading');
+            lastTerm = '';
+            renderIdle();
+            return;
+        }
+        timer = setTimeout(function () { search(term); }, cache[term] ? 0 : 220);
+    }
+
+    function go(url) {
+        if (!url) return;
+        close();
+        window.location.href = url;
+    }
+
+    function chooseRow(i, bills) {
+        var c = rows[i];
+        if (!c) return;
+        remember(c);
+        go(bills && c.bills_url ? c.bills_url : c.url);
+    }
+
+    // ── events ──────────────────────────────────────────────────────────
+    input.addEventListener('input', onInput);
+
+    input.addEventListener('focus', function () {
+        // already showing (e.g. the copy helper hands focus back to the box): keep the rows as they are
+        if (!panel.hidden) return;
+        if (input.value.trim().length >= MIN_CHARS) {
+            var term = input.value.trim();
+            cache[term] ? renderResults(term, cache[term]) : search(term);
+        } else {
+            renderIdle();
+        }
+    });
+
+    input.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); if (panel.hidden) onInput(); else setActive(active + 1); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1); }
+        else if (e.key === 'Enter') {
+            e.preventDefault();
+            var term = input.value.trim();
+            if (active >= 0 && rows[active]) chooseRow(active, e.shiftKey);
+            else if (term.length >= MIN_CHARS) go(listLink(term));
+        }
+        else if (e.key === 'Escape') {
+            e.preventDefault();
+            if (input.value) { input.value = ''; onInput(); }
+            else { close(); input.blur(); closeMobile(); }
+        }
+    });
+
+    clearBtn.addEventListener('click', function () {
+        input.value = '';
+        onInput();
+        input.focus();
+    });
+
+    // Copy a customer ID. Uses the shared helper (clients/partials/copy_script), which also works over plain http.
+    function copyId(btn) {
+        var text = btn && btn.getAttribute('data-copy');
+        if (!text) return;
+        var done = function (ok) {
+            if (!ok) return;
+            var icon = btn.querySelector('i');
+            btn.classList.add('is-done');
+            if (icon) icon.className = 'fas fa-check';
+            setTimeout(function () {
+                btn.classList.remove('is-done');
+                if (icon) icon.className = 'far fa-copy';
+            }, 1200);
+        };
+        if (window.copyWithFeedback) window.copyWithFeedback(text, fmt(T.copied, { id: text })).then(done);
+        else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { done(true); }, function () {});
+    }
+
+    // Ctrl+C in an empty selection copies the highlighted client's ID
+    input.addEventListener('keydown', function (e) {
+        if (!(e.ctrlKey || e.metaKey) || (e.key !== 'c' && e.key !== 'C')) return;
+        if (input.selectionStart !== input.selectionEnd || panel.hidden || active < 0) return;
+        var btn = panel.querySelector('.nqs-row.is-active .nqs-copy');
+        if (!btn) return;
+        e.preventDefault();
+        copyId(btn);
+    });
+
+    panel.addEventListener('mousedown', function (e) {
+        // keep focus in the box while clicking inside the panel
+        if (e.target.closest('.nqs-copy') || !e.target.closest('a')) e.preventDefault();
+    });
+
+    panel.addEventListener('mousemove', function (e) {
+        var row = e.target.closest('.nqs-row');
+        if (row && +row.getAttribute('data-index') !== active) setActive(+row.getAttribute('data-index'));
+    });
+
+    panel.addEventListener('click', function (e) {
+        var copyBtn = e.target.closest('.nqs-copy');
+        if (copyBtn) {
+            e.preventDefault();       // it sits inside the row's link: copy, do not open the client
+            e.stopPropagation();
+            copyId(copyBtn);
+            return;
+        }
+        if (e.target.closest('[data-action="clear-recent"]')) {
+            try { localStorage.removeItem(RECENT_KEY); } catch (err) {}
+            renderIdle();
+            input.focus();
+            return;
+        }
+        var row = e.target.closest('.nqs-row');
+        if (row && e.target.closest('a')) remember(rows[+row.getAttribute('data-index')]);
+    });
+
+    document.addEventListener('mousedown', function (e) {
+        if (!root.contains(e.target) && (!openBtn || !openBtn.contains(e.target))) {
+            close();
+            closeMobile();
+        }
+    });
+
+    // ── small screens: the search opens as a bar over the navbar ─────────
+    function openMobile() {
+        document.body.classList.add('nav-search-mobile');
+        setTimeout(function () { input.focus(); }, 30);
+    }
+
+    function closeMobile() {
+        document.body.classList.remove('nav-search-mobile');
+    }
+
+    if (openBtn) openBtn.addEventListener('click', openMobile);
+    if (backBtn) backBtn.addEventListener('click', function () { close(); closeMobile(); });
+
+    // ── keyboard shortcuts: Ctrl+K / ⌘K anywhere, "/" outside text fields ──
+    function focusSearch() {
+        if (window.matchMedia('(max-width: 767.98px)').matches) openMobile();
+        else { input.focus(); input.select(); }
+    }
+
+    document.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'k' || e.key === 'K')) {
+            e.preventDefault();
+            focusSearch();
+            return;
+        }
+        if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+        var t = e.target, tag = (t.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || t.isContentEditable) return;
+        if (document.querySelector('.modal.show')) return;
+        if (document.getElementById('custom-client-search')) return;   // the Clients list uses "/" for its own search box
+        e.preventDefault();
+        focusSearch();
+    });
+
+    // Mac users see ⌘K
+    if (/Mac|iPhone|iPad/.test(navigator.platform || '')) {
+        var kbd = root.querySelector('.nav-search-kbd');
+        if (kbd) kbd.textContent = '⌘K';
+    }
+})();
+</script>

@@ -234,23 +234,9 @@
     .cl-table-card.is-loading .cl-loadbar { opacity: 1; }
     .cl-table-card.is-loading #clients tbody, .cl-table-card.is-loading #closed-clients tbody { opacity: .5; transition: opacity .15s; }
     .cl-table-card.is-loading #clients tbody tr, .cl-table-card.is-loading #closed-clients tbody tr { pointer-events: none; }
-    /* the plugin's own "Processing..." box: keep it, but make it a small quiet pill */
-    #clients_processing, #closed-clients_processing {
-        position: absolute;
-        top: 64px;
-        left: 50%;
-        transform: translateX(-50%);
-        margin: 0 !important;
-        width: auto !important;
-        padding: 6px 16px !important;
-        border-radius: 999px;
-        background: #0f172a !important;
-        color: #ffffff;
-        font-size: .8rem;
-        font-weight: 600;
-        z-index: 6;
-        box-shadow: 0 6px 18px rgba(15, 23, 42, .25);
-    }
+    /* the plugin's "Loading…" pill (styled for every table in layouts/app): keep it near the top of the rows,
+       so it is on screen even when a long list is being reloaded */
+    #clients_processing, #closed-clients_processing { top: 92px !important; }
 
     table.cl-table {
         margin: 0 !important;
@@ -736,7 +722,6 @@
         .cl-chip-group { flex-wrap: nowrap; }
         .cl-chip-label { display: none; }
         .cl-summary { font-size: .8rem; }
-        #clients_processing, #closed-clients_processing { top: 20px; position: fixed; z-index: 1050; }
 
         .cl-selbar { left: 12px; right: 12px; bottom: 12px; transform: translateY(24px); max-width: none; justify-content: space-between; border-radius: 16px; }
         .cl-selbar.is-visible { transform: translateY(0); }

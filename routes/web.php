@@ -39,6 +39,8 @@ Auth::routes(['register' => false]);
 Route::middleware(['auth'])->group(function () {
 // AJAX endpoints for client data (protected with auth)
 Route::get('ajax/clients/{clientId}/bills', [App\Http\Controllers\DueBillController::class, 'getBillsForClient'])->name('ajax.client.bills');
+// Navbar quick client search
+Route::get('ajax/clients-quick-search', [ClientController::class, 'quickSearch'])->name('clients.quick-search');
 
 // ISP Statistics API
 Route::get('clients/stats/isp', [ClientController::class, 'getIspStatistics'])->name('clients.isp.stats');
@@ -65,6 +67,7 @@ Route::post('clients/{clientId}/cable-return', [ClientController::class, 'update
 Route::post('clients/{clientId}/onu-return', [ClientController::class, 'updateOnuReturn'])->name('clients.updateOnuReturn');
 Route::get('clients/{clientId}/details', [ClientController::class, 'getClientDetails'])->name('clients.details');
 Route::get('clients/{clientId}/sms-logs', [ClientController::class, 'smsLogs'])->name('clients.sms-logs');
+Route::get('clients/{clientId}/billing', [ClientController::class, 'billingPanel'])->name('clients.billing');
 
 // Client Comments (social-media style)
 Route::get('clients/{clientId}/comments', [ClientCommentController::class, 'index'])->name('clients.comments.index');

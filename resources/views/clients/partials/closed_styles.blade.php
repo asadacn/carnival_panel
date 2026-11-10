@@ -223,7 +223,7 @@
         .cx-table .cl-address { max-width: 125px; }
         #closed-clients > tbody > tr.is-overdue > td:first-child { box-shadow: inset 3px 0 0 #ef4444; }
         #closed-clients > tbody > tr.is-done > td:first-child { box-shadow: inset 3px 0 0 #34d399; }
-        #closed-clients_processing { top: 70px; }
+        #closed-clients_processing { top: 92px !important; }
 
         /* equipment cell */
         .cx-eq { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
