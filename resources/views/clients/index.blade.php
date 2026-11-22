@@ -897,331 +897,10 @@
     {{-- "Pay" button: the same Collect payment dialog as /due-bills --}}
     @include('due_bills.partials.collect_modal')
 
-    <!-- Quick Bill Modal -->
-    <div class="modal fade" id="quickBillModal" tabindex="-1" aria-labelledby="quickBillModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content quick-bill-modal">
-                <div class="quick-bill-header">
-                    <div class="quick-bill-title-section">
-                        <h5 class="quick-bill-title" id="quickBillModalLabel">
-                            <i class="fas fa-receipt"></i> Quick Due Bill
-                        </h5>
-                        <p class="quick-bill-subtitle">{{ now()->format('F Y') }} - Current Month</p>
-                    </div>
-                    <button type="button" class="btn-close-smooth" data-bs-dismiss="modal" aria-label="Close">
-                        <i class="fas fa-times"></i>
-                    </button>
-                </div>
-
-                <div class="quick-bill-body">
-                    <form id="quick_bill_form">
-                        <input type="hidden" id="quick_client_id">
-
-                        <!-- Client Information Card -->
-                        <div class="quick-bill-info-card">
-                            <div class="info-item">
-                                <span class="info-icon"><i class="fas fa-user"></i></span>
-                                <div class="info-content">
-                                    <label class="info-label">Client Name</label>
-                                    <p id="quick_client_name" class="info-value"></p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Previous Dues / Total Due -->
-                        <div class="qb-dues-panel" id="quick_due_summary_card" style="display:none;">
-                            <div class="qb-dues-panel-head">
-                                <span class="qb-dues-panel-title">
-                                    <i class="fas fa-history"></i> Previous Dues
-                                </span>
-                                <span class="qb-dues-count" id="quick_dues_count">0 bill(s)</span>
-                            </div>
-                            <div class="qb-dues-body">
-                                <div id="quick_previous_bills"></div>
-
-                                <div class="qb-total-list">
-                                    <div class="qb-total-strip qb-strip-amber">
-                                        <span class="qb-total-strip-label">
-                                            <i class="fas fa-hourglass-half"></i> Previous Due
-                                        </span>
-                                        <span class="qb-total-strip-value" id="quick_previous_due">৳0.00</span>
-                                    </div>
-                                    <div class="qb-total-strip qb-strip-danger">
-                                        <span class="qb-total-strip-label">
-                                            <i class="fas fa-exclamation-circle"></i> Total Due (Previous + New)
-                                        </span>
-                                        <span class="qb-total-strip-value" id="quick_total_due">৳0.00</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Month/Year Display -->
-                        <div class="month-year-display">
-                            <span class="month-label"><i class="fas fa-calendar"></i> Billing Period:</span>
-                            <span class="month-value" id="quick_month_year">{{ now()->format('F Y') }}</span>
-                        </div>
-
-                        <!-- Amount Input -->
-                        <div class="quick-bill-form-group">
-                            <label for="quick_amount" class="quick-bill-form-label">Amount (৳) <span class="required-star">*</span></label>
-                            <div class="qb-amount-wrap">
-                                <span class="qb-currency">৳</span>
-                                <input type="number" id="quick_amount" class="quick-bill-form-control" placeholder="Enter billing amount" step="0.01" min="0.01" required>
-                            </div>
-                            <small class="form-helper-text">e.g., 2500.00</small>
-                        </div>
-
-                        <!-- Notes Input -->
-                        <div class="quick-bill-form-group">
-                            <label for="quick_notes" class="quick-bill-form-label">Notes <span class="optional-label">(Optional)</span></label>
-                            <textarea id="quick_notes" class="quick-bill-form-control" rows="2" placeholder="Add any additional notes..."></textarea>
-                        </div>
-
-                        <!-- Info Alert -->
-                        <div class="quick-bill-alert">
-                            <div class="alert-icon">
-                                <i class="fas fa-info-circle"></i>
-                            </div>
-                            <div class="alert-content">
-                                <strong>Bill Details:</strong> This bill will be created for <strong>{{ now()->format('F Y') }}</strong> with today's date as the bill date.
-                            </div>
-                        </div>
-                    </form>
-                </div>
-
-                <div class="quick-bill-footer">
-                    <button type="button" class="quick-bill-btn quick-bill-btn-cancel" data-bs-dismiss="modal">
-                        <i class="fas fa-times"></i> Cancel
-                    </button>
-                    <button type="button" class="quick-bill-btn quick-bill-btn-create" onclick="createQuickBill()">
-                        <i class="fas fa-check-circle"></i> Create Bill
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
+    @include('clients.partials.quick_bill_modal')
 
     <style>
-        /* ===== QUICK BILL MODAL SMOOTH STYLING ===== */
-        .quick-bill-modal {
-            border: none;
-            border-radius: 14px;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
-            overflow: hidden;
-        }
-
-        .quick-bill-header {
-            background: linear-gradient(135deg, #f8f9fa 0%, #f0f1f3 100%);
-            border-bottom: 1px solid #e5e7eb;
-            padding: 1.5rem;
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-        }
-
-        .quick-bill-title-section {
-            flex: 1;
-        }
-
-        .quick-bill-title {
-            font-size: 1.25rem;
-            font-weight: 600;
-            color: #1f2937;
-            margin: 0;
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        .quick-bill-subtitle {
-            font-size: 0.85rem;
-            color: #6b7280;
-            margin: 0.5rem 0 0 0;
-        }
-
-        .btn-close-smooth {
-            background: none;
-            border: none;
-            font-size: 1rem;
-            color: #6b7280;
-            cursor: pointer;
-            padding: 0.25rem;
-            transition: all 0.2s ease;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .btn-close-smooth:hover {
-            color: #1f2937;
-            transform: rotate(90deg);
-        }
-
-        .quick-bill-body {
-            padding: 1.75rem;
-            background: white;
-        }
-
-        .quick-bill-info-card {
-            background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
-            border-radius: 10px;
-            padding: 1rem;
-            margin-bottom: 1.5rem;
-            border: 1px solid #d1d5db;
-        }
-
-        .info-item {
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-        }
-
-        .info-icon {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 40px;
-            height: 40px;
-            background-color: #3b82f6;
-            color: white;
-            border-radius: 8px;
-            font-size: 1rem;
-        }
-
-        .info-content {
-            flex: 1;
-        }
-
-        .info-label {
-            font-size: 0.75rem;
-            font-weight: 600;
-            color: #6b7280;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin: 0;
-            display: block;
-        }
-
-        .info-value {
-            font-size: 1rem;
-            font-weight: 600;
-            color: #1f2937;
-            margin: 0.25rem 0 0 0;
-        }
-
-        .month-year-display {
-            background-color: #f9fafb;
-            border-radius: 10px;
-            padding: 1rem;
-            margin-bottom: 1.5rem;
-            border: 1px solid #f3f4f6;
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-        }
-
-        .month-label {
-            font-weight: 500;
-            color: #6b7280;
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        .month-value {
-            font-weight: 700;
-            color: #3b82f6;
-            font-size: 1.05rem;
-        }
-
-        .quick-bill-form-group {
-            margin-bottom: 1.25rem;
-        }
-
-        .quick-bill-form-label {
-            display: block;
-            font-weight: 500;
-            color: #374151;
-            font-size: 0.9rem;
-            margin-bottom: 0.5rem;
-        }
-
-        .required-star {
-            color: #ef4444;
-        }
-
-        .optional-label {
-            font-size: 0.8rem;
-            font-weight: 400;
-            color: #9ca3af;
-        }
-
-        .quick-bill-form-control {
-            width: 100%;
-            border: 1px solid #d1d5db;
-            border-radius: 8px;
-            padding: 0.7rem 0.875rem;
-            font-size: 0.95rem;
-            transition: all 0.2s ease;
-            background-color: #fafbfc;
-            font-family: inherit;
-        }
-
-        .quick-bill-form-control:focus {
-            outline: none;
-            border-color: #3b82f6;
-            background-color: #fff;
-            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-        }
-
-        .quick-bill-form-control::placeholder {
-            color: #9ca3af;
-        }
-
-        .form-helper-text {
-            display: block;
-            font-size: 0.75rem;
-            color: #9ca3af;
-            margin-top: 0.35rem;
-        }
-
-        .quick-bill-alert {
-            background: linear-gradient(135deg, #dbeafe 0%, #e0e7ff 100%);
-            border: 1px solid #93c5fd;
-            border-radius: 10px;
-            padding: 1rem;
-            margin-top: 1.5rem;
-            display: flex;
-            gap: 0.75rem;
-        }
-
-        .alert-icon {
-            flex-shrink: 0;
-            display: flex;
-            align-items: center;
-            color: #1e40af;
-            font-size: 1.1rem;
-            margin-top: 0.1rem;
-        }
-
-        .alert-content {
-            flex: 1;
-            font-size: 0.9rem;
-            color: #1e40af;
-            line-height: 1.5;
-        }
-
-        .quick-bill-footer {
-            background-color: #f9fafb;
-            border-top: 1px solid #e5e7eb;
-            padding: 1rem 1.75rem;
-            display: flex;
-            gap: 0.875rem;
-            justify-content: flex-end;
-        }
-
-        /* ===== QUICK BILL DUES PANEL ===== */
+        /* Quick bill success popup (dues list + totals) */
         .qb-dues-panel {
             border: 1px solid #e5e7eb;
             border-radius: 12px;
@@ -1411,68 +1090,6 @@
             font-size: 1.1rem;
         }
 
-        .qb-amount-wrap {
-            position: relative;
-        }
-
-        .qb-amount-wrap .qb-currency {
-            position: absolute;
-            left: 0.8rem;
-            top: 50%;
-            transform: translateY(-50%);
-            font-weight: 700;
-            font-size: 0.9rem;
-            color: #64748b;
-            pointer-events: none;
-        }
-
-        .qb-amount-wrap .quick-bill-form-control {
-            padding-left: 2.1rem;
-            text-align: right;
-            font-size: 1.05rem;
-            font-weight: 700;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .quick-bill-btn {
-            padding: 0.75rem 1.25rem;
-            border: none;
-            border-radius: 8px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            font-size: 0.95rem;
-        }
-
-        .quick-bill-btn-cancel {
-            background-color: #e5e7eb;
-            color: #374151;
-        }
-
-        .quick-bill-btn-cancel:hover {
-            background-color: #d1d5db;
-            transform: translateY(-2px);
-        }
-
-        .quick-bill-btn-create {
-            background-color: #10b981;
-            color: white;
-            box-shadow: 0 2px 8px rgba(16, 185, 129, 0.2);
-        }
-
-        .quick-bill-btn-create:hover {
-            background-color: #059669;
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
-        }
-
-        .quick-bill-btn:active {
-            transform: translateY(0);
-        }
-
         /* Modal backdrop smooth effect */
         .modal-backdrop.fade {
             opacity: 0;
@@ -1483,45 +1100,6 @@
             opacity: 0.5;
         }
 
-        @media (max-width: 576px) {
-            .quick-bill-modal {
-                border-radius: 8px;
-            }
-
-            .quick-bill-header {
-                padding: 1.25rem;
-            }
-
-            .quick-bill-body {
-                padding: 1.25rem;
-            }
-
-            .quick-bill-footer {
-                padding: 1rem 1.25rem;
-                flex-direction: column;
-            }
-
-            .quick-bill-btn {
-                width: 100%;
-                justify-content: center;
-            }
-
-            .month-year-display {
-                flex-direction: column;
-                align-items: flex-start;
-            }
-
-            .info-item {
-                flex-direction: column;
-                align-items: flex-start;
-            }
-
-            .info-icon {
-                width: 32px;
-                height: 32px;
-                font-size: 0.9rem;
-            }
-        }
     </style>
 
     <!-- ============================================================
@@ -2420,15 +1998,16 @@
         });
 
         // ========== QUICK DUE BILL FUNCTIONALITY ==========
-
-        // Show quick bill modal for a client
-        // Store client details globally for copy feature
+        // The dialog: clients/partials/quick_bill_modal.blade.php. Month and amount come pre-filled
+        // (package price, first month not billed yet), so most bills are one Enter / one click.
         var _qbClientContact = '';
         var _qbClientAddress = '';
         var _qbPreviousDue = 0;
         var _qbPreviousBills = [];
         var _qbCurrency = '৳';
         var _qbTotalDue = 0;
+        var _qb = { seq: 0, busy: false, price: null, billed: [], loaded: false };
+        var QB_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
         function qbFormatMoney(value) {
             return parseFloat(value || 0).toLocaleString('en-US', {
@@ -2436,23 +2015,112 @@
                 maximumFractionDigits: 2
             });
         }
+        function qbMoney(value) {
+            var n = Math.round((parseFloat(value) || 0) * 100) / 100;
+            return _qbCurrency + n.toLocaleString('en-IN', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+        }
+        function qbEsc(v) {
+            return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+            });
+        }
+        function qbPad(n) { return (n < 10 ? '0' : '') + n; }
+        // Local dates: toISOString() is UTC and gave yesterday's date before 6 am in Bangladesh.
+        function qbLocalDate(d) { return d.getFullYear() + '-' + qbPad(d.getMonth() + 1) + '-' + qbPad(d.getDate()); }
+        function qbEl(id) { return document.getElementById(id); }
 
-        // Recalculate the "Total Due" line whenever the amount changes
-        function qbRefreshTotalDue() {
-            var amount = parseFloat(document.getElementById('quick_amount').value) || 0;
+        function qbSelectedMonth() {
+            var c = document.querySelector('#qbmMonths input:checked');
+            return c ? { year: +c.dataset.year, month: +c.dataset.month, label: c.dataset.label, ym: c.value } : null;
+        }
+
+        // Last / this / next month. Months that already have a bill are shown as "Billed" and cannot be picked.
+        function qbRenderMonths() {
+            var now = new Date();
+            var tags = ['Last month', 'This month', 'Next month'];
+            var before = qbSelectedMonth();
+            var html = '', choices = [];
+            [-1, 0, 1].forEach(function (off, i) {
+                var d = new Date(now.getFullYear(), now.getMonth() + off, 1);
+                var ym = d.getFullYear() + '-' + qbPad(d.getMonth() + 1);
+                var billed = _qb.billed.indexOf(ym) !== -1;
+                choices.push({ ym: ym, billed: billed });
+                html += '<div><input type="radio" name="qbm_month" id="qbmM' + i + '" value="' + ym + '"'
+                    + ' data-year="' + d.getFullYear() + '" data-month="' + (d.getMonth() + 1) + '"'
+                    + ' data-label="' + QB_MONTHS[d.getMonth()] + ' ' + d.getFullYear() + '"' + (billed ? ' disabled' : '') + '>'
+                    + '<label for="qbmM' + i + '"><b>' + QB_MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getFullYear() + '</b>'
+                    + '<span>' + (billed ? '<i class="fas fa-check"></i> Billed' : tags[i]) + '</span></label></div>';
+            });
+            qbEl('qbmMonths').innerHTML = html;
+
+            // keep the user's pick if still allowed, else this month, else next, else last
+            var order = [before ? before.ym : null, choices[1].ym, choices[2].ym, choices[0].ym];
+            for (var k = 0; k < order.length; k++) {
+                var input = order[k] && qbEl('qbmMonths').querySelector('input[value="' + order[k] + '"]:not(:disabled)');
+                if (input) { input.checked = true; break; }
+            }
+        }
+
+        function qbRenderQuick() {
+            var amount = Math.round((parseFloat(qbEl('quick_amount').value) || 0) * 100) / 100;
+            var chips = [];
+            if (_qb.price > 0) { chips.push(['Package ' + qbMoney(_qb.price), _qb.price]); }
+            qbEl('qbmQuick').innerHTML = chips.map(function (c) {
+                return '<button type="button" class="qbm-q' + (Number(c[1]) === amount ? ' is-on' : '') + '" data-amount="' + c[1] + '">' + qbEsc(c[0]) + '</button>';
+            }).join('');
+        }
+
+        function qbRenderDues() {
+            var box = qbEl('qbmDues');
+            if (!_qb.loaded) { return; }
+            if (_qb.failed) {
+                box.innerHTML = '<div class="qbm-dues-line is-wait"><span><i class="fas fa-exclamation-triangle me-1"></i> Could not load old dues.</span></div>';
+                return;
+            }
+            var amount = parseFloat(qbEl('quick_amount').value) || 0;
             _qbTotalDue = amount + _qbPreviousDue;
+            if (!_qbPreviousBills.length) {
+                box.innerHTML = '<div class="qbm-dues-line is-clear"><span><i class="fas fa-check-circle me-1"></i> No old dues</span></div>';
+                return;
+            }
+            var open = box.dataset.open === '1';
+            var list = _qbPreviousBills.map(function (b) {
+                var chip = b.status === 'overdue' ? '<span class="qb-chip qb-chip-overdue">Overdue</span>' : '';
+                return '<div class="qbm-bill"><span>' + qbEsc(b.period) + chip + '</span><strong>' + qbMoney(b.remaining) + '</strong></div>';
+            }).join('');
+            box.innerHTML = '<div class="qbm-dues-line is-prev"><span><i class="fas fa-history me-1"></i> Old due · '
+                    + _qbPreviousBills.length + ' bill' + (_qbPreviousBills.length > 1 ? 's' : '')
+                    + ' <button type="button" class="qbm-more" id="qbmMore">' + (open ? 'hide' : 'show') + '</button></span><strong>' + qbMoney(_qbPreviousDue) + '</strong></div>'
+                + '<div class="qbm-bills' + (open ? '' : ' d-none') + '">' + list + '</div>'
+                + '<div class="qbm-dues-line is-total"><span>Total due after this bill</span><strong>' + qbMoney(_qbTotalDue) + '</strong></div>';
+        }
 
-            document.getElementById('quick_previous_due').textContent = _qbCurrency + qbFormatMoney(_qbPreviousDue);
-            document.getElementById('quick_total_due').textContent = _qbCurrency + qbFormatMoney(_qbTotalDue);
+        function qbRefresh() {
+            var amount = Math.round((parseFloat(qbEl('quick_amount').value) || 0) * 100) / 100;
+            var m = qbSelectedMonth();
+            var ok = amount > 0 && m && !_qb.busy;
+            qbEl('qbmCreate').disabled = !ok;
+            qbEl('qbmCreateCollect').disabled = !ok;
+            qbEl('qbmCreate').innerHTML = _qb.busy
+                ? '<i class="fas fa-spinner fa-spin me-1"></i> Saving…'
+                : '<i class="fas fa-check me-1"></i> Create bill' + (amount > 0 ? ' ' + qbEsc(qbMoney(amount)) : '');
+            [].forEach.call(qbEl('qbmQuick').querySelectorAll('.qbm-q'), function (b) {
+                b.classList.toggle('is-on', Number(b.dataset.amount) === amount);
+            });
+            if (!m && _qb.loaded) {
+                qbError('Last, this and next month are all billed already.');
+            }
+            qbRenderDues();
+        }
+
+        function qbError(msg) {
+            qbEl('qbmError').textContent = msg || '';
+            qbEl('qbmError').classList.toggle('d-none', !msg);
         }
 
         function showQuickBillModal(clientId, clientName, clientContact, clientAddress) {
-            document.getElementById('quick_client_id').value = clientId;
-            document.getElementById('quick_client_name').innerText = clientName;
-            document.getElementById('quick_amount').value = '';
-            document.getElementById('quick_notes').value = '';
-
-            // Store contact & address for copy feature
+            var seq = ++_qb.seq;
+            _qb.busy = false; _qb.price = null; _qb.billed = []; _qb.loaded = false; _qb.failed = false;
             _qbClientContact = clientContact || '';
             _qbClientAddress = clientAddress || '';
             _qbPreviousDue = 0;
@@ -2460,139 +2128,144 @@
             _qbCurrency = '৳';
             _qbTotalDue = 0;
 
-            // Reset dues panel while loading
-            var duesPanel = document.getElementById('quick_due_summary_card');
-            duesPanel.style.display = '';
-            document.getElementById('quick_dues_count').textContent = 'loading…';
-            document.getElementById('quick_previous_bills').innerHTML =
-                '<div class="qb-dues-skeleton" style="width:70%;"></div>' +
-                '<div class="qb-dues-skeleton" style="width:55%;"></div>';
-            qbRefreshTotalDue();
+            qbEl('quick_client_id').value = clientId;
+            qbEl('quick_client_name').textContent = clientName;
+            qbEl('quick_amount').value = '';
+            qbEl('quick_notes').value = '';
+            qbEl('qbmNoteWrap').classList.add('d-none');
+            qbEl('qbmNoteToggle').classList.remove('d-none');
+            qbEl('qbmPkg').textContent = '';
+            qbEl('qbmDues').dataset.open = '0';
+            qbEl('qbmDues').innerHTML = '<div class="qbm-dues-line is-wait"><span><i class="fas fa-spinner fa-spin me-1"></i> Checking old dues…</span></div>';
+            qbEl('qbmMonths').innerHTML = '';
+            qbError('');
+            qbRenderMonths();
+            qbRenderQuick();
+            qbRefresh();
 
-            // Fetch package price for this client
             $.ajax({
                 url: `{{ route('clients.package-price', ':id') }}`.replace(':id', clientId),
                 type: 'GET',
-                success: function(response) {
-                    if (response.success && response.price) {
-                        document.getElementById('quick_amount').value = response.price;
-                        qbRefreshTotalDue();
+                success: function (response) {
+                    if (seq !== _qb.seq || !response.success || !response.price) { return; }
+                    _qb.price = parseFloat(response.price);
+                    qbEl('qbmPkg').textContent = response.package_name ? 'Package: ' + response.package_name : '';
+                    if (!qbEl('quick_amount').value) {
+                        qbEl('quick_amount').value = _qb.price;
+                        qbEl('quick_amount').select();
                     }
-                },
-                error: function(err) {
-                    console.log('Could not fetch package price');
+                    qbRenderQuick();
+                    qbRefresh();
                 }
             });
 
-            // Fetch previous unpaid dues so the operator sees the real total before billing
             $.ajax({
                 url: `{{ route('clients.due-summary', ':id') }}`.replace(':id', clientId),
                 type: 'GET',
-                success: function(response) {
-                    if (!response.success) return;
-
+                success: function (response) {
+                    if (seq !== _qb.seq) { return; }
+                    if (!response.success) { _qb.failed = true; }
                     _qbCurrency = response.currency || '৳';
-                    _qbPreviousDue = parseFloat(response.previous_due) || 0;
                     _qbPreviousBills = response.previous_bills || [];
-
-                    var billsHtml = '';
-
-                    if (_qbPreviousBills.length) {
-                        var otherCount = _qbPreviousBills.filter(function(b) { return !b.is_current_period; }).length;
-
-                        document.getElementById('quick_dues_count').textContent =
-                            otherCount + ' earlier bill(s)';
-
-                        _qbPreviousBills.forEach(function(bill) {
-                            var chips = '';
-                            if (bill.is_current_period) {
-                                chips += '<span class="qb-chip qb-chip-current">This month</span>';
-                            } else if (bill.status === 'overdue') {
-                                chips += '<span class="qb-chip qb-chip-overdue">Overdue</span>';
-                            }
-
-                            var amountClass = bill.is_current_period ? 'qb-chip-muted' : 'text-danger';
-
-                            billsHtml += '<div class="qb-dues-row">'
-                                + '<div>'
-                                    + '<div class="qb-dues-period">' + bill.period + chips + '</div>'
-                                    + '<div class="qb-dues-meta">Billed ' + _qbCurrency + qbFormatMoney(bill.amount)
-                                        + (bill.paid_amount > 0 ? ' · Paid ' + _qbCurrency + qbFormatMoney(bill.paid_amount) : '')
-                                        + (bill.due_date ? ' · Due ' + bill.due_date : '') + '</div>'
-                                + '</div>'
-                                + '<div class="qb-dues-amount ' + amountClass + '">' + _qbCurrency + qbFormatMoney(bill.remaining) + '</div>'
-                                + '</div>';
-                        });
-                    } else {
-                        document.getElementById('quick_dues_count').textContent = '0 bill(s)';
-                        billsHtml += '<div class="qb-dues-empty"><i class="fas fa-check-circle"></i>No previous dues for this client.</div>';
-                    }
-
-                    document.getElementById('quick_previous_bills').innerHTML = billsHtml;
-                    qbRefreshTotalDue();
+                    _qbPreviousDue = Math.round(_qbPreviousBills.reduce(function (s, b) { return s + (parseFloat(b.remaining) || 0); }, 0) * 100) / 100;
+                    _qb.billed = response.billed_periods || [];
+                    _qb.loaded = true;
+                    document.querySelectorAll('#quickBillModal .qbm-cur').forEach(function (el) { el.textContent = _qbCurrency; });
+                    // room for a longer symbol such as "Tk"
+                    qbEl('quick_amount').style.setProperty('padding-left', (22 + 13 * _qbCurrency.length) + 'px', 'important');
+                    qbRenderMonths();
+                    qbRenderQuick();
+                    qbRefresh();
                 },
-                error: function() {
-                    document.getElementById('quick_dues_count').textContent = 'unavailable';
-                    document.getElementById('quick_previous_bills').innerHTML =
-                        '<div class="qb-dues-empty" style="color:#b91c1c;"><i class="fas fa-triangle-exclamation"></i>Could not load previous dues.</div>';
-                    qbRefreshTotalDue();
+                error: function () {
+                    if (seq !== _qb.seq) { return; }
+                    _qb.loaded = true; _qb.failed = true;
+                    qbRefresh();
                 }
             });
 
-            var quickBillModal = new bootstrap.Modal(document.getElementById('quickBillModal'));
-            quickBillModal.show();
+            var el = qbEl('quickBillModal');
+            if (el.parentNode !== document.body) { document.body.appendChild(el); }
+            bootstrap.Modal.getOrCreateInstance(el).show();
         }
 
-        // Keep the Total Due line in sync with the entered amount
-        document.getElementById('quick_amount').addEventListener('input', qbRefreshTotalDue);
-        document.getElementById('quick_amount').addEventListener('change', qbRefreshTotalDue);
+        (function () {
+            var form = qbEl('quick_bill_form');
+            form.addEventListener('input', qbRefresh);
+            form.addEventListener('change', function () { qbError(''); qbRefresh(); });
+            form.addEventListener('submit', function (e) { e.preventDefault(); createQuickBill(false); });
+            qbEl('qbmCreateCollect').addEventListener('click', function () { createQuickBill(true); });
+            qbEl('qbmQuick').addEventListener('click', function (e) {
+                var b = e.target.closest('.qbm-q'); if (!b) { return; }
+                qbEl('quick_amount').value = b.dataset.amount; qbRefresh(); qbEl('quick_amount').focus();
+            });
+            qbEl('qbmDues').addEventListener('click', function (e) {
+                if (!e.target.closest('#qbmMore')) { return; }
+                this.dataset.open = this.dataset.open === '1' ? '0' : '1';
+                qbRenderDues();
+            });
+            qbEl('qbmAddNote').addEventListener('click', function () {
+                qbEl('qbmNoteToggle').classList.add('d-none');
+                qbEl('qbmNoteWrap').classList.remove('d-none');
+                qbEl('quick_notes').focus();
+            });
+            qbEl('quickBillModal').addEventListener('shown.bs.modal', function () {
+                qbEl('quick_amount').focus(); qbEl('quick_amount').select();
+            });
+        })();
 
-        // Create quick bill with auto-filled current month
-        function createQuickBill() {
-            const clientId = document.getElementById('quick_client_id').value;
-            const amount = document.getElementById('quick_amount').value;
-            const notes = document.getElementById('quick_notes').value;
+        // Create the bill. collectAfter: open the Collect payment dialog on the new bill straight away.
+        function createQuickBill(collectAfter) {
+            const clientId = qbEl('quick_client_id').value;
+            const amount = Math.round((parseFloat(qbEl('quick_amount').value) || 0) * 100) / 100;
+            const notes = qbEl('quick_notes').value;
+            const m = qbSelectedMonth();
 
-            if (!clientId || !amount) {
-                Swal.fire('Error', 'Please fill in all required fields', 'error');
-                return;
-            }
+            if (_qb.busy) { return; }
+            if (!m) { qbError('Pick a month that is not billed yet.'); return; }
+            if (!clientId || !(amount > 0)) { qbError('Enter the bill amount.'); qbEl('quick_amount').focus(); return; }
 
-            Swal.showLoading();
+            qbError('');
+            _qb.busy = true; qbRefresh();
 
-            // Today's date for bill_date and calculate due_date (30 days later)
+            // Bill date today, due 30 days later (local dates)
             const today = new Date();
-            const billDate = today.toISOString().split('T')[0];
-            const dueDate = new Date(today.getTime() + 30*24*60*60*1000).toISOString().split('T')[0];
-
-            const currentMonth = today.getMonth() + 1;
-            const currentYear = today.getFullYear();
+            const billDate = qbLocalDate(today);
+            const dueDate = qbLocalDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 30));
 
             $.ajax({
                 url: '{{ route("due-bills.store") }}',
                 type: 'POST',
+                headers: { 'Accept': 'application/json' },
                 data: {
                     _token: '{{ csrf_token() }}',
                     client_id: clientId,
-                    month: currentMonth,
-                    year: currentYear,
+                    month: m.month,
+                    year: m.year,
                     bill_date: billDate,
                     due_date: dueDate,
                     amount: amount,
                     notes: notes
                 },
                 success: function(response) {
-                    Swal.hideLoading();
+                    _qb.busy = false; qbRefresh();
 
                     // Hide modal and reload table IMMEDIATELY so due status updates
-                    var qbModalEl = document.getElementById('quickBillModal');
-                    var qbModalInstance = bootstrap.Modal.getInstance(qbModalEl);
+                    var qbModalInstance = bootstrap.Modal.getInstance(qbEl('quickBillModal'));
                     if (qbModalInstance) qbModalInstance.hide();
                     $('#clients').DataTable().ajax.reload(null, false);
 
-                    var clientName = document.getElementById('quick_client_name').innerText;
-                    var billAmount = document.getElementById('quick_amount').value;
-                    var currentMonthYear = document.getElementById('quick_month_year').innerText;
+                    // "Bill & collect": straight on to the payment (unless advance already paid the bill)
+                    if (collectAfter && window.DbCollect && response.bill_id && parseFloat(response.bill_remaining) > 0) {
+                        setTimeout(function () {
+                            DbCollect.open(response.bill_id, function () { $('#clients').DataTable().ajax.reload(null, false); });
+                        }, 250);
+                        return;
+                    }
+
+                    var clientName = qbEl('quick_client_name').textContent;
+                    var billAmount = String(amount);
+                    var currentMonthYear = m.label;
 
                     // Server returns the authoritative breakdown after creation
                     var previousDue = parseFloat(response.previous_due) || 0;
@@ -2655,9 +2328,9 @@
                     // HTML version for Telegram with HTML parse mode
                     window._qbCurrentTelegramText = '🔔 <b>DUE BILL CREATED</b> 🔔\n' +
                         '-----------------------------\n' +
-                        '👤 <b>Client:</b> ' + clientName + '\n' +
-                        '📞 <b>Contact:</b> ' + (_qbClientContact || 'N/A') + '\n' +
-                        '📍 <b>Address:</b> ' + (_qbClientAddress || 'N/A') + '\n' +
+                        '👤 <b>Client:</b> ' + qbEsc(clientName) + '\n' +
+                        '📞 <b>Contact:</b> ' + qbEsc(_qbClientContact || 'N/A') + '\n' +
+                        '📍 <b>Address:</b> ' + qbEsc(_qbClientAddress || 'N/A') + '\n' +
                         '📅 <b>Period:</b> ' + currentMonthYear + '\n' +
                         '💰 <b>New Bill:</b> ' + currency + qbFormatMoney(parseFloat(billAmount)) + '\n' +
                         (advanceApplied > 0 ? '🎁 <b>Paid from Advance:</b> ' + currency + qbFormatMoney(advanceApplied) + '\n' : '') +
@@ -2675,19 +2348,19 @@
                         icon: 'success',
                         title: 'Bill Created!',
                         html: `
-                            <p style="margin-bottom: 12px; color: #6b7280; font-size: 0.9rem;">Due bill for current month created successfully.</p>
+                            <p style="margin-bottom: 12px; color: #6b7280; font-size: 0.9rem;">Bill for <strong>${qbEsc(currentMonthYear)}</strong> created.</p>
                             <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 14px 16px; text-align: left; margin-bottom: 16px;">
                                 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-weight: 600; color: #166534; font-size: 0.9rem;">
-                                    <i class="fas fa-user-circle"></i> ${clientName}
+                                    <i class="fas fa-user-circle"></i> ${qbEsc(clientName)}
                                 </div>
                                 <div style="font-size: 0.82rem; color: #374151; line-height: 1.75;">
-                                    <div><i class="fas fa-phone-alt" style="width: 16px; color: #6b7280;"></i> ${_qbClientContact || 'N/A'}</div>
-                                    <div><i class="fas fa-map-marker-alt" style="width: 16px; color: #6b7280;"></i> ${_qbClientAddress || 'N/A'}</div>
+                                    <div><i class="fas fa-phone-alt" style="width: 16px; color: #6b7280;"></i> ${qbEsc(_qbClientContact || 'N/A')}</div>
+                                    <div><i class="fas fa-map-marker-alt" style="width: 16px; color: #6b7280;"></i> ${qbEsc(_qbClientAddress || 'N/A')}</div>
                                 </div>
 
                                 <div class="qb-total-list">
                                     <div class="qb-total-strip qb-strip-neutral">
-                                        <span class="qb-total-strip-label"><i class="fas fa-money-bill-wave"></i> New Bill (${currentMonthYear})</span>
+                                        <span class="qb-total-strip-label"><i class="fas fa-money-bill-wave"></i> New Bill (${qbEsc(currentMonthYear)})</span>
                                         <span class="qb-total-strip-value">${currency}${qbFormatMoney(parseFloat(billAmount))}</span>
                                     </div>
                                     ${advanceApplied > 0 ? `
@@ -2729,12 +2402,11 @@
                     });
                 },
                 error: function(xhr) {
-                    Swal.hideLoading();
-                    let errorMsg = 'Failed to create bill';
-                    if (xhr.responseJSON && xhr.responseJSON.message) {
-                        errorMsg = xhr.responseJSON.message;
-                    }
-                    Swal.fire('Error!', errorMsg, 'error');
+                    // stay in the dialog and say why, so the user can fix it and press Enter again
+                    _qb.busy = false; qbRefresh();
+                    var j = xhr.responseJSON || {};
+                    var first = j.errors ? Object.values(j.errors)[0] : null;
+                    qbError((first && first[0]) || j.message || 'Could not create the bill (error ' + xhr.status + ').');
                 }
             });
         }

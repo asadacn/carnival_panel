@@ -339,8 +339,22 @@ class ClientController extends AppBaseController
             // Current period bill is the one being created now, so it is not "previous" due.
             $previousDue = round($previousBills->where('is_current_period', false)->sum('remaining'), 2);
 
+            // Months around today that already have a bill (any status), as "YYYY-MM":
+            // the dialog greys them out instead of letting the user hit "already billed" on save.
+            $from = now()->startOfMonth()->subMonths(2);
+            $to = now()->startOfMonth()->addMonths(2);
+            $billedPeriods = DB::table('due_bills')
+                ->where('client_id', $client->id)
+                ->whereRaw('(year * 12 + month) between ? and ?', [$from->year * 12 + $from->month, $to->year * 12 + $to->month])
+                ->get(['year', 'month'])
+                ->map(function ($b) {
+                    return sprintf('%04d-%02d', $b->year, $b->month);
+                })
+                ->unique()->values();
+
             return response()->json([
                 'success'       => true,
+                'billed_periods' => $billedPeriods,
                 'currency'      => $currency,
                 'previous_due'  => $previousDue,
                 'bill_count'    => $previousBills->where('is_current_period', false)->count(),

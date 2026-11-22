@@ -417,4 +417,28 @@ class DueBillManagementTest extends LocalDatabaseTestCase
 
         $this->getJson('/clients/999999999/collect-bill', $this->ajax())->assertNotFound();
     }
+
+    // ── clients list Quick bill dialog ──────────────────────────────────────
+
+    public function test_quick_bill_summary_lists_billed_months_and_open_bills(): void
+    {
+        // today is 2026-11-09
+        $c = $this->client();
+        $this->bill($c, 10, 500, ['paid_amount' => 500, 'status' => 'paid']);
+        $this->bill($c, 11, 500);
+        $this->bill($c, 5, 500); // outside the window, still an open bill
+
+        $json = $this->getJson("/clients/{$c->id}/due-summary", $this->ajax())->assertOk()->json();
+
+        $this->assertSame(['2026-10', '2026-11'], collect($json['billed_periods'])->sort()->values()->all());
+        $this->assertCount(2, $json['previous_bills']);
+
+        // the dialog's month/year post creates the bill; a billed month is refused
+        $this->postJson('/due-bills', [
+            'client_id' => $c->id, 'month' => 12, 'year' => 2026, 'bill_date' => '2026-11-09', 'due_date' => '2026-12-09', 'amount' => 500, 'send_sms' => 0,
+        ], $this->ajax())->assertOk()->assertJson(['success' => true]);
+        $this->postJson('/due-bills', [
+            'client_id' => $c->id, 'month' => 11, 'year' => 2026, 'bill_date' => '2026-11-09', 'due_date' => '2026-12-09', 'amount' => 500, 'send_sms' => 0,
+        ], $this->ajax())->assertStatus(422);
+    }
 }
