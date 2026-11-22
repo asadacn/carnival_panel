@@ -8,7 +8,9 @@
     $who = 'data-id="' . e($id) . '" data-name="' . e($client->name) . '" data-contact="' . e($client->contact) . '" data-address="' . e($client->address) . '"';
 @endphp
 <div class="cl-actions btn-group btn-group-sm" role="group">
-    <a href="{{ route('due-bill-payments.create', ['client_id' => $id]) }}" class="btn cl-btn cl-btn-pay" title="Collect a payment from this client">
+    {{-- Opens the shared Collect payment dialog (due_bills/partials/collect_modal); the href is the no-JS fallback. --}}
+    <a href="{{ route('due-bill-payments.create', ['client_id' => $id]) }}" class="btn cl-btn cl-btn-pay" title="Collect a payment from this client"
+       data-row-action="pay" {!! $who !!}>
         <i class="fas fa-money-bill-wave"></i><span class="cl-btn-text">Pay</span>
     </a>
     <a href="{{ route('clients.edit', $id) }}" class="btn cl-btn cl-btn-edit" title="Edit client"><i class="fa fa-edit"></i><span class="cl-btn-text">Edit</span></a>
@@ -23,8 +25,8 @@
     <ul class="dropdown-menu dropdown-menu-end cl-menu shadow-lg border-0">
         <li><button type="button" class="dropdown-item" data-row-action="quick-bill" {!! $who !!}>
             <i class="fas fa-receipt text-warning"></i> Quick Bill</button></li>
-        <li><a class="dropdown-item" href="{{ route('due-bill-payments.create', ['client_id' => $id]) }}">
-            <i class="fas fa-money-bill-wave text-success"></i> Add Payment</a></li>
+        <li><a class="dropdown-item" href="{{ route('due-bill-payments.create', ['client_id' => $id]) }}" data-row-action="pay" {!! $who !!}>
+            <i class="fas fa-money-bill-wave text-success"></i> Collect Payment</a></li>
         <li><button type="button" class="dropdown-item" data-row-action="wallet" data-wallet="advance" {!! $who !!}>
             <i class="fas fa-piggy-bank text-info"></i> Receive Advance</button></li>
         <li><button type="button" class="dropdown-item" data-row-action="wallet" data-wallet="deposit" {!! $who !!}>

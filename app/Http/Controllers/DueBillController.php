@@ -132,6 +132,25 @@ class DueBillController extends Controller
     }
 
     /**
+     * The bill the clients list "Pay" button should collect for: the client's OLDEST open bill.
+     * Extra money kept as advance then pays the newer ones, the same oldest-first order the wallet uses.
+     * bill_id is null when nothing is due (the page then offers advance / a new bill instead).
+     */
+    public function clientCollectBill($clientId)
+    {
+        $client = Client::findOrFail($clientId);
+        $open = app(DueBillService::class)->openBills($client->id);
+        $oldest = $open->last(); // openBills() is newest first
+
+        return response()->json([
+            'bill_id'    => $oldest['id'] ?? null,
+            'open_count' => $open->count(),
+            'total_due'  => round($open->sum('remaining'), 2),
+            'client'     => ['id' => $client->id, 'name' => $client->name],
+        ]);
+    }
+
+    /**
      * Everything the "Collect payment" dialog needs about one bill.
      */
     public function collectInfo($id)
@@ -210,7 +229,7 @@ class DueBillController extends Controller
             $appliedTotal = round((float) ($result['advance']['applied_total'] ?? 0), 2);
             $periods = collect($result['advance']['applied'] ?? [])->pluck('period')->filter()->unique()->implode(', ');
             if ($appliedTotal > 0) {
-                $message .= ' ' . $currency . number_format($appliedTotal, 2) . ' of the extra paid the older bill' . ($periods ? ' (' . $periods . ')' : '') . '.';
+                $message .= ' ' . $currency . number_format($appliedTotal, 2) . ' of the extra paid other unpaid bills' . ($periods ? ' (' . $periods . ')' : '') . '.';
             }
             $kept = round($result['excess'] - $appliedTotal, 2);
             if ($kept > 0) {

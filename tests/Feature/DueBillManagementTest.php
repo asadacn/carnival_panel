@@ -186,7 +186,7 @@ class DueBillManagementTest extends LocalDatabaseTestCase
             'amount' => 1300, 'payment_method' => 'cash', 'payment_date' => '2026-11-09', 'keep_excess_as_advance' => 1,
         ], $this->ajax())->assertOk();
 
-        $this->assertStringContainsString('paid the older bill', $res->json('message'));
+        $this->assertStringContainsString('paid other unpaid bills', $res->json('message'));
         $this->assertSame('paid', $b->fresh()->status);
         $this->assertEquals(1000, DueBillPayment::where('due_bill_id', $b->id)->where('payment_method', 'cash')->sum('amount'));
         // the extra 300 went into advance and straight on to October
@@ -397,5 +397,24 @@ class DueBillManagementTest extends LocalDatabaseTestCase
         $this->get('/due-bills/generate')->assertOk()->assertSee('Monthly bills');
         $this->get("/due-bills/{$b->id}")->assertOk()->assertSee('Collect payment');
         $this->get("/due-bills/{$b->id}/edit")->assertOk()->assertDontSee('name="status"', false);
+    }
+
+    // ── clients list "Pay" button ───────────────────────────────────────────
+
+    public function test_client_pay_button_targets_the_oldest_open_bill(): void
+    {
+        $c = $this->client();
+        $this->bill($c, 7, 500, ['paid_amount' => 500, 'status' => 'paid']);
+        $old = $this->bill($c, 8, 500, ['paid_amount' => 200, 'status' => 'partially_paid']);
+        $this->bill($c, 10, 500);
+
+        $this->getJson("/clients/{$c->id}/collect-bill", $this->ajax())->assertOk()
+            ->assertJson(['bill_id' => $old->id, 'open_count' => 2, 'total_due' => 800]);
+
+        $none = $this->client();
+        $this->getJson("/clients/{$none->id}/collect-bill", $this->ajax())->assertOk()
+            ->assertJson(['bill_id' => null, 'open_count' => 0, 'total_due' => 0]);
+
+        $this->getJson('/clients/999999999/collect-bill', $this->ajax())->assertNotFound();
     }
 }

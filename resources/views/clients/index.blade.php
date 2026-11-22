@@ -894,6 +894,9 @@
         </div>
     </div>
 
+    {{-- "Pay" button: the same Collect payment dialog as /due-bills --}}
+    @include('due_bills.partials.collect_modal')
+
     <!-- Quick Bill Modal -->
     <div class="modal fade" id="quickBillModal" tabindex="-1" aria-labelledby="quickBillModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">

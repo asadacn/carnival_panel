@@ -168,6 +168,8 @@ Route::post('due-bills/generate', [App\Http\Controllers\DueBillController::class
 // "Collect payment" dialog (bills list + bill page)
 Route::get('due-bills/{id}/collect', [App\Http\Controllers\DueBillController::class, 'collectInfo'])->whereNumber('id')->name('due-bills.collect-info');
 Route::post('due-bills/{id}/collect', [App\Http\Controllers\DueBillController::class, 'collect'])->whereNumber('id')->name('due-bills.collect');
+// Clients list "Pay" button: which bill the Collect dialog should open for this client
+Route::get('clients/{clientId}/collect-bill', [App\Http\Controllers\DueBillController::class, 'clientCollectBill'])->whereNumber('clientId')->name('due-bills.client-collect-bill');
 Route::get('due-bills/{id}/invoice', [App\Http\Controllers\DueBillController::class, 'invoice'])->name('due-bills.invoice');
 Route::post('due-bills/{id}/mark-paid', [App\Http\Controllers\DueBillController::class, 'markAsPaid'])->name('due-bills.mark-paid');
 Route::post('due-bills/{id}/send-reminder', [App\Http\Controllers\DueBillController::class, 'sendReminder'])->name('due-bills.send-reminder');

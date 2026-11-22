@@ -482,6 +482,9 @@
         var id = d.id;
 
         switch (d.rowAction) {
+            case 'pay':
+                if (!window.DbCollect) { return; } // no dialog on the page: follow the link
+                collectFromClient(this, id, d); break;
             case 'notes':        openCommentModal(id, d.name); break;
             case 'quick-bill':   showQuickBillModal(id, d.name, d.contact || '', d.address || ''); break;
             case 'wallet':       walletReceive(parseInt(id, 10), d.name, d.wallet); break;
@@ -495,6 +498,39 @@
         }
         e.preventDefault();
     });
+
+    // "Pay": the same Collect payment dialog as /due-bills, on the client's oldest unpaid bill.
+    function collectFromClient(btn, id, d) {
+        if (btn.dataset.busy) { return; }
+        btn.dataset.busy = '1';
+        btn.classList.add('is-loading');
+        var icon = btn.querySelector('i');
+        var iconClass = icon ? icon.className : '';
+        if (icon && btn.classList.contains('cl-btn')) { icon.className = 'fas fa-spinner fa-spin'; }
+
+        DbCollect.openForClient(id, {
+            onDone: function () { $('#clients').DataTable().ajax.reload(null, false); },
+            onNoBill: function () {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'No unpaid bill',
+                    html: '<strong>' + $('<div>').text(d.name || 'This client').html() + '</strong> owes nothing right now.<br>Take the money as advance, or make this month\'s bill first.',
+                    showCancelButton: true, showDenyButton: true,
+                    confirmButtonText: '<i class="fas fa-piggy-bank me-1"></i> Receive advance',
+                    denyButtonText: '<i class="fas fa-receipt me-1"></i> Quick bill',
+                    cancelButtonText: 'Close',
+                    confirmButtonColor: '#059669', denyButtonColor: '#d97706'
+                }).then(function (r) {
+                    if (r.isConfirmed) { walletReceive(parseInt(id, 10), d.name, 'advance'); }
+                    else if (r.isDenied) { showQuickBillModal(id, d.name, d.contact || '', d.address || ''); }
+                });
+            }
+        }).finally(function () {
+            delete btn.dataset.busy;
+            btn.classList.remove('is-loading');
+            if (icon) { icon.className = iconClass; }
+        });
+    }
 
     // the latest-note cell opens the notes dialog
     $(document).on('click', '.js-open-notes', function () { openCommentModal(this.dataset.id, this.dataset.name); });

@@ -175,7 +175,7 @@
                 $('dbcKeepLabel').textContent = !info.wallet_ready
                     ? 'Advance is not set up yet — enter at most ' + money(due, cur)
                     : (info.other_due > 0
-                        ? 'Use the extra ' + money(excess, cur) + ' for the older unpaid bills (anything left is kept as advance)'
+                        ? 'Use the extra ' + money(excess, cur) + ' for the other unpaid bills (anything left is kept as advance)'
                         : 'Keep the extra ' + money(excess, cur) + ' as advance (used on the next bill)');
                 $('dbcKeepAdvance').disabled = !info.wallet_ready;
                 blocked = !$('dbcKeepAdvance').checked;
@@ -220,8 +220,13 @@
                 var half = Math.round(b.remaining / 2);
                 if (half > 0 && half < b.remaining) { quick.push(['Half ' + money(half, cur), half]); }
             }
+            if (info.other_due > 0 && info.wallet_ready) {
+                // Clears every open bill: the extra over this bill goes to advance, which pays the others at once.
+                var all = Math.round((b.remaining + info.other_due) * 100) / 100;
+                quick.push(['All dues ' + money(all, cur), all, true]);
+            }
             $('dbcQuick').innerHTML = quick.map(function (q) {
-                return '<button type="button" class="dbc-q" data-amount="' + q[1] + '">' + esc(q[0]) + '</button>';
+                return '<button type="button" class="dbc-q" data-amount="' + q[1] + '"' + (q[2] ? ' data-all="1"' : '') + '>' + esc(q[0]) + '</button>';
             }).join('');
 
             $('dbcAmount').value = b.remaining > 0 ? b.remaining : '';
@@ -270,7 +275,9 @@
         form.addEventListener('change', refresh);
         $('dbcQuick').addEventListener('click', function (e) {
             var b = e.target.closest('.dbc-q'); if (!b) { return; }
-            $('dbcAmount').value = b.dataset.amount; refresh(); $('dbcAmount').focus();
+            $('dbcAmount').value = b.dataset.amount;
+            if (b.dataset.all) { $('dbcKeepAdvance').checked = true; }
+            refresh(); $('dbcAmount').focus();
         });
 
         form.addEventListener('submit', function (e) {
@@ -318,6 +325,23 @@
                 });
         });
 
-        return { open: open };
+        // Clients list "Pay": open the dialog on the client's oldest unpaid bill.
+        // opts.onDone as for open(); opts.onNoBill() runs when nothing is due (default: an info message).
+        var clientUrl = @json(route('due-bills.client-collect-bill', ['clientId' => '__ID__']));
+        function openForClient(clientId, opts) {
+            opts = opts || {};
+            return fetch(clientUrl.replace('__ID__', clientId), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.json(); })
+                .then(function (res) {
+                    if (res.bill_id) { open(res.bill_id, opts.onDone); return; }
+                    if (typeof opts.onNoBill === 'function') { opts.onNoBill(res); return; }
+                    Swal.fire({ icon: 'info', title: 'Nothing due', text: (res.client && res.client.name ? res.client.name : 'This client') + ' has no unpaid bill.' });
+                })
+                .catch(function () {
+                    Swal.fire({ icon: 'error', title: 'Could not load', text: 'Could not load this client\'s bills. Try again.' });
+                });
+        }
+
+        return { open: open, openForClient: openForClient };
     })();
 </script>
