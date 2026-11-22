@@ -94,6 +94,61 @@ class Isp extends Model
         return $all->firstWhere('is_default', true) ?? $all->first();
     }
 
+    // ── Link to a client in the ISP's own panel ──────────────────────────────
+    //
+    // Kept in the key-value isp_settings table (key "client_panel_url.<isp_code>"), so it works without a migration.
+    // Not set yet = the links the app always used. Set to "" = customer IDs of that ISP are not linked.
+
+    /** Placeholder in a panel link that is replaced by the customer ID. */
+    public const PANEL_ID_PLACEHOLDER = '{id}';
+
+    /** The links used until an ISP's panel link is set on the ISP Settings page. */
+    public const DEFAULT_PANEL_URLS = [
+        'bijoy'   => 'https://selfcare.bijoy.net/pay/{id}',
+        'default' => 'https://reportpanel.carnival.com.bd/zonecrm/user_details.php?carnivalid={id}',
+    ];
+
+    /** isp_settings key holding one ISP's panel link. */
+    public static function panelSettingKey(string $ispCode): string
+    {
+        return 'client_panel_url.' . strtolower(trim($ispCode));
+    }
+
+    /**
+     * The panel link template for an ISP code, e.g. "https://selfcare.bijoy.net/pay/{id}". Null = no link.
+     * An unknown code uses the default ISP's link (as every other ISP setting does).
+     */
+    public static function clientPanelTemplate(?string $ispCode): ?string
+    {
+        $code = strtolower(trim((string) $ispCode));
+
+        $profile = $code !== '' ? static::forCode($code) : static::getDefault();
+        $settingCode = $profile ? $profile->isp_code : $code;
+
+        if ($settingCode !== '') {
+            $stored = IspSetting::get(static::panelSettingKey($settingCode));
+            if ($stored !== null) {
+                $stored = trim((string) $stored);
+
+                return $stored === '' ? null : $stored;
+            }
+        }
+
+        return self::DEFAULT_PANEL_URLS[$code] ?? self::DEFAULT_PANEL_URLS['default'];
+    }
+
+    /** Save an ISP's panel link ("" or null = do not link customer IDs). */
+    public static function setClientPanelTemplate(string $ispCode, ?string $template): void
+    {
+        IspSetting::set(static::panelSettingKey($ispCode), trim((string) $template));
+    }
+
+    /** Fill a panel link template with a customer ID ({id}, URL-encoded). */
+    public static function fillPanelUrl(string $template, string $customerId): string
+    {
+        return str_replace(self::PANEL_ID_PLACEHOLDER, rawurlencode($customerId), $template);
+    }
+
     /**
      * Get default ISP profile
      */

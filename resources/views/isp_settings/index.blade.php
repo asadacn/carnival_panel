@@ -493,6 +493,19 @@
                                 </div>
 
                                 <div class="col-md-12">
+                                    <label class="form-label" for="client_panel_url">@lang('messages.client_panel_url')</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="fas fa-external-link-alt"></i></span>
+                                        <input type="text" name="client_panel_url" id="client_panel_url" class="form-control font-monospace @error('client_panel_url') is-invalid @enderror"
+                                               value="{{ old('client_panel_url', \App\Models\Isp::clientPanelTemplate($selectedIsp->isp_code)) }}"
+                                               placeholder="e.g. https://selfcare.bijoy.net/pay/{id}">
+                                    </div>
+                                    @error('client_panel_url')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                                    <div class="helper-text">@lang('messages.client_panel_url_help')</div>
+                                    <div class="helper-text" id="client_panel_url_preview"></div>
+                                </div>
+
+                                <div class="col-md-12">
                                     <label class="form-label">@lang('messages.office_billing_address')</label>
                                     <textarea name="address" rows="3" class="form-control" placeholder="Full street address, area, city, postal code">{{ old('address', $selectedIsp->address) }}</textarea>
                                     <div class="helper-text">@lang('messages.physical_address_printed_on_official_invoices')</div>
@@ -635,6 +648,11 @@
                             <input type="email" name="email" class="form-control" placeholder="e.g. support@isp.com.bd">
                         </div>
                         <div class="col-md-12">
+                            <label class="form-label">@lang('messages.client_panel_url')</label>
+                            <input type="text" name="client_panel_url" class="form-control font-monospace" placeholder="e.g. https://selfcare.bijoy.net/pay/{id}">
+                            <div class="helper-text">@lang('messages.client_panel_url_help')</div>
+                        </div>
+                        <div class="col-md-12">
                             <label class="form-label">@lang('messages.office_address')</label>
                             <textarea name="address" rows="2" class="form-control" placeholder="Street, area, city"></textarea>
                         </div>
@@ -685,6 +703,34 @@
                     reader.readAsDataURL(file);
                 }
             });
+        }
+
+        // Client panel link: show what a customer ID will open
+        const panelInput = document.getElementById('client_panel_url');
+        const panelPreview = document.getElementById('client_panel_url_preview');
+        if (panelInput && panelPreview) {
+            const sampleId = 'demo-1001';
+            const showPreview = function () {
+                const value = panelInput.value.trim();
+                panelPreview.textContent = '';
+                if (!value) {
+                    panelPreview.textContent = @json(__('messages.client_panel_url_empty'));
+                    return;
+                }
+                if (value.indexOf('{id}') === -1) {
+                    panelPreview.innerHTML = '<span class="text-danger"></span>';
+                    panelPreview.firstChild.textContent = @json(__('messages.client_panel_url_missing_id'));
+                    return;
+                }
+                const label = document.createElement('span');
+                label.textContent = @json(__('messages.client_panel_url_example')) + ' ';
+                const code = document.createElement('code');
+                code.textContent = value.split('{id}').join(encodeURIComponent(sampleId));
+                panelPreview.appendChild(label);
+                panelPreview.appendChild(code);
+            };
+            panelInput.addEventListener('input', showPreview);
+            showPreview();
         }
     });
 

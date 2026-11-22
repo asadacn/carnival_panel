@@ -17,6 +17,7 @@
         'bills'     => __('messages.quick_search_bills'),
         'copyId'    => __('messages.quick_search_copy_id'),
         'copied'    => __('messages.quick_search_copied'),
+        'openPanel' => __('messages.quick_search_open_panel'),
     ];
 @endphp
 @include('clients.partials.copy_script')
@@ -101,7 +102,7 @@
         if (!c || !c.id) return;
         try {
             var list = readRecent().filter(function (r) { return r.id !== c.id; });
-            list.unshift({ id: c.id, name: c.name, username: c.username, contact: c.contact, isp_code: c.isp_code, url: c.url, bills_url: c.bills_url });
+            list.unshift({ id: c.id, name: c.name, username: c.username, contact: c.contact, isp_code: c.isp_code, url: c.url, bills_url: c.bills_url, panel_url: c.panel_url });
             localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, RECENT_MAX)));
         } catch (e) { /* storage blocked: recents are only a convenience */ }
     }
@@ -131,9 +132,16 @@
     }
 
     // Customer ID with a copy button. A <span role="button"> (not a <button>) because it sits inside the row's link.
+    // Customer ID: opens the client in the ISP panel (Bijoy self-care / Carnival report panel) in a new tab.
+    // A <span role="link"> (not an <a>) because it sits inside the row's own link.
     function idHtml(c, term) {
         if (!c.username) return '';
-        return '<span class="nqs-id">' + highlight(c.username, term) + '</span>' +
+        var id = c.panel_url
+            ? '<span class="nqs-id is-link" role="link" tabindex="-1" data-panel="' + esc(c.panel_url) + '"'
+                + ' title="' + esc(T.openPanel) + '">' + highlight(c.username, term)
+                + ' <i class="fas fa-external-link-alt"></i></span>'
+            : '<span class="nqs-id">' + highlight(c.username, term) + '</span>';
+        return id +
             '<span class="nqs-copy" role="button" tabindex="-1" data-copy="' + esc(c.username) + '"' +
             ' title="' + esc(T.copyId) + '" aria-label="' + esc(T.copyId + ' ' + c.username) + '"><i class="far fa-copy"></i></span>';
     }
@@ -349,7 +357,21 @@
 
     panel.addEventListener('mousedown', function (e) {
         // keep focus in the box while clicking inside the panel
-        if (e.target.closest('.nqs-copy') || !e.target.closest('a')) e.preventDefault();
+        if (e.target.closest('.nqs-copy, [data-panel]') || !e.target.closest('a')) e.preventDefault();
+    });
+
+    // The customer ID opens the client in the ISP panel, in a new tab (left or middle click).
+    function openPanel(el, e) {
+        e.preventDefault();       // it sits inside the row's link: open the ISP panel, not the client profile
+        e.stopPropagation();
+        var row = el.closest('.nqs-row');
+        if (row) remember(rows[+row.getAttribute('data-index')]);
+        window.open(el.getAttribute('data-panel'), '_blank', 'noopener');
+    }
+
+    panel.addEventListener('auxclick', function (e) {
+        var link = e.target.closest('[data-panel]');
+        if (link && e.button === 1) openPanel(link, e);
     });
 
     panel.addEventListener('mousemove', function (e) {
@@ -363,6 +385,11 @@
             e.preventDefault();       // it sits inside the row's link: copy, do not open the client
             e.stopPropagation();
             copyId(copyBtn);
+            return;
+        }
+        var panelLink = e.target.closest('[data-panel]');
+        if (panelLink) {
+            openPanel(panelLink, e);
             return;
         }
         if (e.target.closest('[data-action="clear-recent"]')) {

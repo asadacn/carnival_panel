@@ -58,6 +58,7 @@ array(
 "quick_search_bills" => "বিল",
 "quick_search_copy_id" => "কাস্টমার আইডি কপি করুন",
 "quick_search_copied" => ":id কপি হয়েছে",
+"quick_search_open_panel" => "ISP প্যানেলে খুলুন",
 "quick_actions" => "দ্রুত কাজ",
 "qa_new_client" => "নতুন ক্লায়েন্ট",
 "qa_collect_bill" => "বিল সংগ্রহ",
@@ -65,4 +66,10 @@ array(
 "qa_tickets" => "টিকেট",
 "qa_send_sms" => "এসএমএস পাঠান",
 "qa_expenses" => "খরচ",
+// ISP settings: link to a client in the ISP's own panel
+"client_panel_url" => "ক্লায়েন্ট প্যানেল লিংক",
+"client_panel_url_help" => "কাস্টমার আইডিতে ক্লিক করলে এই ঠিকানা নতুন ট্যাবে খুলবে। কাস্টমার আইডির জায়গায় {id} লিখুন, যেমন https://selfcare.bijoy.net/pay/{id}। খালি রাখলে আইডি লিংক হবে না।",
+"client_panel_url_example" => "demo-1001 আইডির উদাহরণ:",
+"client_panel_url_empty" => "খালি: এই ISP-এর কাস্টমার আইডি লিংক হবে না।",
+"client_panel_url_missing_id" => "কাস্টমার আইডির জায়গায় {id} লিখুন।",
 );

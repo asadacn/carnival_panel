@@ -201,6 +201,7 @@ array(
     "quick_search_bills" => "Bills",
     "quick_search_copy_id" => "Copy customer ID",
     "quick_search_copied" => "Copied :id",
+    "quick_search_open_panel" => "Open in the ISP panel",
     "quick_actions" => "Quick actions",
     "qa_new_client" => "New client",
     "qa_collect_bill" => "Collect bill",
@@ -208,4 +209,10 @@ array(
     "qa_tickets" => "Tickets",
     "qa_send_sms" => "Send SMS",
     "qa_expenses" => "Expenses",
+    // ISP settings: link to a client in the ISP's own panel
+    "client_panel_url" => "Client panel link",
+    "client_panel_url_help" => "Clicking a customer ID opens this address in a new tab. Put {id} where the customer ID goes, e.g. https://selfcare.bijoy.net/pay/{id}. Leave empty to not link IDs.",
+    "client_panel_url_example" => "Example for ID demo-1001:",
+    "client_panel_url_empty" => "Empty: customer IDs of this ISP will not be links.",
+    "client_panel_url_missing_id" => "Add {id} where the customer ID goes.",
 );

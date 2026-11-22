@@ -388,10 +388,10 @@
                                             <a href="{{ route('clients.show', $client->id) }}" class="fw-semibold text-dark text-decoration-none hover-primary">{{ $client->name }}</a>
                                         </td>
                                         <td>
-                                            @if($client->isp_code === 'bijoy')
-                                                <a href="https://selfcare.bijoy.net/pay/{{ $client->username }}" target="_blank" class="db-link-id">{{ $client->username }}</a>
+                                            @if($client->isp_panel_url)
+                                                <a href="{{ $client->isp_panel_url }}" target="_blank" rel="noopener" class="db-link-id">{{ $client->username }}</a>
                                             @else
-                                                <a href="https://reportpanel.carnival.com.bd/zonecrm/user_details.php?carnivalid={{ $client->username }}" target="_blank" class="db-link-id">{{ $client->username }}</a>
+                                                <span class="db-link-id">{{ $client->username }}</span>
                                             @endif
                                         </td>
                                         <td><a href="tel:{{ $client->contact }}" class="text-muted small">{{ $client->contact }}</a></td>
@@ -505,10 +505,10 @@
                                     <tr>
                                         <td class="fw-semibold text-dark small">{{ $client->name }}</td>
                                         <td>
-                                            @if($client->isp_code === 'bijoy')
-                                                <a href="https://selfcare.bijoy.net/pay/" target="_blank" class="db-link-id">{{ $client->username }}</a>
+                                            @if($client->isp_panel_url)
+                                                <a href="{{ $client->isp_panel_url }}" target="_blank" rel="noopener" class="db-link-id">{{ $client->username }}</a>
                                             @else
-                                                <a href="https://reportpanel.carnival.com.bd/zonecrm/user_details.php?carnivalid={{ $client->username }}" target="_blank" class="db-link-id">{{ $client->username }}</a>
+                                                <span class="db-link-id">{{ $client->username }}</span>
                                             @endif
                                         </td>
                                         <td><span class="small text-muted">{{ $client->address ?? '—' }}</span></td>
@@ -559,7 +559,11 @@
                                     <tr>
                                         <td class="fw-semibold text-dark small">{{ $client->name }}</td>
                                         <td>
-                                            <a href="https://reportpanel.carnival.com.bd/zonecrm/user_details.php?carnivalid={{ $client->username }}" target="_blank" class="db-link-id">{{ $client->username }}</a>
+                                            @if($client->isp_panel_url)
+                                                <a href="{{ $client->isp_panel_url }}" target="_blank" rel="noopener" class="db-link-id">{{ $client->username }}</a>
+                                            @else
+                                                <span class="db-link-id">{{ $client->username }}</span>
+                                            @endif
                                         </td>
                                         <td><a href="tel:{{ $client->contact }}" class="small text-muted">{{ $client->contact }}</a></td>
                                         <td><span class="db-danger-text small fw-semibold">{{ $client->expiration_formatted }}</span></td>

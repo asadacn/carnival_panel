@@ -38,7 +38,13 @@
                 @if($client->username)
                     <span class="cp-fact">
                         <i class="fas fa-id-badge"></i>
-                        <span class="cp-mono">{{ $client->username }}</span>
+                        @if($client->isp_panel_url)
+                            <a href="{{ $client->isp_panel_url }}" target="_blank" rel="noopener" class="cp-mono cp-panel-link" title="Open in the ISP panel">
+                                {{ $client->username }} <i class="fas fa-external-link-alt"></i>
+                            </a>
+                        @else
+                            <span class="cp-mono">{{ $client->username }}</span>
+                        @endif
                         <button type="button" class="cl-copy cp-copy" data-copy="{{ $client->username }}" title="Copy customer ID" aria-label="Copy customer ID"><i class="far fa-copy"></i></button>
                     </span>
                 @endif

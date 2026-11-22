@@ -238,6 +238,7 @@ class ClientController extends AppBaseController
                 'due'        => round((float) $client->due_total, 2),
                 'url'        => route('clients.show', $client->id),
                 'bills_url'  => route('clients.due-bills', $client->id),
+                'panel_url'  => $client->isp_panel_url,   // the client in the ISP's own panel
             ];
         })->values();
 

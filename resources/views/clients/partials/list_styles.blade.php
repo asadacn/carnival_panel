@@ -345,6 +345,9 @@
     }
     .cl-username { color: #2563eb; text-decoration: none; font-weight: 600; font-variant-numeric: tabular-nums; }
     .cl-username:hover { text-decoration: underline; }
+    /* the ID opens the client in the ISP panel (ISP Settings > Client panel link) */
+    .cl-username.is-panel-link i { font-size: .58rem; margin-left: 4px; opacity: .5; vertical-align: 1px; transition: opacity .15s ease; }
+    .cl-username.is-panel-link:hover i { opacity: 1; }
     .cl-copy {
         border: 0;
         background: transparent;

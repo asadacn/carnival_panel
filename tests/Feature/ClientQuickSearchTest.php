@@ -105,6 +105,22 @@ class ClientQuickSearchTest extends LocalDatabaseTestCase
         $this->assertStringContainsString('q=' . $tag, $response->json('list_url'));
     }
 
+    public function test_each_result_links_to_the_clients_page_in_its_isp_panel()
+    {
+        // ISP Settings "Client panel link" for both ISPs
+        \App\Models\Isp::setClientPanelTemplate('carnival', 'https://reportpanel.carnival.com.bd/zonecrm/user_details.php?carnivalid={id}');
+        \App\Models\Isp::setClientPanelTemplate('bijoy', 'https://selfcare.bijoy.net/pay/{id}');
+
+        $tag = 'panel' . uniqid();
+        $carnival = $this->client(['name' => "Carnival {$tag}", 'isp_code' => 'carnival', 'username' => "cn-{$tag}"]);
+        $bijoy    = $this->client(['name' => "Bijoy {$tag}", 'isp_code' => 'bijoy', 'username' => "bj {$tag}"]);
+
+        $byId = collect($this->search($tag)->json('results'))->keyBy('id');
+
+        $this->assertSame('https://reportpanel.carnival.com.bd/zonecrm/user_details.php?carnivalid=cn-' . $tag, $byId[$carnival->id]['panel_url']);
+        $this->assertSame('https://selfcare.bijoy.net/pay/bj%20' . $tag, $byId[$bijoy->id]['panel_url']);   // the ID is URL-encoded
+    }
+
     public function test_limits_rows_but_reports_total()
     {
         $tag = 'many' . uniqid();

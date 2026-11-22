@@ -74,6 +74,7 @@ class IspSettingController extends Controller
             'signatory_title'      => 'nullable|string|max:100',
             'commission_percentage' => ['nullable','numeric','between:0,100'],
             'auto_push_paid_invoice' => 'sometimes|boolean',
+            'client_panel_url'     => $this->panelUrlRules(),
             'isp_logo'             => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:4096',
         ]);
 
@@ -81,6 +82,7 @@ class IspSettingController extends Controller
         $data['isp_code'] = strtolower(trim($data['isp_code']));
         $data['commission_percentage'] = $request->filled('commission_percentage') ? (float) $request->commission_percentage : 40.00;
         $data['auto_push_paid_invoice'] = $request->boolean('auto_push_paid_invoice');
+        unset($data['client_panel_url']);   // kept in isp_settings, see savePanelUrl()
 
         // Handle Logo Upload
         if ($request->hasFile('isp_logo')) {
@@ -95,6 +97,7 @@ class IspSettingController extends Controller
         }
 
         $isp = Isp::create($data);
+        $this->savePanelUrl($request, $isp, true);
         Isp::clearCache();
 
         return redirect()->route('isp-settings.index', ['isp_id' => $isp->id])
@@ -126,6 +129,7 @@ class IspSettingController extends Controller
             'signatory_title'      => 'nullable|string|max:100',
             'commission_percentage' => ['nullable','numeric','between:0,100'],
             'auto_push_paid_invoice' => 'sometimes|boolean',
+            'client_panel_url'     => $this->panelUrlRules(),
             'isp_logo'             => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:4096',
         ]);
 
@@ -138,6 +142,7 @@ class IspSettingController extends Controller
         $data['isp_code'] = strtolower(trim($data['isp_code']));
         $data['commission_percentage'] = $request->filled('commission_percentage') ? (float) $request->commission_percentage : 40.00;
         $data['auto_push_paid_invoice'] = $request->boolean('auto_push_paid_invoice');
+        unset($data['client_panel_url']);   // kept in isp_settings, see savePanelUrl()
 
         // Handle Logo Removal
         if ($request->has('remove_logo') && $request->remove_logo == '1') {
@@ -167,6 +172,7 @@ class IspSettingController extends Controller
         }
 
         $isp->update($data);
+        $this->savePanelUrl($request, $isp);
         Isp::clearCache();
 
         return redirect()->route('isp-settings.index', ['isp_id' => $isp->id])
@@ -213,5 +219,36 @@ class IspSettingController extends Controller
 
         return redirect()->route('isp-settings.index')
             ->with('success', 'ISP profile "' . $name . '" deleted successfully.');
+    }
+
+    /**
+     * "Client panel link": an http(s) address with {id} where the customer ID goes,
+     * e.g. https://selfcare.bijoy.net/pay/{id}. Empty = customer IDs are not linked.
+     */
+    private function panelUrlRules(): array
+    {
+        return [
+            'nullable', 'string', 'max:500',
+            function ($attribute, $value, $fail) {
+                if (!preg_match('~^https?://\S+$~i', $value)) {
+                    $fail('The client panel link must be a full address starting with http:// or https:// (no spaces).');
+                } elseif (strpos($value, Isp::PANEL_ID_PLACEHOLDER) === false) {
+                    $fail('Put {id} in the client panel link where the customer ID goes, e.g. https://selfcare.bijoy.net/pay/{id}');
+                }
+            },
+        ];
+    }
+
+    /**
+     * Save the ISP's "Client panel link" (isp_settings key client_panel_url.<isp_code>).
+     * Empty on the edit form = do not link IDs; empty when adding an ISP = keep the default link.
+     */
+    private function savePanelUrl(Request $request, Isp $isp, bool $creating = false): void
+    {
+        if (!$request->has('client_panel_url') || ($creating && !$request->filled('client_panel_url'))) {
+            return;
+        }
+
+        Isp::setClientPanelTemplate($isp->isp_code, $request->input('client_panel_url'));
     }
 }

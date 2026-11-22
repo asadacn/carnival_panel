@@ -1,10 +1,8 @@
-{{-- "Client" cell of /clients: who they are, plus a way into the ISP's own portal for them. --}}
+{{-- "Client" cell of /clients: who they are, plus a way into the ISP's own panel for them (ISP Settings > Client panel link). --}}
 @php
     $username  = (string) $client->username;
     $ispCode   = strtolower((string) $client->isp_code);
-    $portalUrl = $ispCode === 'bijoy'
-        ? 'https://selfcare.bijoy.net/pay/' . rawurlencode($username)
-        : 'https://reportpanel.carnival.com.bd/zonecrm/user_details.php?carnivalid=' . rawurlencode($username);
+    $portalUrl = \App\Models\Client::ispPanelUrl($ispCode, $username);
 @endphp
 <div class="cl-client">
     <div class="cl-name-row">
@@ -19,7 +17,11 @@
         @endif
     </div>
     <div class="cl-sub">
-        <a href="{{ $portalUrl }}" target="_blank" rel="noopener" class="cl-username" title="Open in the ISP portal">{{ $username }}</a>
+        @if($portalUrl)
+            <a href="{{ $portalUrl }}" target="_blank" rel="noopener" class="cl-username is-panel-link" title="{{ __('messages.quick_search_open_panel') }}">{{ $username }}<i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
+        @else
+            <span class="cl-username">{{ $username }}</span>
+        @endif
         <button type="button" class="cl-copy" data-copy="{{ $username }}" title="Copy customer ID" aria-label="Copy customer ID {{ $username }}"><i class="far fa-copy"></i></button>
         <span class="cl-isp cl-isp-{{ \Illuminate\Support\Str::slug($ispCode) }}">{{ ucfirst($ispCode) }}</span>
         @if(filled($client->package))

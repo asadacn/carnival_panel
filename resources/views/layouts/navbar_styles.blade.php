@@ -589,6 +589,18 @@
             color: #4f46e5;
         }
 
+        /* customer ID that opens the ISP panel */
+        .nqs-id.is-link {
+            cursor: pointer;
+            border-radius: 4px;
+            padding: 0 2px;
+            margin: 0 -2px;
+            transition: background-color .15s ease, color .15s ease;
+        }
+        .nqs-id.is-link i { font-size: .6rem; opacity: .55; vertical-align: 1px; }
+        .nqs-id.is-link:hover { background: #e0e7ff; color: #3730a3; text-decoration: underline; }
+        .nqs-id.is-link:hover i { opacity: 1; }
+
         .nqs-copy {
             display: inline-flex;
             align-items: center;

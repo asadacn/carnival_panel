@@ -40,6 +40,9 @@
     .cp-fact.is-warn { color:#b45309; font-weight:600; } .cp-fact.is-warn > i { color:#f59e0b; }
     .cp-fact-sub { font-weight:500; opacity:.85; }
     .cp-mono { font-family:'SFMono-Regular',Consolas,monospace; font-weight:700; }
+    .cp-fact a.cp-panel-link { color:#4f46e5; text-decoration:none; }
+    .cp-fact a.cp-panel-link i { font-size:.6rem; opacity:.6; vertical-align:1px; }
+    .cp-fact a.cp-panel-link:hover { text-decoration:underline; }
     .cp-copy {
         width:24px; height:24px; border:0; border-radius:6px; background:transparent; color:#94a3b8;
         display:inline-flex; align-items:center; justify-content:center; font-size:.75rem; padding:0; transform:none !important;

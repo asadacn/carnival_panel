@@ -153,6 +153,30 @@ class Client extends Model
         return $query->whereNull('closed_at');
     }
 
+    // ── ISP panel ─────────────────────────────────────────────────────────────
+
+    /**
+     * The client's page in the ISP's own panel, from the ISP's "Client panel link" setting
+     * (ISP Settings, e.g. https://selfcare.bijoy.net/pay/{id}). Null when there is no customer ID or no link is set.
+     */
+    public static function ispPanelUrl(?string $ispCode, ?string $username): ?string
+    {
+        $username = trim((string) $username);
+        if ($username === '') {
+            return null;
+        }
+
+        $template = Isp::clientPanelTemplate($ispCode);
+
+        return $template === null ? null : Isp::fillPanelUrl($template, $username);
+    }
+
+    /** $client->isp_panel_url */
+    public function getIspPanelUrlAttribute(): ?string
+    {
+        return self::ispPanelUrl($this->isp_code, $this->username);
+    }
+
     // ── Accessors ─────────────────────────────────────────────────────────────
 
     /** e.g. "25-12-2025 [in 3 days]" */

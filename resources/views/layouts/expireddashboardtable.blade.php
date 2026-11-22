@@ -21,16 +21,11 @@
                 <td>{{ $loop->iteration }}</td>
                 <td>{{ $client->name }}</td>
                 <td>
-                    @if($client->isp_code === 'bijoy')
-                        {{-- Bijoy ISP এর জন্য লিংক --}}
-                        <a href="https://selfcare.bijoy.net/pay/{{ $client->username }}" target="_blank" class="text-primary fw-bold">
-                            {{ $client->username }}
-                        </a>
+                    {{-- the ISP's "Client panel link" (ISP Settings) --}}
+                    @if($client->isp_panel_url)
+                        <a href="{{ $client->isp_panel_url }}" target="_blank" rel="noopener" class="text-primary fw-bold">{{ $client->username }}</a>
                     @else
-                        {{-- ডিফল্ট অথবা Carnival ISP এর জন্য লিংক --}}
-                        <a href="https://reportpanel.carnival.com.bd/zonecrm/user_details.php?carnivalid={{ $client->username }}" target="_blank" class="text-primary fw-bold">
-                            {{ $client->username }}
-                        </a>
+                        <span class="fw-bold">{{ $client->username }}</span>
                     @endif
                 </td>
             <td><a href="tel:{{ $client->contact }}">{{ $client->contact }}</a></td>
