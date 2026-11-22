@@ -1,0 +1,610 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\HotspotClient;
+use App\Models\HotspotClientDevice;
+use App\Models\IspSetting;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * MikroTik auto block for hotspot (smart TV / CCTV) clients.
+ *
+ * The router never needs a public IP: every few minutes its "panel-sync" script POSTs its DHCP
+ * lease table to /api/mikrotik/{token}/sync and gets back the list of MACs / IPs to block. It
+ * drops those devices with /ip firewall raw rules tagged "panel-block <value>", and removes the
+ * rules of everything that is no longer on the list. If the panel cannot be reached the router
+ * keeps its current rules, so nobody is unblocked or blocked by mistake.
+ */
+class MikrotikSyncService
+{
+    const KEY_TOKEN = 'mikrotik_sync_token';
+    const KEY_ENABLED = 'mikrotik_block_enabled';
+    const KEY_GRACE_HOURS = 'mikrotik_grace_hours';
+    const KEY_INTERVAL = 'mikrotik_sync_minutes';
+    const KEY_LAST_SYNC_AT = 'mikrotik_last_sync_at';
+    const KEY_LAST_SYNC_IP = 'mikrotik_last_sync_ip';
+    const KEY_LAST_BLOCKED = 'mikrotik_last_blocked_count';
+    const KEY_LEASES = 'mikrotik_leases';
+    const KEY_PANEL_URL = 'mikrotik_panel_url';
+    const KEY_SCRIPT_VERSION = 'mikrotik_script_version';   // '1' / '2', from the last check-in
+
+    /** First line of every block list: the router script refuses anything else. */
+    const LIST_HEADER = '#panel-block-list';
+    const LIST_FOOTER = '#end';
+
+    /** Comment prefix of the router's firewall rules (the script assumes this exact length: 12). */
+    const RULE_TAG = 'panel-block ';
+
+    const MAX_LEASES = 2000;
+
+    public function token(): string
+    {
+        $token = (string) IspSetting::get(self::KEY_TOKEN, '');
+        if ($token === '') {
+            $token = $this->regenerateToken();
+        }
+
+        return $token;
+    }
+
+    public function regenerateToken(): string
+    {
+        $token = Str::random(40);
+        IspSetting::set(self::KEY_TOKEN, $token);
+
+        return $token;
+    }
+
+    public function tokenMatches(?string $token): bool
+    {
+        $stored = (string) IspSetting::get(self::KEY_TOKEN, '');
+
+        return $stored !== '' && is_string($token) && hash_equals($stored, $token);
+    }
+
+    /** Blocking switched off = the router gets an empty list = every device is let through. */
+    public function enabled(): bool
+    {
+        return (string) IspSetting::get(self::KEY_ENABLED, '1') !== '0';
+    }
+
+    public function graceHours(): int
+    {
+        return max(0, min(720, (int) IspSetting::get(self::KEY_GRACE_HOURS, 0)));
+    }
+
+    public function intervalMinutes(): int
+    {
+        return max(1, min(60, (int) IspSetting::get(self::KEY_INTERVAL, 5)));
+    }
+
+    /**
+     * Address the router uses to reach the panel, e.g. http://192.168.10.25:8099 when the panel runs
+     * on a PC in the office. Empty = the address the page was opened with.
+     */
+    public function panelUrl(): string
+    {
+        return rtrim((string) IspSetting::get(self::KEY_PANEL_URL, ''), '/');
+    }
+
+    public function savePanelUrl(?string $url): void
+    {
+        IspSetting::set(self::KEY_PANEL_URL, rtrim(trim((string) $url), '/'));
+    }
+
+    /** Base URL for the router: the saved panel address, else $fallback (the current site URL). */
+    public function routerBaseUrl(string $fallback): string
+    {
+        return $this->panelUrl() ?: rtrim($fallback, '/');
+    }
+
+    /**
+     * True when a router could never open this base URL: localhost, 127.x, or a name only this PC
+     * knows (Laragon's *.test, *.local, *.localhost; names with "_" are not valid host names).
+     */
+    public function isLocalOnlyUrl(string $url): bool
+    {
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+
+        return $host === ''
+            || $host === 'localhost'
+            || $host === '::1'
+            || strpos($host, '127.') === 0
+            || (bool) preg_match('/\.(test|local|localhost)$/', $host)
+            || strpos($host, '_') !== false;
+    }
+
+    /** IPv4 addresses of this computer on a private network (suggestions for the panel address). */
+    public function lanAddresses(): array
+    {
+        $ips = @gethostbynamel(gethostname()) ?: [];
+        $ips = array_filter($ips, function ($ip) {
+            return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
+                && !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE)
+                && strpos($ip, '127.') !== 0
+                && strpos($ip, '169.254.') !== 0;
+        });
+
+        return array_values(array_unique($ips));
+    }
+
+    public function saveSettings(bool $enabled, int $graceHours, int $intervalMinutes): void
+    {
+        IspSetting::set(self::KEY_ENABLED, $enabled ? '1' : '0');
+        IspSetting::set(self::KEY_GRACE_HOURS, (string) max(0, min(720, $graceHours)));
+        IspSetting::set(self::KEY_INTERVAL, (string) max(1, min(60, $intervalMinutes)));
+    }
+
+    /**
+     * Every MAC / IP the router must block right now, sorted.
+     *
+     * Devices of deleted clients stay blocked (the client left, the device may still be plugged
+     * in), but if any current client is allowed on the same MAC / IP, "allowed" wins.
+     */
+    public function blockedEntries(?Carbon $now = null): array
+    {
+        if (!$this->enabled()) {
+            return [];
+        }
+
+        $grace = $this->graceHours();
+        $blocked = [];
+        $allowed = [];
+
+        HotspotClient::withTrashed()
+            ->with('devices')
+            ->where(function ($q) {
+                $q->has('devices')
+                  ->orWhere(function ($q) {
+                      $q->whereNotNull('ip_address')->where('ip_address', '!=', '');
+                  });
+            })
+            ->orderBy('id')
+            ->chunk(500, function ($clients) use (&$blocked, &$allowed, $grace, $now) {
+                foreach ($clients as $client) {
+                    $isAllowed = $client->internetAllowed($grace, $now);
+                    foreach ($this->identifiers($client) as $id) {
+                        if ($isAllowed) {
+                            $allowed[$id] = true;
+                        } else {
+                            $blocked[$id] = true;
+                        }
+                    }
+                }
+            });
+
+        $list = array_keys(array_diff_key($blocked, $allowed));
+        sort($list, SORT_STRING);
+
+        return $list;
+    }
+
+    /**
+     * Text the router script reads: header, one MAC or IP per line to block, then (for the v2
+     * script only, $meter not null) "#meter" and the MACs to count data for, footer.
+     * A v1 script would block every line it reads, so it must never get the #meter part.
+     */
+    public function blockListText(?array $entries = null, ?array $meter = null): string
+    {
+        $entries = $entries ?? $this->blockedEntries();
+        $lines = fn (array $list) => implode('', array_map(fn ($e) => $e . "\n", $list));
+
+        return self::LIST_HEADER . "\n"
+            . $lines($entries)
+            . ($meter !== null ? "#meter\n" . $lines($meter) : '')
+            . self::LIST_FOOTER . "\n";
+    }
+
+    /** MACs whose data use the router should count: every device of a current (not deleted) client. */
+    public function meterMacs(): array
+    {
+        $macs = HotspotClientDevice::query()
+            ->whereIn('hotspot_client_id', HotspotClient::query()->select('id'))
+            ->orderBy('mac')
+            ->pluck('mac')
+            ->all();
+
+        return array_values(array_filter($macs, fn ($m) => preg_match('/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/', $m)));
+    }
+
+    /** Router body sent by the v2 script ("#v2" line) can take the #meter part. */
+    public function isV2Body(string $body): bool
+    {
+        return (bool) preg_match('/^#v2\r?$/m', $body);
+    }
+
+    /**
+     * Add what each device used since the previous check-in to today's total.
+     * $counters: MAC => ['up' => bytes, 'down' => bytes] (router counters since rule creation / boot).
+     * A counter lower than last time means the router restarted it: all of it is new use.
+     * The first reading of a device is only remembered (nothing is known about before it).
+     */
+    public function recordUsage(array $counters, ?Carbon $now = null): void
+    {
+        if (!$counters) {
+            return;
+        }
+
+        $now = $now ?: Carbon::now();
+        $date = $now->toDateString();
+
+        DB::transaction(function () use ($counters, $now, $date) {
+            $devices = HotspotClientDevice::whereIn('mac', array_keys($counters))->lockForUpdate()->get();
+
+            foreach ($devices as $device) {
+                $c = $counters[$device->mac];
+                $up = array_key_exists('up', $c) ? (int) $c['up'] : null;
+                $down = array_key_exists('down', $c) ? (int) $c['down'] : null;
+
+                $addUp = 0;
+                $addDown = 0;
+                if ($device->counter_at !== null) {
+                    if ($up !== null) {
+                        $addUp = $up >= (int) $device->counter_up ? $up - (int) $device->counter_up : $up;
+                    }
+                    if ($down !== null) {
+                        $addDown = $down >= (int) $device->counter_down ? $down - (int) $device->counter_down : $down;
+                    }
+                }
+
+                if ($addUp > 0 || $addDown > 0) {
+                    $row = DB::table('hotspot_device_usage')->where('mac', $device->mac)->where('date', $date)->first();
+                    if ($row) {
+                        DB::table('hotspot_device_usage')->where('id', $row->id)->update([
+                            'bytes_up'          => DB::raw('bytes_up + ' . (int) $addUp),
+                            'bytes_down'        => DB::raw('bytes_down + ' . (int) $addDown),
+                            'hotspot_client_id' => $device->hotspot_client_id,
+                            'updated_at'        => $now,
+                        ]);
+                    } else {
+                        DB::table('hotspot_device_usage')->insert([
+                            'mac' => $device->mac, 'hotspot_client_id' => $device->hotspot_client_id, 'date' => $date,
+                            'bytes_up' => $addUp, 'bytes_down' => $addDown, 'created_at' => $now, 'updated_at' => $now,
+                        ]);
+                    }
+                }
+
+                $device->counter_up = $up ?? $device->counter_up;
+                $device->counter_down = $down ?? $device->counter_down;
+                $device->counter_at = $now;
+                $device->save();
+            }
+        });
+    }
+
+    /** "panel-q AA:BB:CC:DD:EE:FF up|12345" lines -> MAC => ['up' => .., 'down' => ..]. */
+    public function parseUsageLines(array $lines): array
+    {
+        $counters = [];
+        foreach ($lines as $line) {
+            if (!preg_match('/^panel-q ((?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}) (up|down)\|(\d+)\s*$/', $line, $m)) {
+                continue;
+            }
+            $counters[strtoupper($m[1])][$m[2]] = (int) $m[3];
+        }
+
+        return $counters;
+    }
+
+    /** Valid identifiers of one client, in the exact form RouterOS uses. */
+    public function identifiers(HotspotClient $client): array
+    {
+        $ids = [];
+
+        foreach ($client->deviceMacs() as $mac) {
+            $mac = HotspotClient::normalizeMac($mac);
+            if ($mac && preg_match('/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/', $mac)) {
+                $ids[] = $mac;
+            }
+        }
+
+        $ip = trim((string) $client->ip_address);
+        if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $ids[] = $ip;
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Store what the router reported: one lease per line, "MAC|IP|status|host-name".
+     */
+    public function recordCheckIn(string $body, ?string $routerIp, int $blockedCount): void
+    {
+        $leases = [];
+        $usageLines = [];
+        $section = 'leases';
+        foreach (preg_split('/\r\n|\n|\r/', $body) as $line) {
+            if ($line === '#usage') {
+                $section = 'usage';
+                continue;
+            }
+            if ($section === 'usage') {
+                $usageLines[] = $line;
+                continue;
+            }
+
+            $parts = explode('|', $line, 4);
+            if (count($parts) < 2) {
+                continue;
+            }
+
+            $mac = HotspotClient::normalizeMac($parts[0]);
+            if (!$mac || !preg_match('/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/', $mac)) {
+                continue;
+            }
+
+            $ip = trim($parts[1]);
+            $leases[$mac] = [
+                'mac'    => $mac,
+                'ip'     => filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ? $ip : null,
+                'status' => Str::limit(trim($parts[2] ?? ''), 20, ''),
+                'host'   => Str::limit(trim($parts[3] ?? ''), 60, ''),
+            ];
+
+            if (count($leases) >= self::MAX_LEASES) {
+                break;
+            }
+        }
+
+        $this->recordUsage($this->parseUsageLines($usageLines));
+
+        IspSetting::set(self::KEY_LEASES, json_encode(array_values($leases)));
+        IspSetting::set(self::KEY_LAST_SYNC_AT, Carbon::now()->toDateTimeString());
+        IspSetting::set(self::KEY_LAST_SYNC_IP, (string) $routerIp);
+        IspSetting::set(self::KEY_LAST_BLOCKED, (string) $blockedCount);
+    }
+
+    public function lastSyncAt(): ?Carbon
+    {
+        $at = IspSetting::get(self::KEY_LAST_SYNC_AT);
+
+        return $at ? Carbon::parse($at) : null;
+    }
+
+    public function lastSyncIp(): ?string
+    {
+        return IspSetting::get(self::KEY_LAST_SYNC_IP) ?: null;
+    }
+
+    /** Router counts as connected when it called within 3 sync intervals. */
+    public function routerOnline(): bool
+    {
+        $at = $this->lastSyncAt();
+
+        return $at !== null && $at->greaterThan(Carbon::now()->subMinutes($this->intervalMinutes() * 3));
+    }
+
+    /** The devices the router reported last time. */
+    public function leases(): array
+    {
+        $data = json_decode((string) IspSetting::get(self::KEY_LEASES, '[]'), true);
+
+        return is_array($data) ? $data : [];
+    }
+
+    /** Script the router runs every few minutes. */
+    public function routerScript(string $syncUrl): string
+    {
+        $url = str_replace(['\\', '"', '$'], '', $syncUrl);
+        $header = self::LIST_HEADER;
+        $headerLen = strlen($header);
+        $footer = self::LIST_FOOTER;
+        $tag = self::RULE_TAG;
+        $tagLen = strlen($tag);
+
+        return self::lf(<<<RSC
+# panel-sync v2 - made by the panel (Hotspot clients > MikroTik auto block).
+# 1. Sends the DHCP leases and the per-device byte counters to the panel.
+# 2. Blocks / unblocks devices with /ip firewall raw rules "{$tag}<MAC or IP>".
+# 3. Keeps per-device byte counters: mangle chain "panel-q" (rules "panel-q <MAC> up|down"),
+#    address-list "panel-q", and keeps those devices out of FastTrack so nothing is missed.
+:local url "{$url}"
+
+:local body "#v2\\n#leases\\n"
+:foreach l in=[/ip dhcp-server lease find] do={
+  :do {
+    :local mac [/ip dhcp-server lease get \$l mac-address]
+    :local ip [/ip dhcp-server lease get \$l address]
+    :local st [/ip dhcp-server lease get \$l status]
+    :local host [/ip dhcp-server lease get \$l host-name]
+    :set body (\$body . \$mac . "|" . \$ip . "|" . \$st . "|" . \$host . "\\n")
+  } on-error={}
+}
+:set body (\$body . "#usage\\n")
+:foreach r in=[/ip firewall mangle find where chain="panel-q"] do={
+  :do {
+    :set body (\$body . [/ip firewall mangle get \$r comment] . "|" . [/ip firewall mangle get \$r bytes] . "\\n")
+  } on-error={}
+}
+
+:local ok false
+:local data ""
+:do {
+  :local res [/tool fetch url=\$url http-method=post http-data=\$body output=user as-value]
+  :if ((\$res->"status") = "finished") do={
+    :set data (\$res->"data")
+    :set ok true
+  }
+} on-error={
+  :log warning "panel-sync: panel not reachable, blocks left as they are"
+}
+
+:if (\$ok && [:pick \$data 0 {$headerLen}] != "{$header}") do={
+  :log warning "panel-sync: unexpected answer from panel, blocks left as they are"
+  :set ok false
+}
+:if (\$ok && [:typeof [:find \$data "{$footer}"]] != "num") do={
+  :log warning "panel-sync: answer from panel was cut off, blocks left as they are"
+  :set ok false
+}
+
+:if (\$ok) do={
+  :local want [:toarray ""]
+  :local meter [:toarray ""]
+  :local meterSent false
+  :local mode "block"
+  :local pos 0
+  :local len [:len \$data]
+  :while (\$pos < \$len) do={
+    :local eol [:find \$data "\\n" \$pos]
+    :if ([:typeof \$eol] != "num") do={ :set eol \$len }
+    :local line [:pick \$data \$pos \$eol]
+    :set pos (\$eol + 1)
+    :if (\$line = "#meter") do={ :set mode "meter"; :set meterSent true }
+    :if ([:len \$line] > 0 && [:pick \$line 0 1] != "#") do={
+      :if (\$mode = "block") do={ :set (\$want->\$line) true } else={ :set (\$meter->\$line) true }
+    }
+  }
+
+  # --- blocking ---
+  :foreach r in=[/ip firewall raw find where comment~"^{$tag}"] do={
+    :local c [/ip firewall raw get \$r comment]
+    :local v [:pick \$c {$tagLen} [:len \$c]]
+    :if ([:typeof (\$want->\$v)] != "bool") do={
+      /ip firewall raw remove \$r
+      :log info ("panel-sync: unblocked " . \$v)
+    }
+  }
+
+  :foreach v,x in=\$want do={
+    :if ([:len [/ip firewall raw find where comment=("{$tag}" . \$v)]] = 0) do={
+      :if ([:len \$v] = 17) do={
+        /ip firewall raw add chain=prerouting action=drop src-mac-address=\$v dst-address-type=!local comment=("{$tag}" . \$v)
+        :foreach l in=[/ip dhcp-server lease find where mac-address=\$v] do={
+          :do {
+            :local ip [/ip dhcp-server lease get \$l address]
+            /ip firewall connection remove [find where src-address~("^" . \$ip . ":")]
+          } on-error={}
+        }
+      } else={
+        /ip firewall raw add chain=prerouting action=drop src-address=\$v dst-address-type=!local comment=("{$tag}" . \$v)
+        :do {
+          /ip firewall connection remove [find where src-address~("^" . \$v . ":")]
+        } on-error={}
+      }
+      :log info ("panel-sync: blocked " . \$v)
+    }
+  }
+
+  # --- data usage meters ---
+  :if (\$meterSent) do={
+    # forget devices the panel no longer meters
+    :foreach r in=[/ip firewall mangle find where chain="panel-q"] do={
+      :local c [/ip firewall mangle get \$r comment]
+      :local k [:pick \$c 8 25]
+      :if ([:typeof (\$meter->\$k)] != "bool") do={ /ip firewall mangle remove \$r }
+    }
+    :foreach a in=[/ip firewall address-list find where list="panel-q"] do={
+      :local k [/ip firewall address-list get \$a comment]
+      :if ([:typeof (\$meter->\$k)] != "bool") do={ /ip firewall address-list remove \$a }
+    }
+
+    :foreach m,x in=\$meter do={
+      :local ip ""
+      :foreach l in=[/ip dhcp-server lease find where mac-address=\$m] do={
+        :set ip [:tostr [/ip dhcp-server lease get \$l address]]
+      }
+      :if ([:len \$ip] > 0) do={
+        :local a [/ip firewall address-list find where list="panel-q" comment=\$m]
+        :if ([:len \$a] = 0) do={
+          /ip firewall address-list add list=panel-q address=\$ip comment=\$m
+        } else={
+          :if ([:tostr [/ip firewall address-list get [:pick \$a 0] address]] != \$ip) do={ /ip firewall address-list set [:pick \$a 0] address=\$ip }
+        }
+        :local up [/ip firewall mangle find where chain="panel-q" comment=("panel-q " . \$m . " up")]
+        :if ([:len \$up] = 0) do={
+          /ip firewall mangle add chain=panel-q action=passthrough src-address=\$ip comment=("panel-q " . \$m . " up")
+        } else={
+          :if ([:tostr [/ip firewall mangle get [:pick \$up 0] src-address]] != \$ip) do={ /ip firewall mangle set [:pick \$up 0] src-address=\$ip }
+        }
+        :local down [/ip firewall mangle find where chain="panel-q" comment=("panel-q " . \$m . " down")]
+        :if ([:len \$down] = 0) do={
+          /ip firewall mangle add chain=panel-q action=passthrough dst-address=\$ip comment=("panel-q " . \$m . " down")
+        } else={
+          :if ([:tostr [/ip firewall mangle get [:pick \$down 0] dst-address]] != \$ip) do={ /ip firewall mangle set [:pick \$down 0] dst-address=\$ip }
+        }
+      }
+    }
+
+    # send metered traffic through the panel-q chain (once)
+    :if ([:len [/ip firewall mangle find where comment="panel-q jump up"]] = 0) do={
+      /ip firewall mangle add chain=forward action=jump jump-target=panel-q src-address-list=panel-q comment="panel-q jump up"
+    }
+    :if ([:len [/ip firewall mangle find where comment="panel-q jump down"]] = 0) do={
+      /ip firewall mangle add chain=forward action=jump jump-target=panel-q dst-address-list=panel-q comment="panel-q jump down"
+    }
+
+    # FastTrack skips mangle: keep metered devices out of it (once, only if FastTrack is used)
+    :local ft [/ip firewall filter find where action=fasttrack-connection]
+    :if ([:len \$ft] > 0 && [:len [/ip firewall filter find where comment="panel-q no-fasttrack"]] = 0) do={
+      /ip firewall filter add chain=forward action=accept connection-state=established,related src-address-list=panel-q comment="panel-q no-fasttrack" place-before=[:pick \$ft 0]
+      /ip firewall filter add chain=forward action=accept connection-state=established,related dst-address-list=panel-q comment="panel-q no-fasttrack" place-before=[:pick \$ft 0]
+    }
+  }
+}
+
+RSC
+        );
+    }
+
+    /**
+     * .rsc file for /import: (re)creates the "panel-sync" script and its scheduler, then runs it once.
+     */
+    public function installScript(string $syncUrl): string
+    {
+        $source = $this->routerOsString($this->routerScript($syncUrl));
+        $interval = $this->intervalMinutes() . 'm';
+
+        return self::lf(<<<RSC
+# Panel <-> MikroTik auto block installer
+/system scheduler remove [find name="panel-sync"]
+/system script remove [find name="panel-sync"]
+/system script add name="panel-sync" policy=read,write,policy,test source="{$source}"
+/system scheduler add name="panel-sync" interval={$interval} start-time=startup policy=read,write,policy,test on-event="/system script run panel-sync"
+:log info "panel-sync installed"
+/system script run panel-sync
+
+RSC
+        );
+    }
+
+    /** One line to paste into the MikroTik terminal. */
+    public function installCommand(string $installUrl): string
+    {
+        $url = str_replace(['\\', '"', '$'], '', $installUrl);
+        $command = '/tool fetch url="' . $url . '" dst-path=panel-sync-install.rsc; :delay 2s; /import file-name=panel-sync-install.rsc; /file remove [find name="panel-sync-install.rsc"]';
+
+        // Panel on a PC in the office: pin that PC's DHCP address so the link keeps working.
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && !filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE)) {
+            $command = ':do { /ip dhcp-server lease make-static [find where address=' . $host . ' dynamic=yes] } on-error={}; ' . $command;
+        }
+
+        return $command;
+    }
+
+    /** The router files are sent with plain LF line ends, whatever this PHP file uses. */
+    private static function lf(string $text): string
+    {
+        return str_replace("\r\n", "\n", $text);
+    }
+
+    /** Escape text for a double-quoted RouterOS string. */
+    public function routerOsString(string $text): string
+    {
+        $text = str_replace("\r", '', $text);
+
+        return strtr($text, [
+            '\\' => '\\\\',
+            '"'  => '\\"',
+            '$'  => '\\$',
+            '?'  => '\\?',
+            "\n" => '\\n',
+            "\t" => '\\t',
+        ]);
+    }
+}

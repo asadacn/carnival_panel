@@ -4,9 +4,12 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use App\Models\HotspotClient;
+use App\Http\Requests\Concerns\NormalizesHotspotNetworkFields;
 
 class CreateHotspotClientRequest extends FormRequest
 {
+    use NormalizesHotspotNetworkFields;
+
 
     /**
      * Determine if the user is authorized to make this request.

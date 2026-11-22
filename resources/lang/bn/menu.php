@@ -16,6 +16,8 @@ return [
     'active_tickets' => 'সক্রিয় টিকেট',
     'ticket_analytics' => 'টিকেট অ্যানালিটিক্স',
     'network_infrastructure' => 'নেটওয়ার্ক ও অবকাঠামো',
+    'mikrotik_auto_block' => 'মাইক্রোটিক অটো ব্লক',
+    'hotspot_collections' => 'হটস্পট কালেকশন',
     'staff_collection' => 'স্টাফ ও কালেকশন',
     'technicians' => 'টেকনিশিয়ান',
     'settings' => 'সেটিংস',

@@ -1,3 +1,8 @@
+@php
+    $mkSync = app(\App\Services\MikrotikSyncService::class);
+    $mkEnabled = $mkSync->enabled();
+    $mkGrace = $mkSync->graceHours();
+@endphp
 {{-- Metrics Cards --}}
 <div class="row g-4 mb-4">
     <div class="col-lg-4 col-md-6">
@@ -80,6 +85,10 @@
                         <td>
                             <div class="d-flex flex-column">
                                 <span class="text-dark fw-medium"><i class="fas fa-network-wired me-1 text-info"></i> {{ $client->onu_mac ?: 'N/A' }}</span>
+                                @php $mkClientMacs = $client->deviceMacs(); @endphp
+                                @if(count($mkClientMacs) || $client->ip_address)
+                                    <small class="text-muted font-monospace" title="{{ implode(', ', array_filter(array_merge($mkClientMacs, [$client->ip_address]))) }}"><i class="fas fa-tv me-1 text-primary"></i>{{ $mkClientMacs[0] ?? $client->ip_address }}@if(count($mkClientMacs) > 1) <span class="badge bg-light text-secondary border">+{{ count($mkClientMacs) - 1 }}</span>@endif</small>
+                                @endif
                                 <small class="text-muted text-truncate" style="max-width: 150px;" title="{{ $client->adrress }}"><i class="fas fa-map-marker-alt me-1 text-danger"></i> {{ $client->adrress ?: 'N/A' }}</small>
                             </div>
                         </td>
@@ -99,6 +108,15 @@
                             @else
                                 <span class="badge rounded-pill bg-secondary-soft text-secondary px-3 py-2 fw-bold"><i class="fas fa-minus-circle me-1"></i> Inactive</span>
                             @endif
+                            <div class="mt-1">
+                                @if(!count($client->deviceMacs()) && !$client->ip_address)
+                                    <a href="{{ route('hotspotClients.edit', $client->id) }}" class="small text-warning text-decoration-none" title="Add the device MAC so MikroTik can block it automatically"><i class="fas fa-plug me-1"></i>No device</a>
+                                @elseif(!$mkEnabled || $client->internetAllowed($mkGrace))
+                                    <small class="text-success fw-bold"><i class="fas fa-wifi me-1"></i>Internet on</small>
+                                @else
+                                    <small class="text-danger fw-bold"><i class="fas fa-ban me-1"></i>Internet blocked</small>
+                                @endif
+                            </div>
                         </td>
                         <td class="text-end pe-4">
                             <div class="d-flex justify-content-end align-items-center gap-2">
@@ -106,20 +124,9 @@
                                 @php
                                     $showRenew = !$client->activated_at || $client->isExpired() || ($client->expires_at && $client->expires_at->subDay()->isPast());
                                 @endphp
-                                @if($showRenew)
-                                    <form method="POST" action="{{ route('hotspotClients.activate', $client->id) }}" class="m-0 d-inline-block">
-                                        @csrf
-                                        <div class="input-group input-group-sm flex-nowrap" style="width: 120px;">
-                                            <select name="days" class="form-select form-select-sm border-success text-success shadow-none rounded-start-pill">
-                                                <option value="30">30d</option>
-                                                <option value="15">15d</option>
-                                                <option value="7">7d</option>
-                                                <option value="1">1d</option>
-                                            </select>
-                                            <button type="submit" class="btn btn-success btn-sm rounded-end-pill px-2" title="Quick Renew"><i class="fas fa-bolt"></i></button>
-                                        </div>
-                                    </form>
-                                @endif
+                                <button type="button" class="btn btn-sm rounded-pill px-3 js-hs-renew {{ $showRenew ? 'btn-success' : 'btn-outline-success' }}" title="Renew and save the payment" data-id="{{ $client->id }}" data-name="{{ $client->name }}" data-fee="{{ $client->monthly_fee !== null ? (float) $client->monthly_fee : '' }}" data-expires="{{ $client->expires_at ? $client->expires_at->format('Y-m-d') : '' }}" data-action="{{ route('hotspotClients.activate', $client->id) }}">
+                                    <i class="fas fa-bolt me-1"></i> Renew
+                                </button>
 
                                 <div class="dropdown">
                                     <button class="btn btn-light btn-sm rounded-circle btn-icon shadow-sm border" type="button" data-bs-toggle="dropdown" aria-expanded="false">

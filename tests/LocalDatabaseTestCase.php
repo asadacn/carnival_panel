@@ -58,6 +58,13 @@ abstract class LocalDatabaseTestCase extends TestCase
         // employees & salary (salary payments / advances also write office_expenses rows)
         '2026_09_11_000001_create_office_expenses_table',
         '2026_11_09_000001_create_employee_salary_tables',
+        // hotspot clients + MikroTik auto block
+        '2023_09_17_233031_create_hotspot_clients_table',
+        '2025_08_22_211103_add_column_name_to_hotspot_clients',
+        '2026_11_22_000001_add_network_access_to_hotspot_clients_table',
+        '2026_11_22_000002_create_hotspot_client_devices_table',
+        '2026_11_22_000003_create_hotspot_device_usage_table',
+        '2026_11_23_000001_create_hotspot_payments_table',
     ];
 
     protected static $schemaReady = false;
@@ -115,7 +122,7 @@ abstract class LocalDatabaseTestCase extends TestCase
         foreach ([
             'salary_payments', 'salary_advances', 'salary_slips', 'employees', 'office_expenses',
             'ticket_timelines', 'tickets', 'technicians', 'complain_types',
-            'client_wallet_transactions', 'due_bill_payments', 'due_bills', 'sms_logs', 'sms_campaigns', 'client_comments', 'clients', 'users',
+            'hotspot_payments', 'hotspot_device_usage', 'hotspot_client_devices', 'hotspot_clients', 'client_wallet_transactions', 'due_bill_payments', 'due_bills', 'sms_logs', 'sms_campaigns', 'client_comments', 'clients', 'users',
         ] as $table) {
             DB::table($table)->delete();
         }

@@ -173,6 +173,14 @@
             <a href="{{ route('hotspotClients.index') }}"><i class="fa fa-globe"></i><span>@lang('models/hotspotClients.plural')</span></a>
         </li>
 
+        <li class="menu-item-featured {{ Request::is('hotspot-payments*') ? 'active' : '' }}">
+            <a href="{{ route('hotspotPayments.index') }}"><i class="fa fa-coins"></i><span>@lang('menu.hotspot_collections')</span></a>
+        </li>
+
+        <li class="menu-item-featured {{ Request::is('mikrotik*') ? 'active' : '' }}">
+            <a href="{{ route('mikrotik.index') }}"><i class="fa fa-shield-alt"></i><span>@lang('menu.mikrotik_auto_block')</span></a>
+        </li>
+
         <li class="menu-item-featured {{ Request::is('areas*') ? 'active' : '' }}">
             <a href="{{ route('areas.index') }}"><i class="fa fa-map-marked-alt"></i><span>@lang('models/areas.plural')</span></a>
         </li>

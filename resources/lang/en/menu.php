@@ -16,6 +16,8 @@ return [
     'active_tickets' => 'Active Tickets',
     'ticket_analytics' => 'Ticket Analytics',
     'network_infrastructure' => 'Network & Infrastructure',
+    'mikrotik_auto_block' => 'MikroTik Auto Block',
+    'hotspot_collections' => 'Hotspot Collections',
     'staff_collection' => 'Staff & Collection',
     'technicians' => 'Technicians',
     'settings' => 'Settings',

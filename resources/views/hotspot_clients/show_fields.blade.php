@@ -66,6 +66,25 @@
                                 <span class="text-muted"><i class="fas fa-user-tag me-2 w-20px"></i> Cable Owner</span>
                                 <span class="badge bg-light text-dark border">{{ $hotspotClient->cable_owner ?? '-' }}</span>
                             </li>
+                            @php
+                                $mkSync = app(\App\Services\MikrotikSyncService::class);
+                                $mkMacsShown = $hotspotClient->deviceMacs();
+                                $mkHasDevice = count($mkMacsShown) || $hotspotClient->ip_address;
+                            @endphp
+                            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                <span class="text-muted"><i class="fas fa-tv me-2 w-20px"></i> Devices on MikroTik</span>
+                                <span class="fw-bold text-dark font-monospace text-end">{!! count($mkMacsShown) ? implode('<br>', array_map('e', $mkMacsShown)) : '-' !!}{{ $hotspotClient->ip_address ? ' · '.$hotspotClient->ip_address : '' }}</span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                <span class="text-muted"><i class="fas fa-shield-alt me-2 w-20px"></i> Internet</span>
+                                @if(!$mkHasDevice)
+                                    <a href="{{ route('hotspotClients.edit', $hotspotClient->id) }}" class="badge bg-warning text-dark text-decoration-none">No device: not auto-blocked</a>
+                                @elseif(!$mkSync->enabled() || $hotspotClient->internetAllowed($mkSync->graceHours()))
+                                    <span class="badge bg-success">On · {{ \App\Models\HotspotClient::ACCESS_OPTIONS[$hotspotClient->internet_access ?: 'auto'] ?? '' }}</span>
+                                @else
+                                    <span class="badge bg-danger">Blocked · {{ \App\Models\HotspotClient::ACCESS_OPTIONS[$hotspotClient->internet_access ?: 'auto'] ?? '' }}</span>
+                                @endif
+                            </li>
                         </ul>
                     </div>
                 </div>
@@ -159,20 +178,9 @@
                     $showRenew = true;
                 }
             @endphp
-            @if($showRenew)
-                <form method="POST" action="{{ route('hotspotClients.activate', $hotspotClient->id) }}" class="m-0 ms-2">
-                    @csrf
-                    <div class="input-group">
-                        <select name="days" class="form-select border-success text-success shadow-sm rounded-start-pill fw-bold" style="width: auto; max-width: 120px;">
-                            <option value="30">30 Days</option>
-                            <option value="15">15 Days</option>
-                            <option value="7">7 Days</option>
-                            <option value="1">1 Day</option>
-                        </select>
-                        <button type="submit" class="btn btn-success shadow-sm rounded-end-pill fw-bold px-4"><i class="fas fa-bolt me-1"></i> Renew</button>
-                    </div>
-                </form>
-            @endif
+            <button type="button" class="btn shadow-sm rounded-pill fw-bold px-4 js-hs-renew {{ $showRenew ? 'btn-success' : 'btn-outline-success' }}" data-id="{{ $hotspotClient->id }}" data-name="{{ $hotspotClient->name }}" data-fee="{{ $hotspotClient->monthly_fee !== null ? (float) $hotspotClient->monthly_fee : '' }}" data-expires="{{ $hotspotClient->expires_at ? $hotspotClient->expires_at->format('Y-m-d') : '' }}" data-action="{{ route('hotspotClients.activate', $hotspotClient->id) }}">
+                <i class="fas fa-bolt me-1"></i> Renew
+            </button>
         </div>
     </div>
 </div>

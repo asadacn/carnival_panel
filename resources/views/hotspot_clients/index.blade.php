@@ -9,7 +9,13 @@
                 <span class="page-title-icon"><i class="fas fa-wifi"></i></span>
                 Hotspot Clients
             </h1>
-            <div class="section-header-breadcrumb m-0">
+            <div class="section-header-breadcrumb m-0 d-flex gap-2">
+                <a href="{{ route('hotspotPayments.index') }}" class="btn btn-light border shadow-sm">
+                    <i class="fas fa-coins me-2 text-success"></i> Collections
+                </a>
+                <a href="{{ route('mikrotik.index') }}" class="btn btn-light border shadow-sm">
+                    <i class="fas fa-shield-alt me-2 text-primary"></i> MikroTik Auto Block
+                </a>
                 <a href="{{ route('hotspotClients.create') }}" class="btn btn-primary shadow-sm">
                     <i class="fas fa-plus me-2"></i> Add New Client
                 </a>
@@ -18,6 +24,7 @@
 
         <div class="section-body">
             @include('hotspot_clients.table')
+            @include('hotspot_clients.partials.renew_modal')
         </div>
     </section>
 

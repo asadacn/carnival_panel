@@ -132,6 +132,17 @@ Route::resource('cardSellers', App\Http\Controllers\CardSellerController::class)
 Route::resource('hotspotClients', App\Http\Controllers\HotspotClientController::class);
 Route::post('hotspotClients/{id}/send-sms', [HotspotClientController::class, 'sendSmsReminder'])->name('hotspotClients.sendSms');
 Route::post('hotspotClients/{id}/activate', [HotspotClientController::class, 'activatePackage'])->name('hotspotClients.activate');
+Route::get('hotspot-payments', [App\Http\Controllers\HotspotPaymentController::class, 'index'])->name('hotspotPayments.index');
+Route::delete('hotspot-payments/{id}', [App\Http\Controllers\HotspotPaymentController::class, 'destroy'])->name('hotspotPayments.destroy');
+
+// MikroTik auto block (hotspot clients)
+Route::get('mikrotik', [App\Http\Controllers\MikrotikController::class, 'index'])->name('mikrotik.index');
+Route::post('mikrotik/settings', [App\Http\Controllers\MikrotikController::class, 'saveSettings'])->name('mikrotik.settings');
+Route::post('mikrotik/token', [App\Http\Controllers\MikrotikController::class, 'regenerateToken'])->name('mikrotik.token');
+Route::post('mikrotik/link', [App\Http\Controllers\MikrotikController::class, 'link'])->name('mikrotik.link');
+Route::post('mikrotik/unlink', [App\Http\Controllers\MikrotikController::class, 'unlink'])->name('mikrotik.unlink');
+Route::get('mikrotik/live', [App\Http\Controllers\MikrotikController::class, 'live'])->name('mikrotik.live');
+Route::post('mikrotik/api', [App\Http\Controllers\MikrotikController::class, 'saveApi'])->name('mikrotik.api');
 
 Route::get('/tickets/analytics', [App\Http\Controllers\TicketAnalyticsController::class, 'index'])->name('tickets.analytics');
 Route::resource('complain-types', App\Http\Controllers\ComplainTypeController::class);

@@ -16,6 +16,9 @@
         @include('stisla-templates::common.errors')
         <div class="section-body">
             @include('hotspot_clients.show_fields')
+            @include('hotspot_clients.partials.payments')
+            @include('hotspot_clients.partials.usage')
+            @include('hotspot_clients.partials.renew_modal')
         </div>
     </div>
 </section>

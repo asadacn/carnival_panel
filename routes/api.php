@@ -24,3 +24,9 @@ Route::middleware('auth:api')->group(function () {
     Route::get('htzones/show/{id}', [HotspotZoneController::class, 'show']);
     Route::put('htzones/update/{id}', [HotspotZoneController::class, 'update']);
 });
+
+// MikroTik auto block: the router calls these itself (secret token in the URL, no login).
+Route::match(['get', 'post'], 'mikrotik/{token}/sync', [App\Http\Controllers\API\MikrotikSyncController::class, 'sync'])
+    ->where('token', '[A-Za-z0-9]{20,80}')->name('mikrotik.router.sync');
+Route::get('mikrotik/{token}/install.rsc', [App\Http\Controllers\API\MikrotikSyncController::class, 'install'])
+    ->where('token', '[A-Za-z0-9]{20,80}')->name('mikrotik.router.install');

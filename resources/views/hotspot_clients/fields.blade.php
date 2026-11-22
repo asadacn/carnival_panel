@@ -61,6 +61,65 @@
     {!! Form::select('cable_owner', ['Company' => 'Company', 'Client' => 'Client'], null, ['class' => 'form-select']) !!}
 </div>
 
+@php
+    $mkLeases = app(\App\Services\MikrotikSyncService::class)->leases();
+@endphp
+<div class="col-12"><hr class="my-3 text-muted"></div>
+
+<div class="col-12 mb-2 d-flex justify-content-between align-items-center flex-wrap">
+    <h6 class="text-secondary fw-bold mb-0"><i class="fas fa-shield-alt me-2"></i> MikroTik Auto Block</h6>
+    <a href="{{ route('mikrotik.index') }}" class="small">Setup &amp; device list <i class="fas fa-arrow-right"></i></a>
+</div>
+<div class="col-12 mb-2">
+    <small class="text-muted">Internet goes off by itself when the package ends and comes back on renew. Add every device of this client the MikroTik sees (TV, NVR, box...): with the ONU in bridge mode that is the device's own MAC.</small>
+</div>
+
+<!-- Device MACs Field (a client may have several devices) -->
+@php
+    $mkMacs = old('device_macs', isset($hotspotClient) ? $hotspotClient->deviceMacs() : []);
+    $mkMacs = is_array($mkMacs) && count($mkMacs) ? array_values($mkMacs) : [''];
+@endphp
+<div class="form-group col-md-6 col-lg-4 mb-3">
+    <label class="form-label fw-bold">Devices on MikroTik (MAC)</label>
+    <div id="mkMacRows">
+        @foreach($mkMacs as $i => $mac)
+            <div class="input-group mb-1 mk-mac-row">
+                <span class="input-group-text bg-light border-end-0"><i class="fas fa-tv text-muted"></i></span>
+                <input type="text" name="device_macs[]" value="{{ $mac }}" list="mkLeaseList" autocomplete="off"
+                       class="form-control border-start-0 ps-0 font-monospace{{ $errors->has('device_macs.'.$i) ? ' is-invalid' : '' }}"
+                       placeholder="{{ count($mkLeases) ? 'Type or pick from router list' : 'AA:BB:CC:DD:EE:FF' }}">
+                <button type="button" class="btn btn-outline-secondary" title="Remove this device" onclick="mkRemoveMac(this)"><i class="fas fa-times"></i></button>
+            </div>
+            @error('device_macs.'.$i)<div class="text-danger small mb-1">{{ $message }}</div>@enderror
+        @endforeach
+    </div>
+    @error('device_macs')<div class="text-danger small mb-1">{{ $message }}</div>@enderror
+    <button type="button" class="btn btn-link btn-sm p-0" onclick="mkAddMac()"><i class="fas fa-plus me-1"></i> Add another device</button>
+    @if(count($mkLeases))
+        <datalist id="mkLeaseList">
+            @foreach($mkLeases as $lease)
+                <option value="{{ $lease['mac'] }}">{{ $lease['ip'] }} {{ $lease['host'] }}</option>
+            @endforeach
+        </datalist>
+    @endif
+</div>
+
+<!-- IP Address Field -->
+<div class="form-group col-md-6 col-lg-4 mb-3">
+    {!! Form::label('ip_address', 'Fixed IP (optional)', ['class' => 'form-label fw-bold']) !!}
+    <div class="input-group">
+        <span class="input-group-text bg-light border-end-0"><i class="fas fa-map-pin text-muted"></i></span>
+        {!! Form::text('ip_address', null, ['class' => 'form-control border-start-0 ps-0 font-monospace' . ($errors->has('ip_address') ? ' is-invalid' : ''), 'placeholder' => 'only for a static-IP device', 'autocomplete' => 'off']) !!}
+    </div>
+    @error('ip_address')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+</div>
+
+<!-- Internet Access Field -->
+<div class="form-group col-md-12 col-lg-4 mb-3">
+    {!! Form::label('internet_access', 'Internet', ['class' => 'form-label fw-bold']) !!}
+    {!! Form::select('internet_access', \App\Models\HotspotClient::ACCESS_OPTIONS, isset($hotspotClient) ? ($hotspotClient->internet_access ?: 'auto') : 'auto', ['class' => 'form-select']) !!}
+</div>
+
 <div class="col-12"><hr class="my-3 text-muted"></div>
 
 <div class="col-12 mb-2">
@@ -102,6 +161,17 @@
     </div>
 </div>
 
+<!-- Monthly Fee Field -->
+<div class="form-group col-md-6 col-lg-4 mb-3">
+    {!! Form::label('monthly_fee', 'Monthly fee (৳)', ['class' => 'form-label fw-bold']) !!}
+    <div class="input-group">
+        <span class="input-group-text bg-light border-end-0"><i class="fas fa-coins text-muted"></i></span>
+        {!! Form::number('monthly_fee', isset($hotspotClient) && $hotspotClient->monthly_fee !== null ? (float) $hotspotClient->monthly_fee : null, ['class' => 'form-control border-start-0 ps-0' . ($errors->has('monthly_fee') ? ' is-invalid' : ''), 'placeholder' => 'e.g. 500', 'min' => '0', 'step' => '1']) !!}
+    </div>
+    <small class="text-muted">Fills in the amount when you renew (fee × days ÷ 30).</small>
+    @error('monthly_fee')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+</div>
+
 <!-- Package Days Field -->
 <div class="form-group col-md-6 col-lg-4 mb-3">
     {!! Form::label('package_days', 'Package Validity (Days)', ['class' => 'form-label fw-bold']) !!}
@@ -136,6 +206,26 @@
         const statusSelect = document.getElementById('status');
         if (statusSelect) {
             statusSelect.value = 'active';
+        }
+    }
+
+    function mkAddMac() {
+        var rows = document.getElementById('mkMacRows');
+        var row = rows.querySelector('.mk-mac-row').cloneNode(true);
+        var input = row.querySelector('input');
+        input.value = '';
+        input.classList.remove('is-invalid');
+        rows.appendChild(row);
+        input.focus();
+    }
+
+    function mkRemoveMac(btn) {
+        var rows = document.querySelectorAll('#mkMacRows .mk-mac-row');
+        var row = btn.closest('.mk-mac-row');
+        if (rows.length > 1) {
+            row.remove();
+        } else {
+            row.querySelector('input').value = '';   // keep one row so the form still sends the list
         }
     }
 

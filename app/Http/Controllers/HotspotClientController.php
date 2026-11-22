@@ -34,12 +34,14 @@ class HotspotClientController extends AppBaseController
                   ->orWhere('cable', 'like', "%{$search}%")
                   ->orWhere('cable_owner', 'like', "%{$search}%")
                   ->orWhere('onu_mac', 'like', "%{$search}%")
+                  ->orWhere('ip_address', 'like', "%{$search}%")
+                  ->orWhereHas('devices', fn ($d) => $d->where('mac', 'like', "%{$search}%"))
                   ->orWhere('onu_owner', 'like', "%{$search}%")
                   ->orWhere('adrress', 'like', "%{$search}%");
             });
         }
 
-        $hotspotClients = $query->orderBy('id','desc')->paginate(10);
+        $hotspotClients = $query->with('devices')->orderBy('id','desc')->paginate(10);
 
         return view('hotspot_clients.index', compact('hotspotClients'))
                ->with('search', $request->search ?? '');
@@ -55,7 +57,17 @@ class HotspotClientController extends AppBaseController
             return redirect(route('hotspotClients.index'));
         }
 
-        return view('hotspot_clients.show')->with('hotspotClient', $hotspotClient);
+        $usage = app(\App\Services\MikrotikUsageService::class);
+        $macs = $hotspotClient->deviceMacs();
+
+        return view('hotspot_clients.show')
+            ->with('hotspotClient', $hotspotClient)
+            ->with('payments', $hotspotClient->payments()->with('receiver')->limit(50)->get())
+            ->with('paymentsTotal', (float) $hotspotClient->payments()->sum('amount'))
+            ->with('usageDaily', $usage->dailyForClient($hotspotClient->id, 30))
+            ->with('usageTotals', $usage->totals($macs))
+            ->with('usageMacs', $macs)
+            ->with('liveEnabled', $usage->apiConfigured());
     }
 
     // Create form
@@ -82,6 +94,10 @@ class HotspotClientController extends AppBaseController
         }
 
         $hotspotClient = $this->hotspotClientRepository->create($input);
+
+        if ($request->has('device_macs')) {
+            $hotspotClient->syncDeviceMacs((array) $request->input('device_macs'));
+        }
 
         Flash::success('Hotspot Client saved successfully.');
 
@@ -131,6 +147,11 @@ class HotspotClientController extends AppBaseController
 
         $hotspotClient = $this->hotspotClientRepository->update($input, $id);
 
+        // the quick "Edit expiry" dialog does not send devices: leave them alone then
+        if ($request->has('device_macs')) {
+            $hotspotClient->syncDeviceMacs((array) $request->input('device_macs'));
+        }
+
         Flash::success('Hotspot Client updated successfully.');
 
         return redirect(route('hotspotClients.index'));
@@ -162,14 +183,30 @@ class HotspotClientController extends AppBaseController
             return redirect()->back();
         }
 
-        $days = (int) $request->days;
-        $client->package_days = $days;
-        $client->activated_at = now();
-        $client->expires_at = now()->addDays($days);
-        $client->status = 'active';
-        $client->save();
+        $data = $request->validate([
+            'days'           => 'required|integer|min:1|max:366',
+            'amount'         => 'required|numeric|min:0|max:1000000',
+            'payment_method' => 'required|in:' . implode(',', array_keys(\App\Models\HotspotPayment::METHODS)),
+            'transaction_id' => 'nullable|string|max:60',
+            'note'           => 'nullable|string|max:255',
+        ], [
+            'amount.required' => 'Write the amount received (0 for a free renewal).',
+        ]);
 
-        Flash::success("Package activated for {$days} days.");
+        $payment = app(\App\Services\HotspotRenewalService::class)->renew(
+            $client,
+            (int) $data['days'],
+            (float) $data['amount'],
+            $data['payment_method'],
+            $data['transaction_id'] ?? null,
+            $data['note'] ?? null,
+            optional($request->user())->id
+        );
+
+        Flash::success("Renewed {$client->name} for {$payment->days} days, until " . $payment->expires_after->format('d M Y')
+            . ' · received ৳' . number_format((float) $payment->amount) . ' (' . $payment->methodLabel() . ').'
+            . ($client->deviceMacs() ? ' Internet comes back on at the next router sync.' : ''));
+
         return redirect()->back();
     }
 

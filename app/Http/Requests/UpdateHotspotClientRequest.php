@@ -4,9 +4,12 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use App\Models\HotspotClient;
+use App\Http\Requests\Concerns\NormalizesHotspotNetworkFields;
 
 class UpdateHotspotClientRequest extends FormRequest
 {
+    use NormalizesHotspotNetworkFields;
+
 
     /**
      * Determine if the user is authorized to make this request.
@@ -26,6 +29,10 @@ class UpdateHotspotClientRequest extends FormRequest
     public function rules()
     {
         $rules = HotspotClient::$rules;
+
+        // The quick "Edit expiry" dialog only posts expiry + status.
+        $rules['name'] = 'sometimes|required';
+        $rules['cable_owner'] = 'sometimes|required';
         
         return $rules;
     }
