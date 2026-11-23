@@ -47,13 +47,17 @@ class RouterOsApi
 
     /**
      * Run a command and return its "!re" rows as arrays of attribute => value.
-     * $args become "=key=value" words; keys starting with "?" or "." are sent as they are (queries, .proplist).
+     * $args become "=key=value" words (".proplist" too: "=.proplist=a,b"); "?query" keys and ".tag" are sent as they are.
      */
     public function command(string $path, array $args = []): array
     {
         $words = [$path];
         foreach ($args as $key => $value) {
-            $words[] = ($key[0] === '?' || $key[0] === '.') ? "{$key}={$value}" : "={$key}={$value}";
+            if ($key[0] === '?' || $key === '.tag') {
+                $words[] = "{$key}={$value}";          // query word / tag
+            } else {
+                $words[] = "={$key}={$value}";         // attribute, including "=.proplist=a,b"
+            }
         }
         $this->writeSentence($words);
 

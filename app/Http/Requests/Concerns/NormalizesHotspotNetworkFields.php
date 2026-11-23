@@ -29,6 +29,11 @@ trait NormalizesHotspotNetworkFields
             $merge['ip_address'] = $ip === '' ? null : $ip;
         }
 
+        // "No limit" in the data limit choice is an empty value
+        if ($this->has('data_cap_gb') && trim((string) $this->input('data_cap_gb')) === '') {
+            $merge['data_cap_gb'] = null;
+        }
+
         // "Unlimited" in the speed select is an empty value
         if ($this->has('speed_mbps') && trim((string) $this->input('speed_mbps')) === '') {
             $merge['speed_mbps'] = null;

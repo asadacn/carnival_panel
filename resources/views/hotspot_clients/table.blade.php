@@ -2,6 +2,7 @@
     $mkSync = app(\App\Services\MikrotikSyncService::class);
     $mkEnabled = $mkSync->enabled();
     $mkGrace = $mkSync->graceHours();
+    $mkMonthUsage = $mkSync->monthUsageByClient();
 @endphp
 {{-- Metrics Cards --}}
 <div class="row g-4 mb-4">
@@ -111,12 +112,21 @@
                             <div class="mt-1">
                                 @if(!count($client->deviceMacs()) && !$client->ip_address)
                                     <a href="{{ route('hotspotClients.edit', $client->id) }}" class="small text-warning text-decoration-none" title="Add the device MAC so MikroTik can block it automatically"><i class="fas fa-plug me-1"></i>No device</a>
+                                @elseif($client->onExtension())
+                                    <small class="text-warning fw-bold" title="Pay later extension"><i class="fas fa-hourglass-half me-1"></i>Pay later till {{ $client->grace_until->format('d M') }}</small>
                                 @elseif(!$mkEnabled || $client->internetAllowed($mkGrace))
                                     <small class="text-success fw-bold"><i class="fas fa-wifi me-1"></i>Internet on</small>
                                 @else
                                     <small class="text-danger fw-bold"><i class="fas fa-ban me-1"></i>Internet blocked</small>
                                 @endif
                             </div>
+                            @if($client->data_cap_gb)
+                                @php $mkUsed = (int) ($mkMonthUsage[$client->id] ?? 0); @endphp
+                                <div class="small {{ $mkSync->overDataCap($client, $mkUsed) ? 'text-danger fw-bold' : 'text-muted' }}" title="Data used this month / monthly limit">
+                                    <i class="fas fa-database me-1"></i>{{ \App\Services\MikrotikUsageService::human($mkUsed) }} / {{ $client->data_cap_gb }} GB
+                                    @if($mkSync->overDataCap($client, $mkUsed)) · slowed to {{ $mkSync->effectiveSpeed($client, $mkUsed) }} Mbps @endif
+                                </div>
+                            @endif
                         </td>
                         <td class="text-end pe-4">
                             <div class="d-flex justify-content-end align-items-center gap-2">
@@ -124,6 +134,11 @@
                                 @php
                                     $showRenew = !$client->activated_at || $client->isExpired() || ($client->expires_at && $client->expires_at->subDay()->isPast());
                                 @endphp
+                                @if((!$client->expires_at || $client->expires_at->lte(now()->addDay())) && ($client->internet_access ?: 'auto') === 'auto' && !$client->onExtension() && !$client->trashed())
+                                    <button type="button" class="btn btn-sm btn-outline-warning text-dark rounded-pill px-3 js-hs-extend" title="Keep online a few days without payment" data-name="{{ $client->name }}" data-action="{{ route('hotspotClients.extend', $client->id) }}" data-recent="{{ $client->extensions_recent_count ?? 0 }}">
+                                        <i class="fas fa-hourglass-half me-1"></i> Pay later
+                                    </button>
+                                @endif
                                 <button type="button" class="btn btn-sm rounded-pill px-3 js-hs-renew {{ $showRenew ? 'btn-success' : 'btn-outline-success' }}" title="Renew and save the payment" data-id="{{ $client->id }}" data-name="{{ $client->name }}" data-fee="{{ $client->monthly_fee !== null ? (float) $client->monthly_fee : '' }}" data-expires="{{ $client->expires_at ? $client->expires_at->format('Y-m-d') : '' }}" data-action="{{ route('hotspotClients.activate', $client->id) }}">
                                     <i class="fas fa-bolt me-1"></i> Renew
                                 </button>

@@ -41,7 +41,7 @@ class HotspotClientController extends AppBaseController
             });
         }
 
-        $hotspotClients = $query->with('devices')->orderBy('id','desc')->paginate(10);
+        $hotspotClients = $query->with('devices')->withCount(['extensions as extensions_recent_count' => fn ($q) => $q->where('created_at', '>=', now()->subDays(30))])->orderBy('id','desc')->paginate(10);
 
         return view('hotspot_clients.index', compact('hotspotClients'))
                ->with('search', $request->search ?? '');
@@ -59,10 +59,17 @@ class HotspotClientController extends AppBaseController
 
         $usage = app(\App\Services\MikrotikUsageService::class);
         $macs = $hotspotClient->deviceMacs();
+        $hotspotClient->extensions_recent_count = app(\App\Services\HotspotExtensionService::class)->recentCount($hotspotClient);
+        $sync = app(\App\Services\MikrotikSyncService::class);
+        $monthUsed = (int) ($sync->monthUsageByClient()[$hotspotClient->id] ?? 0);
 
         return view('hotspot_clients.show')
             ->with('hotspotClient', $hotspotClient)
             ->with('payments', $hotspotClient->payments()->with('receiver')->limit(50)->get())
+            ->with('extensions', $hotspotClient->extensions()->with('giver')->limit(20)->get())
+            ->with('monthUsed', $monthUsed)
+            ->with('overCap', $sync->overDataCap($hotspotClient, $monthUsed))
+            ->with('capSpeed', $sync->effectiveSpeed($hotspotClient, $monthUsed))
             ->with('paymentsTotal', (float) $hotspotClient->payments()->sum('amount'))
             ->with('usageDaily', $usage->dailyForClient($hotspotClient->id, 30))
             ->with('usageTotals', $usage->totals($macs))
@@ -205,7 +212,37 @@ class HotspotClientController extends AppBaseController
 
         Flash::success("Renewed {$client->name} for {$payment->days} days, until " . $payment->expires_after->format('d M Y')
             . ' · received ৳' . number_format((float) $payment->amount) . ' (' . $payment->methodLabel() . ').'
+            . ($payment->extension_days_used ? " The {$payment->extension_days_used} extension day(s) already used are counted in." : '')
             . ($client->deviceMacs() ? ' Internet comes back on at the next router sync.' : ''));
+
+        return redirect()->back();
+    }
+
+    // "Pay tomorrow" extension: keep an expired client online for a few days without payment
+    public function extend(Request $request, $id)
+    {
+        $client = $this->hotspotClientRepository->find($id);
+        if (!$client) {
+            Flash::error('Client not found');
+            return redirect()->back();
+        }
+
+        $data = $request->validate([
+            'days' => 'required|integer|min:1|max:' . \App\Services\HotspotExtensionService::MAX_DAYS,
+            'note' => 'nullable|string|max:255',
+        ]);
+
+        try {
+            $ext = app(\App\Services\HotspotExtensionService::class)
+                ->extend($client, (int) $data['days'], $data['note'] ?? null, optional($request->user())->id);
+        } catch (\RuntimeException $e) {
+            Flash::error($e->getMessage());
+            return redirect()->back();
+        }
+
+        Flash::success("{$client->name} stays online until " . $ext->ends_at->format('d M Y') . ' without payment.'
+            . ($client->deviceMacs() ? ' The router lets the devices through at its next sync.' : '')
+            . ' These days are counted in when the client renews.');
 
         return redirect()->back();
     }

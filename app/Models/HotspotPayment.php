@@ -23,6 +23,9 @@ class HotspotPayment extends Model
         'other' => 'Other',
     ];
 
+    /** Not stored: "pay tomorrow" extension days this renewal counted in (for the confirmation message). */
+    public $extension_days_used = 0;
+
     protected $fillable = [
         'hotspot_client_id', 'amount', 'payment_method', 'transaction_id', 'days',
         'expires_before', 'expires_after', 'note', 'received_by', 'paid_at', 'deleted_by',

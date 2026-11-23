@@ -165,20 +165,9 @@
             <a href="{{ route('packages.index') }}"><i class="fa fa-box-open"></i><span>@lang('models/packages.plural')</span></a>
         </li>
 
-        <li class="menu-item-featured {{ Request::is('hotspotZones*') ? 'active' : '' }}">
-            <a href="{{ route('hotspotZones.index') }}"><i class="fa fa-wifi"></i><span>@lang('models/hotspotZones.plural')</span></a>
-        </li>
-
-        <li class="menu-item-featured {{ Request::is('hotspotClients*') ? 'active' : '' }}">
-            <a href="{{ route('hotspotClients.index') }}"><i class="fa fa-globe"></i><span>@lang('models/hotspotClients.plural')</span></a>
-        </li>
-
-        <li class="menu-item-featured {{ Request::is('hotspot-payments*') ? 'active' : '' }}">
-            <a href="{{ route('hotspotPayments.index') }}"><i class="fa fa-coins"></i><span>@lang('menu.hotspot_collections')</span></a>
-        </li>
-
-        <li class="menu-item-featured {{ Request::is('mikrotik*') ? 'active' : '' }}">
-            <a href="{{ route('mikrotik.index') }}"><i class="fa fa-shield-alt"></i><span>@lang('menu.mikrotik_auto_block')</span></a>
+        {{-- one entry for the whole hotspot business; its pages share a tab bar (hotspot/_nav) --}}
+        <li class="menu-item-featured {{ Request::is('hotspot', 'hotspot/*', 'hotspotZones*', 'hotspotClients*', 'hotspot-payments*', 'mikrotik', 'mikrotik/*') ? 'active' : '' }}">
+            <a href="{{ route('hotspot.hub') }}"><i class="fa fa-wifi"></i><span>@lang('menu.hotspot')</span></a>
         </li>
 
         <li class="menu-item-featured {{ Request::is('areas*') ? 'active' : '' }}">

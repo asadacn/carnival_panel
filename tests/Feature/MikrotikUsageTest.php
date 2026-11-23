@@ -184,7 +184,7 @@ class MikrotikUsageTest extends LocalDatabaseTestCase
         stream_set_blocking($router, false);
         $sent = stream_get_contents($router);
         $this->assertStringStartsWith("\x06/login\x10=name=panel-read\x0C=password=pw\x00", $sent);
-        $this->assertStringContainsString("\x19/ip/firewall/mangle/print\x0E?chain=panel-q\x17.proplist=comment,bytes\x00", $sent);
+        $this->assertStringContainsString("\x19/ip/firewall/mangle/print\x0E?chain=panel-q\x18=.proplist=comment,bytes\x00", $sent);
         fclose($router);
     }
 

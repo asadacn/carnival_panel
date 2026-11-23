@@ -23,6 +23,20 @@
                 <div class="col-6 col-lg-3"><div class="us-kpi us-live"><span>Upload now</span><b id="usNowUp">{{ $liveEnabled ? '…' : '—' }}</b><small id="usLiveNote">{{ $liveEnabled ? 'updates every 3 s' : 'live speed not set up' }}</small></div></div>
             </div>
 
+            @if($hotspotClient->data_cap_gb)
+                @php $capBytes = $hotspotClient->data_cap_gb * 1073741824; $pct = min(100, $capBytes ? round($monthUsed * 100 / $capBytes) : 0); @endphp
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="fw-bold text-muted">Monthly data limit</span>
+                        <span class="{{ $overCap ? 'text-danger fw-bold' : 'text-muted' }}">{{ $human($monthUsed) }} of {{ $hotspotClient->data_cap_gb }} GB
+                            @if($overCap) · limit used, slowed to {{ $capSpeed }} Mbps until the 1st @endif</span>
+                    </div>
+                    <div class="progress" style="height: 10px;">
+                        <div class="progress-bar {{ $overCap ? 'bg-danger' : ($pct >= 80 ? 'bg-warning' : 'bg-success') }}" style="width: {{ $pct }}%"></div>
+                    </div>
+                </div>
+            @endif
+
             @if($liveEnabled)
                 <div class="mb-4">
                     <div class="small fw-bold text-muted mb-1">Live speed (last 3 minutes)</div>

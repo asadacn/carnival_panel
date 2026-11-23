@@ -29,7 +29,13 @@ class MikrotikSyncService
     const KEY_LAST_BLOCKED = 'mikrotik_last_blocked_count';
     const KEY_LEASES = 'mikrotik_leases';
     const KEY_PANEL_URL = 'mikrotik_panel_url';
-    const KEY_SCRIPT_VERSION = 'mikrotik_script_version';   // '1' / '2', from the last check-in
+    const KEY_SCRIPT_VERSION = 'mikrotik_script_version';
+    const KEY_FUP_MBPS = 'hotspot_fup_mbps';   // speed after the monthly data limit is used up
+    const KEY_BLOCK_UNKNOWN = 'mikrotik_block_unknown';          // '1' = devices that belong to nobody get no internet
+    const KEY_ALLOWED_DEVICES = 'mikrotik_allowed_devices';      // JSON MAC => [name, at]: always on, no client
+    const KEY_SEEN_UNKNOWN = 'mikrotik_unknown_devices';         // JSON MAC => [ip, host, first_seen, last_seen]
+    const UNKNOWN_KEEP_DAYS = 30;
+    const MAX_SEEN_UNKNOWN = 500;
 
     /** First line of every block list: the router script refuses anything else. */
     const LIST_HEADER = '#panel-block-list';
@@ -176,10 +182,161 @@ class MikrotikSyncService
                 }
             });
 
+        // "block new devices": every router device that belongs to nobody, until it is linked or allowed
+        if ($this->blockUnknown()) {
+            foreach (array_keys($this->unknownDevices($now)) as $mac) {
+                $blocked[$mac] = true;
+            }
+        }
+
         $list = array_keys(array_diff_key($blocked, $allowed));
         sort($list, SORT_STRING);
 
         return $list;
+    }
+
+    /** "Block new devices" switched on: a device the panel does not know gets no internet. */
+    public function blockUnknown(): bool
+    {
+        return (string) IspSetting::get(self::KEY_BLOCK_UNKNOWN, '0') === '1';
+    }
+
+    /**
+     * Switch "block new devices" on / off. $allowCurrent: put every unknown device the router has now
+     * on the allowed list first, so only devices that come later are blocked. Returns how many were allowed.
+     */
+    public function setBlockUnknown(bool $on, bool $allowCurrent = false): int
+    {
+        $count = 0;
+        if ($on && $allowCurrent) {
+            foreach ($this->unknownDevices() as $mac => $d) {
+                $this->allowDevice($mac, $d['host'] ?: null);
+                $count++;
+            }
+        }
+        IspSetting::set(self::KEY_BLOCK_UNKNOWN, $on ? '1' : '0');
+
+        return $count;
+    }
+
+    /** Devices that always get internet without being a client (office PC, staff phones): MAC => [name, at]. */
+    public function allowedDevices(): array
+    {
+        $data = json_decode((string) IspSetting::get(self::KEY_ALLOWED_DEVICES, '{}'), true);
+
+        return is_array($data) ? $data : [];
+    }
+
+    public function allowDevice(string $mac, ?string $name = null): void
+    {
+        $mac = (string) HotspotClient::normalizeMac($mac);
+        if (!preg_match('/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/', $mac)) {
+            return;
+        }
+        $list = $this->allowedDevices();
+        $list[$mac] = [
+            'name' => Str::limit(trim((string) $name), 60, '') ?: ($list[$mac]['name'] ?? ''),
+            'at'   => $list[$mac]['at'] ?? Carbon::now()->toDateTimeString(),
+        ];
+        ksort($list);
+        IspSetting::set(self::KEY_ALLOWED_DEVICES, json_encode($list));
+    }
+
+    public function disallowDevice(string $mac): bool
+    {
+        $mac = (string) HotspotClient::normalizeMac($mac);
+        $list = $this->allowedDevices();
+        if (!isset($list[$mac])) {
+            return false;
+        }
+        unset($list[$mac]);
+        IspSetting::set(self::KEY_ALLOWED_DEVICES, json_encode($list));
+
+        return true;
+    }
+
+    /**
+     * IPv4 addresses of the PC the panel runs on (the saved panel address, this PC's LAN addresses).
+     * Its device is never treated as unknown: blocking it would cut the panel off the internet.
+     */
+    public function panelPcIps(): array
+    {
+        $ips = $this->lanAddresses();
+        $host = (string) parse_url($this->panelUrl(), PHP_URL_HOST);
+        if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $ips[] = $host;
+        }
+
+        return array_values(array_unique($ips));
+    }
+
+    /**
+     * Router devices that belong to nobody: not linked to a client (by MAC or by the client's IP), not on
+     * the allowed list, not the panel PC. From the router's current leases plus the ones seen in the last
+     * days (a blocked device may lose its lease, it must stay blocked). MAC => [ip, host, first_seen, last_seen, online].
+     */
+    public function unknownDevices(?Carbon $now = null): array
+    {
+        $now = $now ?: Carbon::now();
+        $seen = $this->seenUnknown();
+        $online = [];
+        foreach ($this->leases() as $lease) {
+            if (($lease['status'] ?? '') === 'waiting') {
+                continue;   // a static lease with nothing plugged in
+            }
+            $online[$lease['mac']] = true;
+            $seen[$lease['mac']] = [
+                'ip'         => $lease['ip'],
+                'host'       => $lease['host'] ?? '',
+                'first_seen' => $seen[$lease['mac']]['first_seen'] ?? ($this->lastSyncAt() ?: $now)->toDateTimeString(),
+                'last_seen'  => ($this->lastSyncAt() ?: $now)->toDateTimeString(),
+            ];
+        }
+
+        if (!$seen) {
+            return [];
+        }
+
+        $knownMacs = array_flip(HotspotClientDevice::query()->pluck('mac')->all());
+        $knownIps = array_flip(HotspotClient::withTrashed()->whereNotNull('ip_address')->where('ip_address', '!=', '')->pluck('ip_address')->all());
+        $allowed = $this->allowedDevices();
+        $pcIps = array_flip($this->panelPcIps());
+        $oldest = $now->copy()->subDays(self::UNKNOWN_KEEP_DAYS);
+
+        $out = [];
+        foreach ($seen as $mac => $d) {
+            if (isset($knownMacs[$mac]) || isset($allowed[$mac])
+                || ($d['ip'] && (isset($knownIps[$d['ip']]) || isset($pcIps[$d['ip']])))) {
+                continue;
+            }
+            if (!isset($online[$mac]) && Carbon::parse($d['last_seen'])->lessThan($oldest)) {
+                continue;
+            }
+            $out[$mac] = $d + ['online' => isset($online[$mac])];
+        }
+        ksort($out);
+
+        return $out;
+    }
+
+    /** Unknown devices remembered from earlier check-ins: MAC => [ip, host, first_seen, last_seen]. */
+    private function seenUnknown(): array
+    {
+        $data = json_decode((string) IspSetting::get(self::KEY_SEEN_UNKNOWN, '{}'), true);
+
+        return is_array($data) ? $data : [];
+    }
+
+    /** Remember the unknown devices of this check-in (kept UNKNOWN_KEEP_DAYS after they were last seen). */
+    private function rememberUnknown(Carbon $now): void
+    {
+        $unknown = $this->unknownDevices($now);
+        $keep = array_map(fn ($d) => array_diff_key($d, ['online' => 1]), $unknown);
+        if (count($keep) > self::MAX_SEEN_UNKNOWN) {
+            uasort($keep, fn ($a, $b) => strcmp($b['last_seen'], $a['last_seen']));
+            $keep = array_slice($keep, 0, self::MAX_SEEN_UNKNOWN, true);
+        }
+        IspSetting::set(self::KEY_SEEN_UNKNOWN, json_encode($keep));
     }
 
     /**
@@ -217,22 +374,73 @@ class MikrotikSyncService
      * "panel-s <client id>|<Mbps>|<MAC>". The router makes one simple queue per client for all its
      * devices together; clients without a package (unlimited) get no queue.
      */
-    public function speedLines(): array
+    public function speedLines(?Carbon $now = null): array
     {
+        $usage = $this->monthUsageByClient($now);
         $lines = [];
         HotspotClient::query()
-            ->whereNotNull('speed_mbps')->where('speed_mbps', '>', 0)
+            ->where(function ($q) {
+                $q->where(fn ($q) => $q->whereNotNull('speed_mbps')->where('speed_mbps', '>', 0))
+                  ->orWhere(fn ($q) => $q->whereNotNull('data_cap_gb')->where('data_cap_gb', '>', 0));
+            })
             ->with('devices')
             ->orderBy('id')
-            ->each(function (HotspotClient $client) use (&$lines) {
+            ->each(function (HotspotClient $client) use (&$lines, $usage) {
+                $mbps = $this->effectiveSpeed($client, (int) ($usage[$client->id] ?? 0));
+                if (!$mbps) {
+                    return;
+                }
                 foreach ($client->deviceMacs() as $mac) {
                     if (preg_match('/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/', $mac)) {
-                        $lines[] = 'panel-s ' . $client->id . '|' . (int) $client->speed_mbps . '|' . $mac;
+                        $lines[] = 'panel-s ' . $client->id . '|' . $mbps . '|' . $mac;
                     }
                 }
             });
 
         return $lines;
+    }
+
+    /** Mbps the router should allow: the package speed, or the fair-usage speed once the month's data limit is used. */
+    public function effectiveSpeed(HotspotClient $client, int $usedBytesThisMonth): ?int
+    {
+        $speed = $client->speed_mbps ? (int) $client->speed_mbps : null;
+        if ($this->overDataCap($client, $usedBytesThisMonth)) {
+            $fup = $this->fupMbps();
+
+            return $speed ? min($speed, $fup) : $fup;
+        }
+
+        return $speed;
+    }
+
+    public function overDataCap(HotspotClient $client, int $usedBytesThisMonth): bool
+    {
+        return $client->data_cap_gb > 0 && $usedBytesThisMonth >= $client->data_cap_gb * 1073741824;
+    }
+
+    /** Bytes (up + down) every client used in the current calendar month: client id => bytes. */
+    public function monthUsageByClient(?Carbon $now = null): array
+    {
+        $now = $now ?: Carbon::now();
+
+        return DB::table('hotspot_device_usage')
+            ->where('date', '>=', $now->copy()->startOfMonth()->toDateString())
+            ->whereNotNull('hotspot_client_id')
+            ->groupBy('hotspot_client_id')
+            ->selectRaw('hotspot_client_id, SUM(bytes_up + bytes_down) as total')
+            ->pluck('total', 'hotspot_client_id')
+            ->map(fn ($v) => (int) $v)
+            ->all();
+    }
+
+    public function fupMbps(): int
+    {
+        return max(1, min(1000, (int) IspSetting::get(self::KEY_FUP_MBPS, 2)));
+    }
+
+    public function saveFupMbps(int $mbps): void
+    {
+        IspSetting::set(self::KEY_FUP_MBPS, (string) max(1, min(1000, $mbps)));
     }
 
     /** Version of the router script that sent this body: "#v3" / "#v2" line, else 1. */
@@ -391,6 +599,12 @@ class MikrotikSyncService
         IspSetting::set(self::KEY_LAST_SYNC_AT, Carbon::now()->toDateTimeString());
         IspSetting::set(self::KEY_LAST_SYNC_IP, (string) $routerIp);
         IspSetting::set(self::KEY_LAST_BLOCKED, (string) $blockedCount);
+        $this->rememberUnknown(Carbon::now());
+    }
+
+    public function setLastBlockedCount(int $count): void
+    {
+        IspSetting::set(self::KEY_LAST_BLOCKED, (string) $count);
     }
 
     public function lastSyncAt(): ?Carbon

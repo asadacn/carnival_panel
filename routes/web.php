@@ -132,7 +132,9 @@ Route::resource('cardSellers', App\Http\Controllers\CardSellerController::class)
 Route::resource('hotspotClients', App\Http\Controllers\HotspotClientController::class);
 Route::post('hotspotClients/{id}/send-sms', [HotspotClientController::class, 'sendSmsReminder'])->name('hotspotClients.sendSms');
 Route::post('hotspotClients/{id}/activate', [HotspotClientController::class, 'activatePackage'])->name('hotspotClients.activate');
-Route::get('hotspot-payments', [App\Http\Controllers\HotspotPaymentController::class, 'index'])->name('hotspotPayments.index');
+Route::post('hotspotClients/{id}/extend', [HotspotClientController::class, 'extend'])->name('hotspotClients.extend');
+Route::get('hotspot', [App\Http\Controllers\HotspotHubController::class, 'index'])->name('hotspot.hub');
+Route::get('hotspot-payments',[App\Http\Controllers\HotspotPaymentController::class, 'index'])->name('hotspotPayments.index');
 Route::delete('hotspot-payments/{id}', [App\Http\Controllers\HotspotPaymentController::class, 'destroy'])->name('hotspotPayments.destroy');
 
 // MikroTik auto block (hotspot clients)
@@ -141,7 +143,14 @@ Route::post('mikrotik/settings', [App\Http\Controllers\MikrotikController::class
 Route::post('mikrotik/token', [App\Http\Controllers\MikrotikController::class, 'regenerateToken'])->name('mikrotik.token');
 Route::post('mikrotik/link', [App\Http\Controllers\MikrotikController::class, 'link'])->name('mikrotik.link');
 Route::post('mikrotik/unlink', [App\Http\Controllers\MikrotikController::class, 'unlink'])->name('mikrotik.unlink');
-Route::get('mikrotik/live', [App\Http\Controllers\MikrotikController::class, 'live'])->name('mikrotik.live');
+Route::post('mikrotik/block-unknown', [App\Http\Controllers\MikrotikController::class, 'blockUnknown'])->name('mikrotik.blockUnknown');
+Route::post('mikrotik/allow', [App\Http\Controllers\MikrotikController::class, 'allow'])->name('mikrotik.allow');
+Route::post('mikrotik/disallow', [App\Http\Controllers\MikrotikController::class, 'disallow'])->name('mikrotik.disallow');
+Route::get('mikrotik/dashboard', [App\Http\Controllers\MikrotikDashboardController::class, 'index'])->name('mikrotik.dashboard');
+Route::get('mikrotik/dashboard/data', [App\Http\Controllers\MikrotikDashboardController::class, 'data'])->name('mikrotik.dashboard.data');
+Route::post('mikrotik/backups', [App\Http\Controllers\MikrotikDashboardController::class, 'backupNow'])->name('mikrotik.backups.now');
+Route::get('mikrotik/backups/{name}', [App\Http\Controllers\MikrotikDashboardController::class, 'download'])->name('mikrotik.backups.download');
+Route::get('mikrotik/live',[App\Http\Controllers\MikrotikController::class, 'live'])->name('mikrotik.live');
 Route::post('mikrotik/api', [App\Http\Controllers\MikrotikController::class, 'saveApi'])->name('mikrotik.api');
 
 Route::get('/tickets/analytics', [App\Http\Controllers\TicketAnalyticsController::class, 'index'])->name('tickets.analytics');

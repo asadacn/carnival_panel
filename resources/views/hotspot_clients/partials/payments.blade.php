@@ -47,5 +47,18 @@
                 </table>
             </div>
         @endif
+        @if($extensions->isNotEmpty())
+            <div class="px-4 pt-3 pb-3 border-top">
+                <div class="small fw-bold text-muted mb-2"><i class="fas fa-hourglass-half text-warning me-1"></i> Pay later extensions</div>
+                @foreach($extensions as $e)
+                    <div class="small d-flex flex-wrap gap-2 mb-1">
+                        <span class="text-nowrap">{{ $e->created_at->format('d M Y') }}</span>
+                        <span>· {{ $e->days }} day{{ $e->days > 1 ? 's' : '' }}, till {{ $e->ends_at ? $e->ends_at->format('d M') : '—' }}</span>
+                        <span class="text-muted">· {{ optional($e->giver)->name ?: '—' }}</span>
+                        @if($e->note)<span class="text-muted">· {{ $e->note }}</span>@endif
+                    </div>
+                @endforeach
+            </div>
+        @endif
     </div>
 </div>

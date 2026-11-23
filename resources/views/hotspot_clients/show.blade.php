@@ -19,6 +19,7 @@
             @include('hotspot_clients.partials.payments')
             @include('hotspot_clients.partials.usage')
             @include('hotspot_clients.partials.renew_modal')
+            @include('hotspot_clients.partials.extend_modal')
         </div>
     </div>
 </section>

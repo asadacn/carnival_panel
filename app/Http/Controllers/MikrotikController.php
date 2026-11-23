@@ -31,7 +31,7 @@ class MikrotikController extends AppBaseController
         $installUrl = $base . '/api/mikrotik/' . $token . '/install.rsc';
         $grace = $this->sync->graceHours();
 
-        $clients = HotspotClient::query()->with('devices')->orderBy('name')->get();
+        $clients = HotspotClient::query()->with('devices')->withCount(['extensions as extensions_recent_count' => fn ($q) => $q->where('created_at', '>=', now()->subDays(30))])->orderBy('name')->get();
 
         // MAC / IP -> client, to show which router device belongs to whom
         $byId = [];
@@ -44,17 +44,36 @@ class MikrotikController extends AppBaseController
         $blocked = $this->sync->blockedEntries();
         $blockedSet = array_flip($blocked);
 
+        $unknown = $this->sync->unknownDevices();
+        $allowedDevices = $this->sync->allowedDevices();
+        $pcIps = array_flip($this->sync->panelPcIps());
+
         $devices = [];
+        $listed = [];
         foreach ($this->sync->leases() as $lease) {
             $client = $byId[$lease['mac']] ?? ($lease['ip'] ? ($byId[$lease['ip']] ?? null) : null);
             $lease['client'] = $client;
             $lease['blocked'] = isset($blockedSet[$lease['mac']]) || ($lease['ip'] && isset($blockedSet[$lease['ip']]));
+            $lease['unknown'] = isset($unknown[$lease['mac']]);
+            $lease['allowed'] = $allowedDevices[$lease['mac']] ?? null;
+            $lease['panel_pc'] = !$client && $lease['ip'] && isset($pcIps[$lease['ip']]);
+            $lease['offline'] = false;
             $devices[] = $lease;
+            $listed[$lease['mac']] = true;
         }
-        // devices nobody owns yet first: those are the ones to link
+        // blocked new devices that lost their lease: still blocked, still linkable
+        foreach ($unknown as $mac => $d) {
+            if (!isset($listed[$mac])) {
+                $devices[] = ['mac' => $mac, 'ip' => $d['ip'], 'status' => 'not on the router now', 'host' => $d['host'], 'client' => null,
+                              'blocked' => isset($blockedSet[$mac]), 'unknown' => true, 'allowed' => null, 'panel_pc' => false, 'offline' => true];
+            }
+        }
+        // devices nobody owns yet first (new ones on top): those are the ones to link
         usort($devices, function ($a, $b) {
-            return [$a['client'] ? 1 : 0, $a['ip'] ? ip2long($a['ip']) : PHP_INT_MAX]
-               <=> [$b['client'] ? 1 : 0, $b['ip'] ? ip2long($b['ip']) : PHP_INT_MAX];
+            $rank = fn ($d) => $d['client'] ? 2 : ($d['unknown'] ? 0 : 1);
+
+            return [$rank($a), $a['ip'] ? ip2long($a['ip']) : PHP_INT_MAX]
+               <=> [$rank($b), $b['ip'] ? ip2long($b['ip']) : PHP_INT_MAX];
         });
 
         $withDevice = $clients->filter(fn ($c) => count($this->sync->identifiers($c)) > 0);
@@ -85,9 +104,70 @@ class MikrotikController extends AppBaseController
             'api'            => $this->usage->apiSettings(),
             'apiConfigured'  => $this->usage->apiConfigured(),
             'apiHostGuess'   => $this->sync->lastSyncIp() ?: '192.168.10.1',
+            'fupMbps'        => $this->sync->fupMbps(),
+            'monthUsage'     => $this->sync->monthUsageByClient(),
             'oldScript'      => in_array(\App\Models\IspSetting::get(MikrotikSyncService::KEY_SCRIPT_VERSION), ['1', '2'], true),
             'pcIp'           => $this->pcIp(),
+            'blockUnknown'   => $this->sync->blockUnknown(),
+            'unknown'        => $unknown,
+            'allowedDevices' => $allowedDevices,
         ]);
+    }
+
+    /** "Block new devices" on / off. Turning it on can first allow the devices that are on the router now. */
+    public function blockUnknown(Request $request)
+    {
+        $request->validate(['on' => 'required|boolean', 'allow_current' => 'nullable|boolean']);
+
+        if (!$request->boolean('on')) {
+            $this->sync->setBlockUnknown(false);
+            Flash::success('New devices are not blocked any more: a device that belongs to nobody gets internet (from the next router sync).');
+
+            return redirect()->route('mikrotik.index');
+        }
+
+        $allowed = $this->sync->setBlockUnknown(true, $request->boolean('allow_current'));
+        $waiting = count($this->sync->unknownDevices());
+        Flash::success('Block new devices is ON. '
+            . ($allowed ? "{$allowed} device(s) on the router now were put on the allowed list. " : '')
+            . ($waiting ? "{$waiting} device(s) that belong to nobody lose internet on the next sync, until you link or allow them." : 'From now on a new device gets internet only after you link it to a client or allow it.'));
+
+        return redirect()->route('mikrotik.index');
+    }
+
+    /** Always let a device through without a client (office PC, staff phone, the router's own gear). */
+    public function allow(Request $request)
+    {
+        $request->merge(['mac' => HotspotClient::normalizeMac($request->input('mac'))]);
+        $data = $request->validate([
+            'mac'  => ['required', 'regex:/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/'],
+            'name' => 'nullable|string|max:60',
+        ]);
+
+        if (HotspotClientDevice::where('mac', $data['mac'])->exists()) {
+            Flash::error("{$data['mac']} belongs to a client: unlink it first if it should be allowed without a client.");
+
+            return redirect()->route('mikrotik.index');
+        }
+
+        $this->sync->allowDevice($data['mac'], $data['name'] ?? null);
+        Flash::success("{$data['mac']}" . (!empty($data['name']) ? " ({$data['name']})" : '') . ' is allowed: it gets internet without a client (from the next router sync).');
+
+        return redirect()->route('mikrotik.index');
+    }
+
+    public function disallow(Request $request)
+    {
+        $mac = (string) HotspotClient::normalizeMac($request->input('mac'));
+
+        if (!$this->sync->disallowDevice($mac)) {
+            Flash::error('That device is not on the allowed list.');
+        } else {
+            Flash::success("{$mac} removed from the allowed list."
+                . ($this->sync->blockUnknown() ? ' It loses internet on the next router sync (block new devices is on).' : ''));
+        }
+
+        return redirect()->route('mikrotik.index');
     }
 
     /**
@@ -158,10 +238,14 @@ class MikrotikController extends AppBaseController
             'panel_url'   => ['nullable', 'string', 'max:200', 'regex:#^https?://[^\s/"$]+/?$#i'],
             'grace_hours' => 'required|integer|min:0|max:720',
             'interval'    => 'required|integer|min:1|max:60',
+            'fup_mbps'    => 'nullable|integer|min:1|max:1000',
         ]);
 
         $this->sync->saveSettings($request->boolean('enabled'), (int) $data['grace_hours'], (int) $data['interval']);
         $this->sync->savePanelUrl($data['panel_url'] ?? '');
+        if (!empty($data['fup_mbps'])) {
+            $this->sync->saveFupMbps((int) $data['fup_mbps']);
+        }
 
         Flash::success('MikroTik auto block settings saved.'
             . ($request->boolean('enabled') ? '' : ' Blocking is OFF: the router will let every device through on its next sync.'));
@@ -194,6 +278,7 @@ class MikrotikController extends AppBaseController
 
         // one device belongs to one client: linking moves it
         HotspotClientDevice::updateOrCreate(['mac' => $data['mac']], ['hotspot_client_id' => $client->id]);
+        $this->sync->disallowDevice($data['mac']);   // now the client's package decides, not the allowed list
 
         $state = $client->internetAllowed($this->sync->graceHours())
             ? 'internet stays ON until ' . ($client->expires_at ? $client->expires_at->format('d M Y') : '-')
@@ -217,7 +302,10 @@ class MikrotikController extends AppBaseController
         } else {
             $name = $device->client ? $device->client->name : 'its client';
             $device->delete();
-            Flash::success("Device {$mac} removed from {$name}. The router lets it through from the next sync.");
+            Flash::success("Device {$mac} removed from {$name}. "
+                . ($this->sync->blockUnknown()
+                    ? 'It now belongs to nobody, so it gets NO internet from the next sync (block new devices is on). Allow it if it should stay on.'
+                    : 'The router lets it through from the next sync.'));
         }
 
         return redirect()->route('mikrotik.index');

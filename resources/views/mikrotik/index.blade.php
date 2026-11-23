@@ -19,8 +19,9 @@
             @endif
             @if(!$enabled)
                 <span class="mk-pill mk-pill-bad"><i class="fas fa-pause"></i> Blocking OFF</span>
+            @elseif($blockUnknown && count($unknown))
+                <a href="#mkNewDevices" class="mk-pill mk-pill-bad text-decoration-none"><i class="fas fa-user-lock"></i> {{ count($unknown) }} new device{{ count($unknown) > 1 ? 's' : '' }} waiting</a>
             @endif
-            <a href="{{ route('hotspotClients.index') }}" class="btn btn-light border shadow-sm"><i class="fas fa-arrow-left me-1"></i> Hotspot clients</a>
         </div>
     </div>
 
@@ -127,6 +128,12 @@
                                 <div class="small text-muted">0 = block right when the expiry date ends. 24 = one extra day.</div>
                             </div>
                             <div class="mb-3">
+                                <label class="form-label fw-bold" for="mkFup">Speed after the data limit</label>
+                                <div class="input-group">
+                                    <input type="number" min="1" max="1000" class="form-control" id="mkFup" name="fup_mbps" value="{{ old('fup_mbps', $fupMbps) }}">
+                                    <span class="input-group-text">Mbps</span>
+                                </div>
+                                <div class="small text-muted mb-3">Clients with a monthly data limit drop to this speed until the month ends.</div>
                                 <label class="form-label fw-bold" for="mkInterval">Router checks every</label>
                                 <div class="input-group">
                                     <input type="number" min="1" max="60" class="form-control" id="mkInterval" name="interval" value="{{ old('interval', $interval) }}">
@@ -143,6 +150,64 @@
                             <button type="submit" class="btn btn-link btn-sm text-danger p-0"><i class="fas fa-key me-1"></i> Make a new secret link</button>
                         </form>
                     </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- New devices --}}
+        @php
+            $unknownOnline = array_filter($unknown, fn ($d) => $d['online']);
+        @endphp
+        <div class="card border-0 shadow-sm rounded-4 mt-4 mk-newdev {{ $blockUnknown ? 'mk-newdev-on' : '' }}" id="mkNewDevices">
+            <div class="card-body d-flex flex-wrap gap-3 align-items-start">
+                <div class="mk-newdev-icon"><i class="fas {{ $blockUnknown ? 'fa-user-lock' : 'fa-door-open' }}"></i></div>
+                <div class="flex-grow-1" style="min-width: 260px;">
+                    @if($blockUnknown)
+                        <h6 class="fw-bold mb-1">Block new devices: ON</h6>
+                        <div class="small text-muted">A device that belongs to no client gets <b>no internet</b> (within {{ $interval }} min of connecting). It still shows below: <b>Link</b> it to a client, or <b>Allow</b> it (office / staff device).</div>
+                        @if(count($unknown))
+                            <div class="mt-2"><span class="badge rounded-pill bg-danger">{{ count($unknown) }} new device{{ count($unknown) > 1 ? 's' : '' }} blocked</span> <small class="text-muted">see the top of "Devices on the router"</small></div>
+                        @endif
+                    @else
+                        <h6 class="fw-bold mb-1">Block new devices: OFF</h6>
+                        <div class="small text-muted">A device that belongs to no client gets internet freely: no block, no speed limit, no data count.
+                            @if(count($unknownOnline)) <b class="text-dark">{{ count($unknownOnline) }} such device{{ count($unknownOnline) > 1 ? 's are' : ' is' }} on the router now.</b>@endif
+                        </div>
+                    @endif
+                    @if(count($allowedDevices))
+                        <div class="mt-2 small">
+                            <span class="text-muted">Always allowed without a client:</span>
+                            @foreach($allowedDevices as $mac => $a)
+                                <form method="POST" action="{{ route('mikrotik.disallow') }}" class="d-inline m-0" onsubmit="return confirm('Remove {{ $mac }} from the allowed list?{{ $blockUnknown ? ' It will lose internet on the next sync.' : '' }}');">
+                                    @csrf
+                                    <input type="hidden" name="mac" value="{{ $mac }}">
+                                    <span class="mk-chip-allowed" title="{{ $mac }}">{{ $a['name'] ?: $mac }} <button type="submit" class="btn btn-link p-0 ms-1 text-muted" title="Remove from the allowed list"><i class="fas fa-times"></i></button></span>
+                                </form>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+                <div>
+                    @if($blockUnknown)
+                        <form method="POST" action="{{ route('mikrotik.blockUnknown') }}" class="m-0" onsubmit="return confirm('Turn off? Devices that belong to nobody get internet again from the next sync.');">
+                            @csrf
+                            <input type="hidden" name="on" value="0">
+                            <button type="submit" class="btn btn-light border"><i class="fas fa-lock-open me-1"></i> Turn off</button>
+                        </form>
+                    @else
+                        <form method="POST" action="{{ route('mikrotik.blockUnknown') }}" class="m-0" style="max-width: 340px;" onsubmit="return mkConfirmBlockUnknown(this);">
+                            @csrf
+                            <input type="hidden" name="on" value="1">
+                            @if(count($unknownOnline))
+                                <div class="form-check small mb-2">
+                                    <input type="hidden" name="allow_current" value="0">
+                                    <input class="form-check-input" type="checkbox" name="allow_current" value="1" id="mkAllowCurrent" checked>
+                                    <label class="form-check-label" for="mkAllowCurrent">Keep the {{ count($unknownOnline) }} unlinked device{{ count($unknownOnline) > 1 ? 's' : '' }} on the router now working (put them on the allowed list). Only devices that come later are blocked.</label>
+                                </div>
+                            @endif
+                            <button type="submit" class="btn btn-danger"><i class="fas fa-user-lock me-1"></i> Block new devices</button>
+                        </form>
+                    @endif
                 </div>
             </div>
         </div>
@@ -184,7 +249,7 @@
                                         <div class="d-flex justify-content-between align-items-start gap-2">
                                             <div>
                                                 <a href="{{ route('hotspotClients.edit', $d['client']->id) }}" class="fw-bold">{{ $d['client']->name }}</a>
-                                                <div class="small text-muted">{{ $d['client']->contact }} · {{ $d['client']->speedLabel() }} · exp {{ $d['client']->expires_at ? $d['client']->expires_at->format('d M Y') : '—' }}@if($d['client']->devices->count() > 1) · {{ $d['client']->devices->count() }} devices @endif</div>
+                                                <div class="small text-muted">{{ $d['client']->contact }} · {{ $d['client']->speedLabel() }}@if($d['client']->data_cap_gb && app(\App\Services\MikrotikSyncService::class)->overDataCap($d['client'], (int) ($monthUsage[$d['client']->id] ?? 0))) <b class="text-danger">(limit used: slowed)</b>@endif · exp {{ $d['client']->expires_at ? $d['client']->expires_at->format('d M Y') : '—' }}@if($d['client']->devices->count() > 1) · {{ $d['client']->devices->count() }} devices @endif</div>
                                             </div>
                                             @if(in_array($d['mac'], $d['client']->deviceMacs(), true))
                                                 <form method="POST" action="{{ route('mikrotik.unlink') }}" class="m-0" onsubmit="return confirm('Remove {{ $d['mac'] }} from {{ addslashes($d['client']->name) }}? The router will stop blocking this device.');">
@@ -194,19 +259,41 @@
                                                 </form>
                                             @endif
                                         </div>
+                                    @elseif($d['panel_pc'])
+                                        <div class="small text-muted"><i class="fas fa-desktop me-1"></i> This PC (runs the panel): never blocked as a new device.</div>
                                     @else
-                                        <form method="POST" action="{{ route('mikrotik.link') }}" class="d-flex gap-1 m-0">
-                                            @csrf
-                                            <input type="hidden" name="mac" value="{{ $d['mac'] }}">
-                                            <select name="client_id" class="form-select form-select-sm mk-client-select" required>
-                                                <option value="">Whose device is this?</option>
-                                            </select>
-                                            <button type="submit" class="btn btn-sm btn-primary text-nowrap"><i class="fas fa-link"></i> Link</button>
-                                        </form>
+                                        @if($d['allowed'])
+                                            <div class="small mb-1"><i class="fas fa-check-circle text-success me-1"></i> Allowed without a client{{ $d['allowed']['name'] ? ': '.$d['allowed']['name'] : '' }}</div>
+                                        @endif
+                                        <div class="d-flex gap-1">
+                                            <form method="POST" action="{{ route('mikrotik.link') }}" class="d-flex gap-1 m-0 flex-grow-1">
+                                                @csrf
+                                                <input type="hidden" name="mac" value="{{ $d['mac'] }}">
+                                                <select name="client_id" class="form-select form-select-sm mk-client-select" required>
+                                                    <option value="">Whose device is this?</option>
+                                                </select>
+                                                <button type="submit" class="btn btn-sm btn-primary text-nowrap"><i class="fas fa-link"></i> Link</button>
+                                            </form>
+                                            @if(!$d['allowed'])
+                                                <form method="POST" action="{{ route('mikrotik.allow') }}" class="m-0" onsubmit="return mkAllowName(this);">
+                                                    @csrf
+                                                    <input type="hidden" name="mac" value="{{ $d['mac'] }}">
+                                                    <input type="hidden" name="name" value="{{ $d['host'] }}">
+                                                    <button type="submit" class="btn btn-sm btn-outline-success text-nowrap" title="Always give internet without a client (office PC, staff phone)"><i class="fas fa-check"></i> Allow</button>
+                                                </form>
+                                            @endif
+                                        </div>
                                     @endif
                                 </td>
                                 <td>
-                                    @if(!$d['client'] && !$d['blocked'])
+                                    @if($d['offline'] && $d['blocked'])
+                                        <span class="badge rounded-pill bg-danger"><i class="fas fa-ban me-1"></i> New · blocked</span>
+                                        <div class="small text-muted">not connected now</div>
+                                    @elseif(!$d['client'] && $d['blocked'])
+                                        <span class="badge rounded-pill bg-danger"><i class="fas fa-ban me-1"></i> New · blocked</span>
+                                    @elseif(!$d['client'] && ($d['allowed'] || $d['panel_pc']))
+                                        <span class="badge rounded-pill bg-success"><i class="fas fa-check me-1"></i> Allowed</span>
+                                    @elseif(!$d['client'] && !$d['blocked'])
                                         <span class="badge rounded-pill bg-light text-secondary border">Not managed</span>
                                     @elseif($d['blocked'])
                                         <span class="badge rounded-pill bg-danger"><i class="fas fa-ban me-1"></i> Blocked</span>
@@ -260,6 +347,9 @@
                                             @endif
                                         </div>
                                     </div>
+                                    @if(($c->internet_access ?: 'auto') === 'auto')
+                                        <button type="button" class="btn btn-sm btn-outline-warning text-dark text-nowrap js-hs-extend" title="Keep online a few days without payment" data-name="{{ $c->name }}" data-action="{{ route('hotspotClients.extend', $c->id) }}" data-recent="{{ $c->extensions_recent_count ?? 0 }}"><i class="fas fa-hourglass-half"></i> Pay later</button>
+                                    @endif
                                     <button type="button" class="btn btn-sm btn-success text-nowrap js-hs-renew" title="Renew: internet back on at the next sync" data-id="{{ $c->id }}" data-name="{{ $c->name }}" data-fee="{{ $c->monthly_fee !== null ? (float) $c->monthly_fee : '' }}" data-expires="{{ $c->expires_at ? $c->expires_at->format('Y-m-d') : '' }}" data-action="{{ route('hotspotClients.activate', $c->id) }}"><i class="fas fa-bolt"></i> Renew</button>
                                 </div>
                             @empty
@@ -339,6 +429,7 @@
 </section>
 
 @include('hotspot_clients.partials.renew_modal')
+@include('hotspot_clients.partials.extend_modal')
 
 <style>
     .mk-pill { display:inline-flex; align-items:center; gap:.4rem; padding:.35rem .8rem; border-radius:999px; font-size:.8rem; font-weight:600; }
@@ -359,6 +450,12 @@
     .mk-table td { padding-top:.7rem; padding-bottom:.7rem; }
     .mk-row { display:flex; justify-content:space-between; align-items:center; gap:.75rem; padding:.55rem 0; border-bottom:1px solid #f1f5f9; }
     .mk-row:last-child { border-bottom:0; }
+    .mk-newdev { border-left:4px solid #94a3b8 !important; }
+    .mk-newdev-on { border-left-color:#ef4444 !important; }
+    .mk-newdev-icon { width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; background:#f1f5f9; color:#475569; font-size:1.1rem; }
+    .mk-newdev-on .mk-newdev-icon { background:rgba(239,68,68,.12); color:#b91c1c; }
+    .mk-chip-allowed { display:inline-flex; align-items:center; padding:.15rem .6rem; margin:.15rem .15rem 0 0; border-radius:999px; background:rgba(16,185,129,.1); color:#047857; font-weight:600; }
+    .mk-chip-allowed .btn { font-size:.75rem; line-height:1; }
 </style>
 @endsection
 
@@ -449,6 +546,24 @@
         btn.querySelector('span').textContent = 'Live: on';
         mkPollLive();
         mkLiveTimer = setInterval(mkPollLive, 3000);
+    }
+
+    // "Allow": ask a name so the allowed list stays readable (prefilled with the device's own name)
+    function mkAllowName(form) {
+        var input = form.querySelector('input[name="name"]');
+        var name = window.prompt('Allow this device without a client. Name it (e.g. Office PC, Manager phone):', input.value || '');
+        if (name === null) {
+            return false;
+        }
+        input.value = name.trim();
+        return true;
+    }
+
+    function mkConfirmBlockUnknown(form) {
+        var keep = form.querySelector('#mkAllowCurrent');
+        return window.confirm(keep && !keep.checked
+            ? 'Every device on the router that belongs to no client loses internet on the next sync, staff phones and office PCs too (this PC excepted). Continue?'
+            : 'From now on a new device gets internet only after you link it to a client or allow it. Continue?');
     }
 
     function mkFilter(q) {

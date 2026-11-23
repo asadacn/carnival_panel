@@ -44,10 +44,13 @@ class HotspotClient extends Model
         'package_days',
         'monthly_fee',
         'speed_mbps',
+        'data_cap_gb',
         'status',
         'internet_access',
         'activated_at',
-        'expires_at'
+        'expires_at',
+        'grace_from',
+        'grace_until'
     ];
 
     /** internet_access values: follow the expiry date, always on, always off. */
@@ -57,6 +60,9 @@ class HotspotClient extends Model
 
     /** Speed packages offered in the form (Mbps); null speed_mbps = unlimited. */
     const SPEED_OPTIONS = [5, 10, 20];
+
+    /** Monthly data limits offered in the form (GB); null data_cap_gb = no limit. */
+    const DATA_CAP_OPTIONS = [50, 100, 200];
 
     public function speedLabel(): string
     {
@@ -82,9 +88,12 @@ class HotspotClient extends Model
         'package_days' => 'integer',
         'monthly_fee' => 'decimal:2',
         'speed_mbps' => 'integer',
+        'data_cap_gb' => 'integer',
         'status' => 'string',
         'activated_at' => 'datetime',
-        'expires_at' => 'datetime'
+        'expires_at' => 'datetime',
+        'grace_from' => 'datetime',
+        'grace_until' => 'datetime'
     ];
 
     public static $rules = [
@@ -102,18 +111,31 @@ class HotspotClient extends Model
         'package_days' => 'nullable|integer',
         'monthly_fee' => 'nullable|numeric|min:0|max:1000000',
         'speed_mbps' => 'nullable|integer|min:1|max:10000',
+        'data_cap_gb' => 'nullable|integer|min:1|max:100000',
         'expires_at' => 'nullable|date',
         'status' => 'nullable|in:active,inactive',
         'internet_access' => 'nullable|in:auto,allow,block'
     ];
 
-    /** Devices (MACs) the MikroTik sees for this client. */
     /** Renewals with the money taken, newest first. */
     public function payments()
     {
         return $this->hasMany(HotspotPayment::class, 'hotspot_client_id')->orderByDesc('paid_at')->orderByDesc('id');
     }
 
+    /** "Pay tomorrow" extensions, newest first. */
+    public function extensions()
+    {
+        return $this->hasMany(HotspotExtension::class, 'hotspot_client_id')->orderByDesc('created_at')->orderByDesc('id');
+    }
+
+    /** Kept online without payment right now ("pay tomorrow" extension running)? */
+    public function onExtension(?Carbon $now = null): bool
+    {
+        return $this->grace_until !== null && ($now ?: Carbon::now())->lessThan($this->grace_until);
+    }
+
+    /** Devices (MACs) the MikroTik sees for this client. */
     public function devices()
     {
         return $this->hasMany(HotspotClientDevice::class, 'hotspot_client_id')->orderBy('id');
@@ -168,6 +190,11 @@ class HotspotClient extends Model
                 return true;
             case self::ACCESS_BLOCK:
                 return false;
+        }
+
+        // "pay tomorrow" extension: online until grace_until, whatever the expiry says
+        if ($this->onExtension($now)) {
+            return true;
         }
 
         if ($this->status === 'inactive' || !$this->expires_at) {

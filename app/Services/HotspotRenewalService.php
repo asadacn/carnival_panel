@@ -29,9 +29,25 @@ class HotspotRenewalService
     public function newExpiry(HotspotClient $client, int $days, ?Carbon $now = null): Carbon
     {
         $now = $now ?: Carbon::now();
-        $base = $client->expires_at && $client->expires_at->greaterThan($now) ? $client->expires_at->copy() : $now->copy();
+        if ($client->expires_at && $client->expires_at->greaterThan($now)) {
+            return $client->expires_at->copy()->addDays($days)->endOfDay();
+        }
 
-        return $base->addDays($days)->endOfDay();
+        // expired: start from today, minus the "pay tomorrow" extension time the client already used
+        return $now->copy()->subSeconds($this->usedExtensionSeconds($client, $now))->addDays($days)->endOfDay();
+    }
+
+    /** Seconds of "pay tomorrow" extension used since the package ended (counted in the next package). */
+    public function usedExtensionSeconds(HotspotClient $client, ?Carbon $now = null): int
+    {
+        $now = $now ?: Carbon::now();
+        if (!$client->grace_from || !$client->grace_until || $client->grace_from->lessThan($now->copy()->subDays(45))) {
+            return 0;   // none, or an old one from before a long break
+        }
+
+        $end = $client->grace_until->lessThan($now) ? $client->grace_until : $now;
+
+        return max(0, $end->getTimestamp() - $client->grace_from->getTimestamp());
     }
 
     public function renew(
@@ -61,8 +77,9 @@ class HotspotRenewalService
             $fresh = HotspotClient::whereKey($client->id)->lockForUpdate()->firstOrFail();
 
             $before = $fresh->expires_at ? $fresh->expires_at->copy() : null;
-            $after = $this->newExpiry($fresh, $days, $now);
             $wasRunning = $before && $before->greaterThan($now);
+            $extensionSeconds = $wasRunning ? 0 : $this->usedExtensionSeconds($fresh, $now);
+            $after = $this->newExpiry($fresh, $days, $now);
 
             $payment = HotspotPayment::create([
                 'hotspot_client_id' => $fresh->id,
@@ -79,6 +96,8 @@ class HotspotRenewalService
 
             $fresh->package_days = $days;
             $fresh->expires_at = $after;
+            $fresh->grace_from = null;     // a paid package replaces any "pay tomorrow" extension
+            $fresh->grace_until = null;
             $fresh->status = 'active';
             if (!$wasRunning || !$fresh->activated_at) {
                 $fresh->activated_at = $now;
@@ -86,6 +105,9 @@ class HotspotRenewalService
             $fresh->save();
 
             $client->setRawAttributes($fresh->getAttributes(), true);
+
+            // for the confirmation message: extension days counted into this package
+            $payment->extension_days_used = $extensionSeconds > 0 ? max(1, (int) round($extensionSeconds / 86400)) : 0;
 
             return $payment;
         });

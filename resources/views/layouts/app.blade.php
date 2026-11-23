@@ -751,6 +751,9 @@
         </div>
         <!-- Main Content -->
         <div class="main-content">
+            @if(auth()->check() && request()->is('hotspot', 'hotspot/*', 'hotspotZones*', 'hotspotClients*', 'hotspot-payments*', 'mikrotik', 'mikrotik/*'))
+                @include('hotspot._nav')
+            @endif
             @include('flash::message')
             @yield('content')
             <head>

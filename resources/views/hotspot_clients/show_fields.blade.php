@@ -100,6 +100,9 @@
                                 <div class="p-3 bg-light rounded-3 text-center border">
                                     <h6 class="text-muted mb-1 text-uppercase small fw-bold">Package Days</h6>
                                     <h3 class="mb-0 text-success fw-bold">{{ $hotspotClient->package_days ?? '-' }}</h3>
+                                    @if($hotspotClient->onExtension())
+                                        <div class="badge bg-warning text-dark mt-1"><i class="fas fa-hourglass-half me-1"></i>Pay later till {{ $hotspotClient->grace_until->format('d M, h:i A') }}</div>
+                                    @endif
                                     <div class="small mt-1"><i class="fas fa-tachometer-alt text-primary me-1"></i><b>{{ $hotspotClient->speedLabel() }}</b>@if($hotspotClient->monthly_fee !== null) · ৳{{ number_format((float) $hotspotClient->monthly_fee) }}/month @endif</div>
                                 </div>
                             </div>
@@ -179,6 +182,11 @@
                     $showRenew = true;
                 }
             @endphp
+            @if((!$hotspotClient->expires_at || $hotspotClient->expires_at->lte(now()->addDay())) && ($hotspotClient->internet_access ?: 'auto') === 'auto' && !$hotspotClient->onExtension())
+                <button type="button" class="btn btn-outline-warning text-dark shadow-sm rounded-pill fw-bold px-4 js-hs-extend" data-name="{{ $hotspotClient->name }}" data-action="{{ route('hotspotClients.extend', $hotspotClient->id) }}" data-recent="{{ $hotspotClient->extensions_recent_count ?? 0 }}">
+                    <i class="fas fa-hourglass-half me-1"></i> Pay later
+                </button>
+            @endif
             <button type="button" class="btn shadow-sm rounded-pill fw-bold px-4 js-hs-renew {{ $showRenew ? 'btn-success' : 'btn-outline-success' }}" data-id="{{ $hotspotClient->id }}" data-name="{{ $hotspotClient->name }}" data-fee="{{ $hotspotClient->monthly_fee !== null ? (float) $hotspotClient->monthly_fee : '' }}" data-expires="{{ $hotspotClient->expires_at ? $hotspotClient->expires_at->format('Y-m-d') : '' }}" data-action="{{ route('hotspotClients.activate', $hotspotClient->id) }}">
                 <i class="fas fa-bolt me-1"></i> Renew
             </button>

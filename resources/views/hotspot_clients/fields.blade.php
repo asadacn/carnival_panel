@@ -184,6 +184,29 @@
     @error('speed_mbps')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
 </div>
 
+<!-- Monthly Data Limit Field -->
+@php
+    $hsCap = old('data_cap_gb', isset($hotspotClient) ? $hotspotClient->data_cap_gb : null);
+    $hsCapOptions = ['' => 'No limit'];
+    foreach (\App\Models\HotspotClient::DATA_CAP_OPTIONS as $gb) {
+        $hsCapOptions[$gb] = $gb . ' GB';
+    }
+    if ($hsCap && !isset($hsCapOptions[$hsCap])) {
+        $hsCapOptions[$hsCap] = $hsCap . ' GB';
+    }
+@endphp
+<div class="form-group col-md-6 col-lg-4 mb-3">
+    <label class="form-label fw-bold">Monthly data limit</label>
+    <div class="d-flex flex-wrap gap-2">
+        @foreach($hsCapOptions as $value => $label)
+            <input type="radio" class="btn-check" name="data_cap_gb" id="hsCap{{ $value ?: 'none' }}" value="{{ $value }}" {{ (string) $hsCap === (string) $value ? 'checked' : '' }}>
+            <label class="btn btn-sm btn-outline-primary" for="hsCap{{ $value ?: 'none' }}">{{ $label }}</label>
+        @endforeach
+    </div>
+    <small class="text-muted">After this much data in a month the speed drops (fair usage); full speed again on the 1st.</small>
+    @error('data_cap_gb')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+</div>
+
 <!-- Monthly Fee Field -->
 <div class="form-group col-md-6 col-lg-4 mb-3">
     {!! Form::label('monthly_fee', 'Monthly fee (৳)', ['class' => 'form-label fw-bold']) !!}

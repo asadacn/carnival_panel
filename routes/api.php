@@ -30,3 +30,5 @@ Route::match(['get', 'post'], 'mikrotik/{token}/sync', [App\Http\Controllers\API
     ->where('token', '[A-Za-z0-9]{20,80}')->name('mikrotik.router.sync');
 Route::get('mikrotik/{token}/install.rsc', [App\Http\Controllers\API\MikrotikSyncController::class, 'install'])
     ->where('token', '[A-Za-z0-9]{20,80}')->name('mikrotik.router.install');
+Route::get('mikrotik/{token}/backup-key.pub', [App\Http\Controllers\API\MikrotikSyncController::class, 'backupKey'])
+    ->where('token', '[A-Za-z0-9]{20,80}')->name('mikrotik.router.backup-key');

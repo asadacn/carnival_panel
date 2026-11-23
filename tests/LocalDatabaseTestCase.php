@@ -59,6 +59,9 @@ abstract class LocalDatabaseTestCase extends TestCase
         '2026_09_11_000001_create_office_expenses_table',
         '2026_11_09_000001_create_employee_salary_tables',
         // hotspot clients + MikroTik auto block
+        '2021_12_09_191010_create_hotspot_zones_table',
+        '2022_08_15_095201_add_ups_hotspot_zones_table',
+        '2023_12_28_234719_add_gps_attributes_to_hotspot_zones_table',
         '2023_09_17_233031_create_hotspot_clients_table',
         '2025_08_22_211103_add_column_name_to_hotspot_clients',
         '2026_11_22_000001_add_network_access_to_hotspot_clients_table',
@@ -66,6 +69,7 @@ abstract class LocalDatabaseTestCase extends TestCase
         '2026_11_22_000003_create_hotspot_device_usage_table',
         '2026_11_23_000001_create_hotspot_payments_table',
         '2026_11_23_000002_add_speed_to_hotspot_clients_table',
+        '2026_11_23_000003_add_fair_usage_and_extensions_to_hotspot_clients',
     ];
 
     protected static $schemaReady = false;
@@ -123,7 +127,7 @@ abstract class LocalDatabaseTestCase extends TestCase
         foreach ([
             'salary_payments', 'salary_advances', 'salary_slips', 'employees', 'office_expenses',
             'ticket_timelines', 'tickets', 'technicians', 'complain_types',
-            'hotspot_payments', 'hotspot_device_usage', 'hotspot_client_devices', 'hotspot_clients', 'client_wallet_transactions', 'due_bill_payments', 'due_bills', 'sms_logs', 'sms_campaigns', 'client_comments', 'clients', 'users',
+            'hotspot_extensions', 'hotspot_payments', 'hotspot_device_usage', 'hotspot_client_devices', 'hotspot_clients', 'client_wallet_transactions', 'due_bill_payments', 'due_bills', 'sms_logs', 'sms_campaigns', 'client_comments', 'clients', 'users',
         ] as $table) {
             DB::table($table)->delete();
         }

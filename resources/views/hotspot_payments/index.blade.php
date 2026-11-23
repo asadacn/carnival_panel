@@ -9,7 +9,6 @@
             <span class="page-title-icon"><i class="fas fa-coins"></i></span>
             Hotspot Collections
         </h1>
-        <a href="{{ route('hotspotClients.index') }}" class="btn btn-light border shadow-sm"><i class="fas fa-arrow-left me-1"></i> Hotspot clients</a>
     </div>
 
     <div class="section-body">
