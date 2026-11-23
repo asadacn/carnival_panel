@@ -65,6 +65,7 @@ abstract class LocalDatabaseTestCase extends TestCase
         '2026_11_22_000002_create_hotspot_client_devices_table',
         '2026_11_22_000003_create_hotspot_device_usage_table',
         '2026_11_23_000001_create_hotspot_payments_table',
+        '2026_11_23_000002_add_speed_to_hotspot_clients_table',
     ];
 
     protected static $schemaReady = false;

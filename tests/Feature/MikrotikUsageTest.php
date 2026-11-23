@@ -78,12 +78,18 @@ class MikrotikUsageTest extends LocalDatabaseTestCase
 
         $this->assertSame('1', IspSetting::get(MikrotikSyncService::KEY_SCRIPT_VERSION));
         $this->login();
-        $this->get(route('mikrotik.index'))->assertSee('The router still runs the old script');
+        $this->get(route('mikrotik.index'))->assertSee('The router still runs an old script');
 
+        // v2 script: gets #meter, but not the v3 #speed part
         $v2 = $this->call('POST', "/api/mikrotik/{$token}/sync", [], [], [], [], "#v2\n#leases\n#usage\n")->getContent();
         $this->assertSame("#panel-block-list\nAA:00:00:00:00:02\n#meter\nAA:00:00:00:00:01\n#end\n", $v2);
         $this->assertSame('2', IspSetting::get(MikrotikSyncService::KEY_SCRIPT_VERSION));
-        $this->get(route('mikrotik.index'))->assertDontSee('The router still runs the old script');
+        $this->get(route('mikrotik.index'))->assertSee('The router still runs an old script');
+
+        $v3 = $this->call('POST', "/api/mikrotik/{$token}/sync", [], [], [], [], "#v3\n#leases\n#usage\n")->getContent();
+        $this->assertSame("#panel-block-list\nAA:00:00:00:00:02\n#meter\nAA:00:00:00:00:01\n#speed\n#end\n", $v3);
+        $this->assertSame('3', IspSetting::get(MikrotikSyncService::KEY_SCRIPT_VERSION));
+        $this->get(route('mikrotik.index'))->assertDontSee('The router still runs an old script');
     }
 
     public function test_check_in_turns_router_counters_into_daily_usage(): void
@@ -132,7 +138,7 @@ class MikrotikUsageTest extends LocalDatabaseTestCase
     {
         $script = $this->sync->routerScript('http://192.168.10.25:8099/api/mikrotik/x/sync');
 
-        $this->assertStringContainsString(':local body "#v2\n#leases\n"', $script);
+        $this->assertStringContainsString(':local body "#v3\n#leases\n"', $script);
         $this->assertStringContainsString('/ip firewall mangle find where chain="panel-q"', $script);
         $this->assertStringContainsString('action=jump jump-target=panel-q src-address-list=panel-q', $script);
         $this->assertStringContainsString('action=fasttrack-connection', $script);

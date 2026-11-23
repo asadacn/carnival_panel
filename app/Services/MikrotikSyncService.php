@@ -183,11 +183,12 @@ class MikrotikSyncService
     }
 
     /**
-     * Text the router script reads: header, one MAC or IP per line to block, then (for the v2
-     * script only, $meter not null) "#meter" and the MACs to count data for, footer.
-     * A v1 script would block every line it reads, so it must never get the #meter part.
+     * Text the router script reads: header, one MAC or IP per line to block, then (v2+ script only,
+     * $meter not null) "#meter" and the MACs to count data for, then (v3 script only, $speed not null)
+     * "#speed" and "panel-s <client id>|<Mbps>|<MAC>" lines, footer.
+     * An older script would block every line it reads, so it must never get the parts it does not know.
      */
-    public function blockListText(?array $entries = null, ?array $meter = null): string
+    public function blockListText(?array $entries = null, ?array $meter = null, ?array $speed = null): string
     {
         $entries = $entries ?? $this->blockedEntries();
         $lines = fn (array $list) => implode('', array_map(fn ($e) => $e . "\n", $list));
@@ -195,6 +196,7 @@ class MikrotikSyncService
         return self::LIST_HEADER . "\n"
             . $lines($entries)
             . ($meter !== null ? "#meter\n" . $lines($meter) : '')
+            . ($speed !== null ? "#speed\n" . $lines($speed) : '')
             . self::LIST_FOOTER . "\n";
     }
 
@@ -210,10 +212,43 @@ class MikrotikSyncService
         return array_values(array_filter($macs, fn ($m) => preg_match('/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/', $m)));
     }
 
-    /** Router body sent by the v2 script ("#v2" line) can take the #meter part. */
+    /**
+     * Speed limits for the router: one line per device of every current client with a speed package,
+     * "panel-s <client id>|<Mbps>|<MAC>". The router makes one simple queue per client for all its
+     * devices together; clients without a package (unlimited) get no queue.
+     */
+    public function speedLines(): array
+    {
+        $lines = [];
+        HotspotClient::query()
+            ->whereNotNull('speed_mbps')->where('speed_mbps', '>', 0)
+            ->with('devices')
+            ->orderBy('id')
+            ->each(function (HotspotClient $client) use (&$lines) {
+                foreach ($client->deviceMacs() as $mac) {
+                    if (preg_match('/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/', $mac)) {
+                        $lines[] = 'panel-s ' . $client->id . '|' . (int) $client->speed_mbps . '|' . $mac;
+                    }
+                }
+            });
+
+        return $lines;
+    }
+
+    /** Version of the router script that sent this body: "#v3" / "#v2" line, else 1. */
+    public function scriptVersion(string $body): int
+    {
+        if (preg_match('/^#v(\d+)\r?$/m', $body, $m)) {
+            return (int) $m[1];
+        }
+
+        return 1;
+    }
+
+    /** Router body sent by the v2+ script can take the #meter part. */
     public function isV2Body(string $body): bool
     {
-        return (bool) preg_match('/^#v2\r?$/m', $body);
+        return $this->scriptVersion($body) >= 2;
     }
 
     /**
@@ -397,14 +432,15 @@ class MikrotikSyncService
         $tagLen = strlen($tag);
 
         return self::lf(<<<RSC
-# panel-sync v2 - made by the panel (Hotspot clients > MikroTik auto block).
+# panel-sync v3 - made by the panel (Hotspot clients > MikroTik auto block).
 # 1. Sends the DHCP leases and the per-device byte counters to the panel.
 # 2. Blocks / unblocks devices with /ip firewall raw rules "{$tag}<MAC or IP>".
 # 3. Keeps per-device byte counters: mangle chain "panel-q" (rules "panel-q <MAC> up|down"),
 #    address-list "panel-q", and keeps those devices out of FastTrack so nothing is missed.
+# 4. Speed packages: one simple queue "panel-s <client id>" per client, for all its devices.
 :local url "{$url}"
 
-:local body "#v2\\n#leases\\n"
+:local body "#v3\\n#leases\\n"
 :foreach l in=[/ip dhcp-server lease find] do={
   :do {
     :local mac [/ip dhcp-server lease get \$l mac-address]
@@ -446,6 +482,9 @@ class MikrotikSyncService
   :local want [:toarray ""]
   :local meter [:toarray ""]
   :local meterSent false
+  :local speedSent false
+  :local speedLimit [:toarray ""]
+  :local speedTarget [:toarray ""]
   :local mode "block"
   :local pos 0
   :local len [:len \$data]
@@ -455,8 +494,27 @@ class MikrotikSyncService
     :local line [:pick \$data \$pos \$eol]
     :set pos (\$eol + 1)
     :if (\$line = "#meter") do={ :set mode "meter"; :set meterSent true }
+    :if (\$line = "#speed") do={ :set mode "speed"; :set speedSent true }
     :if ([:len \$line] > 0 && [:pick \$line 0 1] != "#") do={
-      :if (\$mode = "block") do={ :set (\$want->\$line) true } else={ :set (\$meter->\$line) true }
+      :if (\$mode = "block") do={ :set (\$want->\$line) true }
+      :if (\$mode = "meter") do={ :set (\$meter->\$line) true }
+      :if (\$mode = "speed") do={
+        # "panel-s <client id>|<Mbps>|<MAC>"
+        :local p1 [:find \$line "|"]
+        :local name [:pick \$line 0 \$p1]
+        :local rest [:pick \$line (\$p1 + 1) [:len \$line]]
+        :local p2 [:find \$rest "|"]
+        :set (\$speedLimit->\$name) [:pick \$rest 0 \$p2]
+        :local mac [:pick \$rest (\$p2 + 1) [:len \$rest]]
+        :foreach l in=[/ip dhcp-server lease find where mac-address=\$mac] do={
+          :local ip [:tostr [/ip dhcp-server lease get \$l address]]
+          :if ([:typeof (\$speedTarget->\$name)] = "str") do={
+            :set (\$speedTarget->\$name) ((\$speedTarget->\$name) . "," . \$ip . "/32")
+          } else={
+            :set (\$speedTarget->\$name) (\$ip . "/32")
+          }
+        }
+      }
     }
   }
 
@@ -543,6 +601,34 @@ class MikrotikSyncService
     :if ([:len \$ft] > 0 && [:len [/ip firewall filter find where comment="panel-q no-fasttrack"]] = 0) do={
       /ip firewall filter add chain=forward action=accept connection-state=established,related src-address-list=panel-q comment="panel-q no-fasttrack" place-before=[:pick \$ft 0]
       /ip firewall filter add chain=forward action=accept connection-state=established,related dst-address-list=panel-q comment="panel-q no-fasttrack" place-before=[:pick \$ft 0]
+    }
+  }
+
+  # --- speed packages: one simple queue per client, all its devices together ---
+  :if (\$speedSent) do={
+    :foreach q in=[/queue simple find where name~"^panel-s "] do={
+      :local n [/queue simple get \$q name]
+      :if ([:typeof (\$speedTarget->\$n)] != "str") do={ /queue simple remove \$q }
+    }
+    :foreach n,t in=\$speedTarget do={
+      :local mbps (\$speedLimit->\$n)
+      :local lim (\$mbps . "M/" . \$mbps . "M")
+      :local q [/queue simple find where name=\$n]
+      :if ([:len \$q] = 0) do={
+        :local first [/queue simple find where dynamic=no]
+        :if ([:len \$first] > 0) do={
+          :do {
+            /queue simple add name=\$n target=\$t max-limit=\$lim comment="panel speed package" place-before=[:pick \$first 0]
+          } on-error={
+            /queue simple add name=\$n target=\$t max-limit=\$lim comment="panel speed package"
+          }
+        } else={
+          /queue simple add name=\$n target=\$t max-limit=\$lim comment="panel speed package"
+        }
+        :log info ("panel-sync: speed " . \$n . " = " . \$mbps . " Mbps")
+      } else={
+        /queue simple set \$q target=\$t max-limit=\$lim
+      }
     }
   }
 }

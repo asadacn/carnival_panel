@@ -29,6 +29,11 @@ trait NormalizesHotspotNetworkFields
             $merge['ip_address'] = $ip === '' ? null : $ip;
         }
 
+        // "Unlimited" in the speed select is an empty value
+        if ($this->has('speed_mbps') && trim((string) $this->input('speed_mbps')) === '') {
+            $merge['speed_mbps'] = null;
+        }
+
         if ($this->has('internet_access') && trim((string) $this->input('internet_access')) === '') {
             $merge['internet_access'] = HotspotClient::ACCESS_AUTO;
         }

@@ -60,7 +60,7 @@
                     <div class="card-body">
                         @if($oldScript)
                             <div class="alert alert-danger small mb-3">
-                                <b><i class="fas fa-sync me-1"></i> The router still runs the old script</b> — blocking works, but data usage and live speed need the new one.
+                                <b><i class="fas fa-sync me-1"></i> The router still runs an old script</b> — blocking works, but data usage, live speed and speed packages need the new one.
                                 Paste the install command below into the MikroTik terminal again.
                             </div>
                         @endif
@@ -184,7 +184,7 @@
                                         <div class="d-flex justify-content-between align-items-start gap-2">
                                             <div>
                                                 <a href="{{ route('hotspotClients.edit', $d['client']->id) }}" class="fw-bold">{{ $d['client']->name }}</a>
-                                                <div class="small text-muted">{{ $d['client']->contact }} · exp {{ $d['client']->expires_at ? $d['client']->expires_at->format('d M Y') : '—' }}@if($d['client']->devices->count() > 1) · {{ $d['client']->devices->count() }} devices @endif</div>
+                                                <div class="small text-muted">{{ $d['client']->contact }} · {{ $d['client']->speedLabel() }} · exp {{ $d['client']->expires_at ? $d['client']->expires_at->format('d M Y') : '—' }}@if($d['client']->devices->count() > 1) · {{ $d['client']->devices->count() }} devices @endif</div>
                                             </div>
                                             @if(in_array($d['mac'], $d['client']->deviceMacs(), true))
                                                 <form method="POST" action="{{ route('mikrotik.unlink') }}" class="m-0" onsubmit="return confirm('Remove {{ $d['mac'] }} from {{ addslashes($d['client']->name) }}? The router will stop blocking this device.');">

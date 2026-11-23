@@ -85,7 +85,7 @@ class MikrotikController extends AppBaseController
             'api'            => $this->usage->apiSettings(),
             'apiConfigured'  => $this->usage->apiConfigured(),
             'apiHostGuess'   => $this->sync->lastSyncIp() ?: '192.168.10.1',
-            'oldScript'      => \App\Models\IspSetting::get(MikrotikSyncService::KEY_SCRIPT_VERSION) === '1',
+            'oldScript'      => in_array(\App\Models\IspSetting::get(MikrotikSyncService::KEY_SCRIPT_VERSION), ['1', '2'], true),
             'pcIp'           => $this->pcIp(),
         ]);
     }

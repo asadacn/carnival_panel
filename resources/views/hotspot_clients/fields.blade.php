@@ -161,6 +161,29 @@
     </div>
 </div>
 
+<!-- Speed Package Field -->
+@php
+    $hsSpeed = old('speed_mbps', isset($hotspotClient) ? $hotspotClient->speed_mbps : null);
+    $hsSpeedOptions = ['' => 'Unlimited'];
+    foreach (\App\Models\HotspotClient::SPEED_OPTIONS as $mbps) {
+        $hsSpeedOptions[$mbps] = $mbps . ' Mbps';
+    }
+    if ($hsSpeed && !isset($hsSpeedOptions[$hsSpeed])) {
+        $hsSpeedOptions[$hsSpeed] = $hsSpeed . ' Mbps';   // keep a speed that is no longer in the list
+    }
+@endphp
+<div class="form-group col-md-6 col-lg-4 mb-3">
+    <label class="form-label fw-bold">Speed package</label>
+    <div class="d-flex flex-wrap gap-2">
+        @foreach($hsSpeedOptions as $value => $label)
+            <input type="radio" class="btn-check" name="speed_mbps" id="hsSpeed{{ $value ?: 'unl' }}" value="{{ $value }}" {{ (string) $hsSpeed === (string) $value ? 'checked' : '' }}>
+            <label class="btn btn-sm btn-outline-primary" for="hsSpeed{{ $value ?: 'unl' }}">{{ $label }}</label>
+        @endforeach
+    </div>
+    <small class="text-muted">For all of this client's devices together. The MikroTik applies it at its next sync.</small>
+    @error('speed_mbps')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+</div>
+
 <!-- Monthly Fee Field -->
 <div class="form-group col-md-6 col-lg-4 mb-3">
     {!! Form::label('monthly_fee', 'Monthly fee (৳)', ['class' => 'form-label fw-bold']) !!}

@@ -43,6 +43,7 @@ class HotspotClient extends Model
         'adrress',
         'package_days',
         'monthly_fee',
+        'speed_mbps',
         'status',
         'internet_access',
         'activated_at',
@@ -53,6 +54,14 @@ class HotspotClient extends Model
     const ACCESS_AUTO = 'auto';
     const ACCESS_ALLOW = 'allow';
     const ACCESS_BLOCK = 'block';
+
+    /** Speed packages offered in the form (Mbps); null speed_mbps = unlimited. */
+    const SPEED_OPTIONS = [5, 10, 20];
+
+    public function speedLabel(): string
+    {
+        return $this->speed_mbps ? $this->speed_mbps . ' Mbps' : 'Unlimited';
+    }
 
     const ACCESS_OPTIONS = [
         self::ACCESS_AUTO  => 'Auto (by expiry date)',
@@ -72,6 +81,7 @@ class HotspotClient extends Model
         'adrress' => 'string',
         'package_days' => 'integer',
         'monthly_fee' => 'decimal:2',
+        'speed_mbps' => 'integer',
         'status' => 'string',
         'activated_at' => 'datetime',
         'expires_at' => 'datetime'
@@ -91,6 +101,7 @@ class HotspotClient extends Model
         'adrress' => 'nullable',
         'package_days' => 'nullable|integer',
         'monthly_fee' => 'nullable|numeric|min:0|max:1000000',
+        'speed_mbps' => 'nullable|integer|min:1|max:10000',
         'expires_at' => 'nullable|date',
         'status' => 'nullable|in:active,inactive',
         'internet_access' => 'nullable|in:auto,allow,block'

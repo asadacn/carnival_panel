@@ -94,7 +94,7 @@
                         </td>
                         <td>
                             <div class="d-flex flex-column">
-                                <span class="fw-bold text-dark">{{ $client->package_days ? $client->package_days . ' Days' : 'N/A' }}</span>
+                                <span class="fw-bold text-dark">{{ $client->package_days ? $client->package_days . ' Days' : 'N/A' }} <span class="badge rounded-pill {{ $client->speed_mbps ? 'bg-primary-soft text-primary' : 'bg-light text-secondary border' }} ms-1" title="Speed package"><i class="fas fa-tachometer-alt me-1"></i>{{ $client->speedLabel() }}</span></span>
                                 @if($client->expires_at)
                                     <small class="text-muted">Exp: {{ $client->expires_at->format('d M, Y') }}</small>
                                 @endif

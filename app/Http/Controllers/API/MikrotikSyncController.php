@@ -31,13 +31,15 @@ class MikrotikSyncController extends Controller
         if ($request->isMethod('post')) {
             $this->sync->recordCheckIn($body, $request->ip(), count($entries));
             // the page warns when the router still runs the old script (no data usage meters)
-            \App\Models\IspSetting::set(MikrotikSyncService::KEY_SCRIPT_VERSION, $this->sync->isV2Body($body) ? '2' : '1');
+            \App\Models\IspSetting::set(MikrotikSyncService::KEY_SCRIPT_VERSION, (string) $this->sync->scriptVersion($body));
         }
 
         // only the v2 script understands the #meter part (v1 would block those devices)
-        $meter = $this->sync->isV2Body($body) ? $this->sync->meterMacs() : null;
+        $version = $this->sync->scriptVersion($body);
+        $meter = $version >= 2 ? $this->sync->meterMacs() : null;
+        $speed = $version >= 3 ? $this->sync->speedLines() : null;
 
-        return response($this->sync->blockListText($entries, $meter), 200)
+        return response($this->sync->blockListText($entries, $meter, $speed), 200)
             ->header('Content-Type', 'text/plain; charset=utf-8')
             ->header('Cache-Control', 'no-store');
     }

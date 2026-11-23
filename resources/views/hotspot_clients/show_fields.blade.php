@@ -100,6 +100,7 @@
                                 <div class="p-3 bg-light rounded-3 text-center border">
                                     <h6 class="text-muted mb-1 text-uppercase small fw-bold">Package Days</h6>
                                     <h3 class="mb-0 text-success fw-bold">{{ $hotspotClient->package_days ?? '-' }}</h3>
+                                    <div class="small mt-1"><i class="fas fa-tachometer-alt text-primary me-1"></i><b>{{ $hotspotClient->speedLabel() }}</b>@if($hotspotClient->monthly_fee !== null) · ৳{{ number_format((float) $hotspotClient->monthly_fee) }}/month @endif</div>
                                 </div>
                             </div>
                             <div class="col-md-8">
