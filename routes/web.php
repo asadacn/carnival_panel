@@ -30,7 +30,26 @@ use App\Http\Livewire\TechnicianManager;
 */
 
 Route::get('/', function () {
-    return view('welcome');
+    // Public landing page. The DB reads are optional: if they fail the page
+    // still renders with its built-in copy.
+    $packages = collect();
+    $areas = collect();
+    try {
+        $packages = \App\Models\Package::isp(config('app.isp_code', 'carnival'))
+            ->where('price', '>', 0)
+            ->orderBy('price')
+            ->get(['title', 'price', 'descriptoin']);
+        $areas = \App\Models\Area::orderBy('area')->pluck('area')
+            ->map(fn ($a) => trim((string) $a))
+            ->filter()
+            ->unique()
+            ->take(30)
+            ->values();
+    } catch (\Throwable $e) {
+        report($e);
+    }
+
+    return view('welcome', compact('packages', 'areas'));
 });
 
 
