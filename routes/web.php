@@ -36,7 +36,15 @@ Route::get('/', function () {
 
 Auth::routes(['register' => false]);
 
-Route::middleware(['auth'])->group(function () {
+// role.access checks every route below against config/roles.php
+Route::middleware(['auth', 'role.access'])->group(function () {
+// Panel users & roles (admin only, see config/roles.php)
+Route::get('users', [App\Http\Controllers\UserController::class, 'index'])->name('users.index');
+Route::post('users', [App\Http\Controllers\UserController::class, 'store'])->name('users.store');
+Route::put('users/{user}', [App\Http\Controllers\UserController::class, 'update'])->whereNumber('user')->name('users.update');
+Route::post('users/{user}/password', [App\Http\Controllers\UserController::class, 'password'])->whereNumber('user')->name('users.password');
+Route::post('users/{user}/toggle', [App\Http\Controllers\UserController::class, 'toggle'])->whereNumber('user')->name('users.toggle');
+
 // AJAX endpoints for client data (protected with auth)
 Route::get('ajax/clients/{clientId}/bills', [App\Http\Controllers\DueBillController::class, 'getBillsForClient'])->name('ajax.client.bills');
 // Navbar quick client search

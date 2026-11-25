@@ -78,6 +78,7 @@
         <a href="{{ url('/') }}">{{ isp_name() }}</a>
     </div>
 
+    {{-- Items are shown per role (config/roles.php); the routes themselves are checked by the role.access middleware. --}}
     <ul class="sidebar-menu">
 
         <li class="menu-header">@lang('menu.core_operations')</li>
@@ -88,6 +89,7 @@
             </a>
         </li>
 
+        @can('clients.view')
         <li class="menu-item-featured {{ Request::is('clients') || Request::is('clients/*') && !Request::is('clients/closed*') ? 'active' : '' }}">
             <a href="{{ route('clients.index') }}"><i class="fa fa-users"></i><span>@lang('models/clients.plural')</span></a>
         </li>
@@ -95,7 +97,9 @@
         <li class="menu-item-featured {{ Request::is('clients/closed*') ? 'active' : '' }}">
             <a href="{{ route('clients.closed') }}"><i class="fas fa-user-slash"></i><span>@lang('menu.closed_clients')</span></a>
         </li>
+        @endcan
 
+        @can('billing.collect')
         <li class="dropdown menu-item-featured {{ Request::is('due-bills*', 'due-bill-payments*', 'client-wallet*') ? 'active' : '' }}">
             <a href="{{ route('due-bills.index') }}" class="nav-link has-dropdown">
                 <i class="fa fa-file-invoice-dollar"></i><span>@lang('menu.billing_collections')</span>
@@ -104,79 +108,108 @@
                 <li class="{{ Request::is('due-bills') || (Request::is('due-bills/*') && !Request::is('due-bills/generate*', 'due-bills/report*')) ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('due-bills.index') }}"><i class="fa fa-receipt"></i><span>@lang('menu.due_bills')</span></a>
                 </li>
+                @can('billing.manage')
                 <li class="{{ Request::is('due-bills/generate*') ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('due-bills.generate') }}"><i class="fa fa-layer-group"></i><span>@lang('menu.monthly_bills')</span></a>
                 </li>
+                @endcan
                 <li class="{{ Request::is('due-bill-payments*') ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('due-bill-payments.index') }}"><i class="fa fa-credit-card"></i><span>@lang('menu.payments')</span></a>
                 </li>
                 <li class="{{ Request::is('client-wallet*') ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('client-wallet.index') }}"><i class="fa fa-piggy-bank"></i><span>@lang('menu.advance_deposit')</span></a>
                 </li>
+                @can('reports.view')
                 <li class="{{ Request::is('due-bills/report*') ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('due-bills.report') }}"><i class="fa fa-chart-bar"></i><span>@lang('menu.billing_report')</span></a>
                 </li>
+                @endcan
             </ul>
         </li>
+        @endcan
 
+        @can('sms.send')
         <li class="dropdown menu-item-featured {{ Request::is('sMSTEMPALTES*', 'sms_log*', 'create_bulk_sms*') ? 'active' : '' }}">
-            <a href="{{ route('create_bulk_sms') }}" class="nav-link has-dropdown">
+            <a href="{{ Gate::allows('sms.bulk') ? route('create_bulk_sms') : route('sms_log') }}" class="nav-link has-dropdown">
                 <i class="fa fa-comments"></i><span>@lang('menu.sms_messaging')</span>
             </a>
             <ul class="dropdown-menu">
+                @can('sms.bulk')
                 <li class="{{ Request::is('create_bulk_sms*') ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('create_bulk_sms') }}"><i class="fa fa-sms"></i><span>@lang('menu.bulk_sms')</span></a>
                 </li>
                 <li class="{{ Request::is('sMSTEMPALTES*') ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('sMSTEMPALTES.index') }}"><i class="fa fa-file-alt"></i><span>@lang('models/sMSTEMPALTES.plural')</span></a>
                 </li>
+                @endcan
                 <li class="{{ Request::is('sms_log*') ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('sms_log') }}"><i class="fa fa-history"></i><span>@lang('models/sMSLOGS.plural')</span></a>
                 </li>
             </ul>
         </li>
+        @endcan
 
+        @can('tickets.handle')
         <li class="dropdown menu-item-featured {{ Request::is('tickets*') || Request::is('tickets') || Request::is('complain-types*') ? 'active' : '' }}">
             <a href="{{ route('tickets.live') }}" class="nav-link has-dropdown"><i class="fa fa-ticket-alt"></i><span>@lang('menu.tickets')</span></a>
             <ul class="dropdown-menu">
                 <li class="{{ Request::is('tickets') ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('tickets.live') }}"><i class="fa fa-list"></i><span>@lang('menu.active_tickets')</span></a>
                 </li>
+                @can('reports.view')
                 <li class="{{ Request::is('tickets/analytics') ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('tickets.analytics') }}"><i class="fa fa-chart-pie"></i><span>@lang('menu.ticket_analytics')</span></a>
                 </li>
+                @endcan
+                @can('setup.manage')
                 <li class="{{ Request::is('complain-types*') ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('complain-types.index') }}"><i class="fa fa-tags"></i><span>Complaint Categories</span></a>
                 </li>
+                @endcan
             </ul>
         </li>
+        @endcan
 
+        @can('investments.manage')
         <li class="menu-item-featured {{ Request::is('investments*') ? 'active' : '' }}">
             <a href="{{ route('investments.index') }}"><i class="fa fa-money-bill-wave"></i><span>@lang('models/investments.plural')</span></a>
         </li>
+        @endcan
 
+        @can('expenses.add')
         <li class="menu-item-featured {{ Request::is('office-expenses*') ? 'active' : '' }}">
             <a href="{{ route('office-expenses.index') }}"><i class="fa fa-file-invoice-dollar"></i><span>@lang('menu.daily_expenses')</span></a>
         </li>
+        @endcan
 
+        @if (Gate::any(['setup.manage', 'hotspot.use']))
         <li class="menu-header">@lang('menu.network_infrastructure')</li>
+        @endif
 
+        @can('setup.manage')
         <li class="menu-item-featured {{ Request::is('packages*') ? 'active' : '' }}">
             <a href="{{ route('packages.index') }}"><i class="fa fa-box-open"></i><span>@lang('models/packages.plural')</span></a>
         </li>
+        @endcan
 
+        @can('hotspot.use')
         {{-- one entry for the whole hotspot business; its pages share a tab bar (hotspot/_nav) --}}
         <li class="menu-item-featured {{ Request::is('hotspot', 'hotspot/*', 'hotspotZones*', 'hotspotClients*', 'hotspot-payments*', 'mikrotik', 'mikrotik/*') ? 'active' : '' }}">
             <a href="{{ route('hotspot.hub') }}"><i class="fa fa-wifi"></i><span>@lang('menu.hotspot')</span></a>
         </li>
+        @endcan
 
+        @can('setup.manage')
         <li class="menu-item-featured {{ Request::is('areas*') ? 'active' : '' }}">
             <a href="{{ route('areas.index') }}"><i class="fa fa-map-marked-alt"></i><span>@lang('models/areas.plural')</span></a>
         </li>
+        @endcan
 
-
+        @if (Gate::any(['hr.manage', 'setup.manage', 'tickets.handle']))
         <li class="menu-header">@lang('menu.staff_collection')</li>
+        @endif
 
+        @can('hr.manage')
         <li class="dropdown menu-item-featured {{ Request::is('employees*', 'salaries*', 'salary-advances*') ? 'active' : '' }}">
             <a href="{{ route('employees.index') }}" class="nav-link has-dropdown">
                 <i class="fa fa-id-badge"></i><span>@lang('menu.employees_salary')</span>
@@ -196,24 +229,41 @@
                 </li>
             </ul>
         </li>
+        @endcan
 
+        @can('setup.manage')
         <li class="menu-item-featured {{ Request::is('collectors*') ? 'active' : '' }}">
             <a href="{{ route('collectors.index') }}"><i class="fa fa-user-tie"></i><span>@lang('models/collectors.plural')</span></a>
         </li>
+        @endcan
 
+        @can('tickets.handle')
         <li class="menu-item-featured {{ Request::is('technicians*') ? 'active' : '' }}">
             <a href="{{ route('technicians') }}"><i class="fa fa-tools"></i><span>@lang('menu.technicians')</span></a>
         </li>
+        @endcan
 
+        @can('setup.manage')
         <li class="menu-item-featured {{ Request::is('cardSellers*') ? 'active' : '' }}">
             <a href="{{ route('cardSellers.index') }}"><i class="fa fa-credit-card"></i><span>@lang('models/cardSellers.plural')</span></a>
         </li>
+        @endcan
 
+        @if (Gate::any(['settings.manage', 'users.manage']))
         <li class="menu-header">@lang('menu.settings')</li>
+        @endif
 
+        @can('users.manage')
+        <li class="menu-item-featured {{ Request::is('users*') ? 'active' : '' }}">
+            <a href="{{ route('users.index') }}"><i class="fa fa-user-shield"></i><span>Users &amp; roles</span></a>
+        </li>
+        @endcan
+
+        @can('settings.manage')
         <li class="menu-item-featured {{ Request::is('isp-settings*') ? 'active' : '' }}">
             <a href="{{ route('isp-settings.index') }}"><i class="fa fa-sliders-h"></i><span>@lang('menu.isp_settings')</span></a>
         </li>
+        @endcan
 
     </ul>
 </aside>

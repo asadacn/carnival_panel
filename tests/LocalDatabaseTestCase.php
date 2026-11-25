@@ -70,6 +70,8 @@ abstract class LocalDatabaseTestCase extends TestCase
         '2026_11_23_000001_create_hotspot_payments_table',
         '2026_11_23_000002_add_speed_to_hotspot_clients_table',
         '2026_11_23_000003_add_fair_usage_and_extensions_to_hotspot_clients',
+        // panel roles (admin / manager / staff)
+        '2026_11_25_000002_add_role_to_users_table',
     ];
 
     protected static $schemaReady = false;
@@ -131,6 +133,15 @@ abstract class LocalDatabaseTestCase extends TestCase
         ] as $table) {
             DB::table($table)->delete();
         }
+
+        // The users table defaults new accounts to the "staff" role. Tests that just need a
+        // signed-in user (actingAs a forceCreate'd user) mean "someone who can do everything",
+        // so a user created without a role here is an admin. Role tests set the role explicitly.
+        \App\Models\User::creating(function ($user) {
+            if (empty($user->role)) {
+                $user->role = 'admin';
+            }
+        });
     }
 
     protected function tearDown(): void

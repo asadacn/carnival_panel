@@ -23,6 +23,10 @@ class User extends Authenticatable
         'email',
         'password',
         'locale',
+        'role',
+        'is_active',
+        'phone',
+        'last_login_at',
     ];
 
     /**
@@ -42,5 +46,18 @@ class User extends Authenticatable
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'last_login_at' => 'datetime',
+        'is_active' => 'boolean',
     ];
+
+    /** Role key after fallbacks (no role yet = admin). See config/roles.php. */
+    public function panelRole(): string
+    {
+        return \App\Support\Roles::normalize($this->role ?? null);
+    }
+
+    public function isPanelAdmin(): bool
+    {
+        return $this->panelRole() === \App\Support\Roles::ADMIN;
+    }
 }

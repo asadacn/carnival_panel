@@ -25,6 +25,14 @@ class AuthServiceProvider extends ServiceProvider
     {
         $this->registerPolicies();
 
-        //
+        // Panel roles (config/roles.php): @can('billing.void') etc.
+        // Abilities that are not panel permissions fall through to other gates.
+        Gate::before(function ($user, string $ability) {
+            if (\App\Support\Roles::isPermission($ability)) {
+                return \App\Support\Roles::allows($user, $ability);
+            }
+
+            return null;
+        });
     }
 }

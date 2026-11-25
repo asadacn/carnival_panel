@@ -37,4 +37,26 @@ class LoginController extends Controller
     {
         $this->middleware('guest')->except('logout');
     }
+
+    /**
+     * Turned-off accounts cannot sign in; everyone else gets last_login_at stamped.
+     */
+    protected function authenticated(\Illuminate\Http\Request $request, $user)
+    {
+        if (!\App\Support\Roles::isActive($user)) {
+            $this->guard()->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'email' => 'This account is turned off. Ask an admin to turn it back on.',
+            ]);
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'last_login_at')) {
+            $user->forceFill(['last_login_at' => now()])->saveQuietly();
+        }
+
+        return null;
+    }
 }

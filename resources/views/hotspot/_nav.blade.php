@@ -16,6 +16,11 @@
          'badge' => $hsCounts['unknown'], 'tone' => 'red', 'hint' => $hsCounts['unknown'] . ' new device(s) waiting'],
         ['route' => 'hotspotZones.index',      'icon' => 'fa-broadcast-tower', 'label' => __('menu.hotspot_zones_tab'), 'active' => request()->is('hotspotZones*') || request()->is('hotspot/*')],
     ];
+    // only the tabs this user's role may open (config/roles.php)
+    $hsTabs = array_values(array_filter($hsTabs, function ($t) {
+        $perm = \App\Support\Roles::permissionForRoute($t['route']);
+        return $perm === null || \App\Support\Roles::allows(auth()->user(), $perm);
+    }));
 @endphp
 <div class="hs-nav-wrap">
     <nav class="hs-nav" aria-label="Hotspot">
