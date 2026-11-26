@@ -175,6 +175,7 @@ return [
         'salary-advances.*'                => 'hr.manage',
         'salary-payments.*'                => 'hr.manage',
         'isp-settings.*'                   => 'settings.manage',
+        'scheduled-tasks.*'                => 'settings.manage',
     ],
 
     /*

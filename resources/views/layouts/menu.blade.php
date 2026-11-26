@@ -257,6 +257,9 @@
         <li class="menu-item-featured {{ Request::is('isp-settings*') ? 'active' : '' }}">
             <a href="{{ route('isp-settings.index') }}"><i class="fa fa-sliders-h"></i><span>@lang('menu.isp_settings')</span></a>
         </li>
+        <li class="menu-item-featured {{ Request::is('settings/scheduled-tasks*') ? 'active' : '' }}">
+            <a href="{{ route('scheduled-tasks.index') }}"><i class="fa fa-clock"></i><span>Scheduled tasks</span></a>
+        </li>
         @endcan
 
     </ul>

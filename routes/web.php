@@ -250,6 +250,10 @@ Route::post('clients/{clientId}/wallet/refund', [ClientWalletController::class, 
 Route::post('clients/{clientId}/wallet/settle-deposit', [ClientWalletController::class, 'settleDeposit'])->name('client-wallet.settle');
 Route::post('clients/{clientId}/wallet/apply-advance', [ClientWalletController::class, 'applyAdvance'])->name('client-wallet.apply');
 
+// Scheduled tasks (Settings): what runs on its own and how to switch the scheduler on
+Route::get('settings/scheduled-tasks', [App\Http\Controllers\ScheduledTaskController::class, 'index'])->name('scheduled-tasks.index');
+Route::post('settings/scheduled-tasks/script', [App\Http\Controllers\ScheduledTaskController::class, 'script'])->name('scheduled-tasks.script');
+
 // ISP Settings Management
 Route::get('isp-settings', [App\Http\Controllers\IspSettingController::class, 'index'])->name('isp-settings.index');
 Route::post('isp-settings', [App\Http\Controllers\IspSettingController::class, 'store'])->name('isp-settings.store');
