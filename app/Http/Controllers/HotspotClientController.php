@@ -210,10 +210,17 @@ class HotspotClientController extends AppBaseController
             optional($request->user())->id
         );
 
+        // "renewed, thank you" SMS (Hotspot > Settings), unless unticked in the dialog
+        $sms = null;
+        if (!$request->boolean('skip_sms')) {
+            $sms = app(\App\Services\HotspotNotifier::class)->renewed($payment->setRelation('client', $client));
+        }
+
         Flash::success("Renewed {$client->name} for {$payment->days} days, until " . $payment->expires_after->format('d M Y')
             . ' · received ৳' . number_format((float) $payment->amount) . ' (' . $payment->methodLabel() . ').'
             . ($payment->extension_days_used ? " The {$payment->extension_days_used} extension day(s) already used are counted in." : '')
-            . ($client->deviceMacs() ? ' Internet comes back on at the next router sync.' : ''));
+            . ($client->deviceMacs() ? ' Internet comes back on at the next router sync.' : '')
+            . ($sms ? ($sms->status === 'sent' ? ' Thank-you SMS sent.' : ' Thank-you SMS NOT sent: ' . ($sms->error ?: $sms->status) . '.') : ''));
 
         return redirect()->back();
     }

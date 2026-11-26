@@ -94,6 +94,41 @@ class MikrotikDashboardService
     }
 
     /** "2d2h37m44s" -> "2 days 2 h 37 min" */
+    /**
+     * What the panel's own router login may do: its group and whether that group can read passwords
+     * ("sensitive") or change the router ("write"). Null when it cannot be read.
+     */
+    public function loginCheck(): ?array
+    {
+        $user = (string) ($this->usage->apiSettings()['user'] ?? '');
+        if ($user === '') {
+            return null;
+        }
+        $api = $this->usage->api();
+        try {
+            $u = $api->command('/user/print', ['?name' => $user, '.proplist' => 'name,group']);
+            $groupName = (string) ($u[0]['group'] ?? '');
+            if ($groupName === '') {
+                return null;
+            }
+            $g = $api->command('/user/group/print', ['?name' => $groupName, '.proplist' => 'name,policy']);
+        } finally {
+            $api->close();
+        }
+        // "local,ssh,read,...,!write,!sensitive": a policy is on unless it starts with "!"
+        $on = array_values(array_filter(array_map('trim', explode(',', (string) ($g[0]['policy'] ?? ''))), fn ($p) => $p !== '' && $p[0] !== '!'));
+
+        return [
+            'user'      => $user,
+            'group'     => $groupName,
+            'policies'  => $on,
+            'sensitive' => in_array('sensitive', $on, true),
+            'write'     => in_array('write', $on, true) || in_array('policy', $on, true),
+            'ssh'       => in_array('ssh', $on, true),
+            'api'       => in_array('api', $on, true),
+        ];
+    }
+
     public static function humanUptime(?string $uptime): ?string
     {
         if (!$uptime || !preg_match_all('/(\d+)([wdhms])/', $uptime, $m, PREG_SET_ORDER)) {

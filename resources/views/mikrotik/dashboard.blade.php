@@ -5,7 +5,7 @@
 @section('content')
 @php $human = fn ($b) => \App\Services\MikrotikUsageService::human((int) $b); @endphp
 <section class="section">
-    <div class="section-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="section-header d-flex justify-content-between align-items-center flex-wrap gap-2 cv-band">
         <h1 class="page-title-heading">
             <span class="page-title-icon"><i class="fas fa-server"></i></span>
             Router Dashboard <small class="text-muted fs-6 ms-2" id="rdBoard"></small>
@@ -132,6 +132,39 @@
                 @endif
             </div>
         </div>
+
+        {{-- Panel's router login --}}
+        @if($login)
+            <div class="card border-0 shadow-sm rounded-4 mt-4" id="login">
+                <div class="card-header bg-white border-0 pt-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h5 class="fw-bold mb-0"><i class="fas fa-user-shield text-primary me-2"></i>The panel's router login</h5>
+                    @if($login['sensitive'] || $login['write'])
+                        <span class="rd-pill bad"><i class="fas fa-circle"></i> Can see {{ $login['write'] ? 'and change' : '' }} more than it needs</span>
+                    @else
+                        <span class="rd-pill ok"><i class="fas fa-circle"></i> Read-only, no passwords</span>
+                    @endif
+                </div>
+                <div class="card-body pt-2">
+                    <p class="small text-muted mb-2">
+                        The panel logs in as <code>{{ $login['user'] }}</code> (group <code>{{ $login['group'] }}</code>).
+                        @if($login['write']) <b class="text-danger">This group can change the router.</b>@endif
+                        @if($login['sensitive']) <b class="text-danger">This group can read the router's passwords</b> (PPPoE login, Wi-Fi keys, users), so the backups hold them too.@endif
+                        @if(!$login['sensitive'] && !$login['write']) It can read settings and counters, but not passwords, and cannot change anything. Backups are saved without passwords: after restoring one, type the PPPoE password again.@endif
+                    </p>
+                    @if($login['sensitive'] || $login['write'])
+                        <details>
+                            <summary class="small fw-bold text-primary">Make it read-only without passwords (2 lines, optional)</summary>
+                            <p class="small text-muted mt-2 mb-2">Paste into the MikroTik terminal. The panel keeps working (live speed, dashboard, backups), but backups will no longer contain passwords: keep the PPPoE password written down somewhere safe.</p>
+                            <div class="position-relative">
+                                <pre class="rd-code" id="rdLoginCmd">/user group add name=panel-ro policy=read,api,ssh comment="Carnival panel: read only, no passwords"
+/user set [find name="{{ $login['user'] }}"] group=panel-ro</pre>
+                                <button type="button" class="btn btn-outline-primary btn-sm rd-copy" data-copy="#rdLoginCmd"><i class="fas fa-copy me-1"></i> Copy</button>
+                            </div>
+                        </details>
+                    @endif
+                </div>
+            </div>
+        @endif
     </div>
 </section>
 
@@ -140,7 +173,7 @@
     .rd-pill i.fa-circle { font-size:.55rem; }
     .rd-pill.ok { background:rgba(16,185,129,.12); color:#047857; }
     .rd-pill.bad { background:rgba(239,68,68,.12); color:#b91c1c; }
-    .rd-kpi { background:#fff; border-radius:1rem; padding:.9rem 1.1rem; box-shadow:0 1px 3px rgba(15,23,42,.06); height:100%; display:flex; flex-direction:column; border-left:4px solid #6366f1; }
+    .rd-kpi { background:#fff; border-radius:1rem; padding:.9rem 1.1rem; box-shadow:0 1px 3px rgba(15,23,42,.06); height:100%; display:flex; flex-direction:column; border-left:4px solid #E5267B; }
     .rd-kpi-net { border-left-color:#10b981; }
     .rd-kpi span { font-size:.76rem; color:#64748b; font-weight:600; }
     .rd-kpi b { font-size:1.45rem; color:#0f172a; }
@@ -187,7 +220,7 @@
         type: 'line',
         data: { labels: Array(points).fill(''), datasets: [
             { label: 'Download', data: Array(points).fill(null), borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,.12)', fill: true, tension: .3, pointRadius: 0 },
-            { label: 'Upload', data: Array(points).fill(null), borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,.08)', fill: true, tension: .3, pointRadius: 0 }
+            { label: 'Upload', data: Array(points).fill(null), borderColor: '#E5267B', backgroundColor: 'rgba(229, 38, 123,.08)', fill: true, tension: .3, pointRadius: 0 }
         ] },
         options: { responsive: true, maintainAspectRatio: false, animation: false,
             plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + fmtBps(c.raw * 1e6); } } } },

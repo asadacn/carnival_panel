@@ -63,16 +63,21 @@ class MikrotikDashboardBackupTest extends LocalDatabaseTestCase
     }
 
     /** A fake router answering the menus the dashboard reads. */
-    private function fakeRouter(array $counters = []): void
+    private function fakeRouter(array $counters = [], string $policy = 'local,telnet,ssh,read,test,winbox,web,sniff,sensitive,api,!ftp,!reboot,!write,!policy,!password,!romon,!dude,!tikapp'): void
     {
-        $this->usage->connector = function () use ($counters) {
-            return new class($counters) extends RouterOsApi {
+        $this->usage->connector = function () use ($counters, $policy) {
+            return new class($counters, $policy) extends RouterOsApi {
                 private $counters;
+                private $policy;
                 public $asked = [];
-                public function __construct($counters) { $this->counters = $counters; }
+                public function __construct($counters, $policy) { $this->counters = $counters; $this->policy = $policy; }
                 public function command(string $path, array $args = []): array
                 {
                     switch ($path) {
+                        case '/user/print':
+                            return [['name' => $args['?name'] ?? '', 'group' => 'read']];
+                        case '/user/group/print':
+                            return [['name' => 'read', 'policy' => $this->policy]];
                         case '/system/resource/print':
                             return [['uptime' => '2d2h37m44s', 'version' => '6.49.17 (stable)', 'cpu-load' => '7', 'free-memory' => '805306368',
                                      'total-memory' => '1073741824', 'free-hdd-space' => '429496729', 'total-hdd-space' => '536870912', 'board-name' => 'RB4011iGS+']];
@@ -112,6 +117,7 @@ class MikrotikDashboardBackupTest extends LocalDatabaseTestCase
         $this->getJson(route('mikrotik.dashboard.data'))->assertOk()->assertJson(['ok' => false]);
 
         $this->configureApi();
+        $this->fakeRouter(['AA:00:00:00:00:01' => ['up' => 1000, 'down' => 1000]]);   // never the real router
         $client = HotspotClient::create(['name' => 'Top Rahim', 'cable_owner' => 'Company', 'status' => 'active', 'expires_at' => now()->addDays(5)]);
         $client->syncDeviceMacs(['AA:00:00:00:00:01']);
         DB::table('hotspot_device_usage')->insert(['mac' => 'AA:00:00:00:00:01', 'hotspot_client_id' => $client->id, 'date' => '2026-11-20',
@@ -121,9 +127,13 @@ class MikrotikDashboardBackupTest extends LocalDatabaseTestCase
             ->assertSee('Top data users this month')
             ->assertSee('Top Rahim')
             ->assertSee('6.0 GB')
-            ->assertSee('/user ssh-keys import public-key-file=panel-backup.pub user=panel-read', false);
+            ->assertSee('/user ssh-keys import public-key-file=panel-backup.pub user=panel-read', false)
+            ->assertSee('This group can read the router')
+            ->assertSee('/user group add name=panel-ro policy=read,api,ssh', false);
 
-        $this->fakeRouter(['AA:00:00:00:00:01' => ['up' => 1000, 'down' => 1000]]);
+        // after moving the login to a group without "sensitive"
+        $this->fakeRouter(['AA:00:00:00:00:01' => ['up' => 1000, 'down' => 1000]], 'ssh,read,api,!sensitive,!write,!policy');
+        $this->get(route('mikrotik.dashboard'))->assertSee('Read-only, no passwords')->assertDontSee('/user group add name=panel-ro', false);
         $first = $this->getJson(route('mikrotik.dashboard.data'))->assertOk()->json();
         $this->assertTrue($first['ok']);
         $r = $first['router'];

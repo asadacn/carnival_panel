@@ -139,7 +139,7 @@
                                         <i class="fas fa-hourglass-half me-1"></i> Pay later
                                     </button>
                                 @endif
-                                <button type="button" class="btn btn-sm rounded-pill px-3 js-hs-renew {{ $showRenew ? 'btn-success' : 'btn-outline-success' }}" title="Renew and save the payment" data-id="{{ $client->id }}" data-name="{{ $client->name }}" data-fee="{{ $client->monthly_fee !== null ? (float) $client->monthly_fee : '' }}" data-expires="{{ $client->expires_at ? $client->expires_at->format('Y-m-d') : '' }}" data-action="{{ route('hotspotClients.activate', $client->id) }}">
+                                <button type="button" class="btn btn-sm rounded-pill px-3 js-hs-renew {{ $showRenew ? 'btn-success' : 'btn-outline-success' }}" title="Renew and save the payment" data-id="{{ $client->id }}" data-name="{{ $client->name }}" data-fee="{{ $client->effectiveFee() ?? '' }}" data-expires="{{ $client->expires_at ? $client->expires_at->format('Y-m-d') : '' }}" data-action="{{ route('hotspotClients.activate', $client->id) }}">
                                     <i class="fas fa-bolt me-1"></i> Renew
                                 </button>
 
@@ -243,8 +243,8 @@
         border: 1px solid #e9ecef;
     }
     .search-group:focus-within {
-        border-color: #667eea;
-        box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+        border-color: #E5267B;
+        box-shadow: 0 0 0 0.2rem rgba(229, 38, 123, 0.25);
     }
 
     /* Dropdown */
@@ -262,7 +262,7 @@
         margin-bottom: 0;
     }
     .pagination-wrapper .page-item.active .page-link {
-        background-color: #667eea;
-        border-color: #667eea;
+        background-color: #E5267B;
+        border-color: #E5267B;
     }
 </style>

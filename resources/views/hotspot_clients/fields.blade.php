@@ -171,13 +171,15 @@
     if ($hsSpeed && !isset($hsSpeedOptions[$hsSpeed])) {
         $hsSpeedOptions[$hsSpeed] = $hsSpeed . ' Mbps';   // keep a speed that is no longer in the list
     }
+    $hsPrices = app(\App\Services\HotspotSettings::class)->prices();   // speed (0 = unlimited) => monthly price
 @endphp
 <div class="form-group col-md-6 col-lg-4 mb-3">
     <label class="form-label fw-bold">Speed package</label>
     <div class="d-flex flex-wrap gap-2">
         @foreach($hsSpeedOptions as $value => $label)
-            <input type="radio" class="btn-check" name="speed_mbps" id="hsSpeed{{ $value ?: 'unl' }}" value="{{ $value }}" {{ (string) $hsSpeed === (string) $value ? 'checked' : '' }}>
-            <label class="btn btn-sm btn-outline-primary" for="hsSpeed{{ $value ?: 'unl' }}">{{ $label }}</label>
+            @php $hsPrice = $hsPrices[(int) $value] ?? null; @endphp
+            <input type="radio" class="btn-check" name="speed_mbps" id="hsSpeed{{ $value ?: 'unl' }}" value="{{ $value }}" data-price="{{ $hsPrice !== null ? (int) $hsPrice : '' }}" {{ (string) $hsSpeed === (string) $value ? 'checked' : '' }}>
+            <label class="btn btn-sm btn-outline-primary" for="hsSpeed{{ $value ?: 'unl' }}">{{ $label }}@if($hsPrice !== null) <span class="opacity-75">· ৳{{ number_format($hsPrice) }}</span>@endif</label>
         @endforeach
     </div>
     <small class="text-muted">For all of this client's devices together. The MikroTik applies it at its next sync.</small>
@@ -214,9 +216,26 @@
         <span class="input-group-text bg-light border-end-0"><i class="fas fa-coins text-muted"></i></span>
         {!! Form::number('monthly_fee', isset($hotspotClient) && $hotspotClient->monthly_fee !== null ? (float) $hotspotClient->monthly_fee : null, ['class' => 'form-control border-start-0 ps-0' . ($errors->has('monthly_fee') ? ' is-invalid' : ''), 'placeholder' => 'e.g. 500', 'min' => '0', 'step' => '1']) !!}
     </div>
-    <small class="text-muted">Fills in the amount when you renew (fee × days ÷ 30).</small>
+    <small class="text-muted" id="hsFeeHint">Fills in the amount when you renew (fee × days ÷ 30).</small>
     @error('monthly_fee')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
 </div>
+<script>
+    // empty fee = the speed package's price (Hotspot > Settings); show which one
+    (function () {
+        var fee = document.getElementById('monthly_fee'), hint = document.getElementById('hsFeeHint');
+        if (!fee || !hint) { return; }
+        function refresh() {
+            var picked = document.querySelector('input[name="speed_mbps"]:checked');
+            var price = picked ? picked.getAttribute('data-price') : '';
+            fee.placeholder = price ? 'Package price ৳' + Number(price).toLocaleString('en-US') : 'e.g. 500';
+            hint.textContent = price
+                ? 'Leave empty to use the package price (৳' + Number(price).toLocaleString('en-US') + '), or write this client's own fee. Renew fills in fee × days ÷ 30.'
+                : 'Fills in the amount when you renew (fee × days ÷ 30). Package prices: Hotspot > Settings.';
+        }
+        document.querySelectorAll('input[name="speed_mbps"]').forEach(function (r) { r.addEventListener('change', refresh); });
+        refresh();
+    })();
+</script>
 
 <!-- Package Days Field -->
 <div class="form-group col-md-6 col-lg-4 mb-3">
@@ -290,8 +309,8 @@
 
 <style>
     .form-control:focus, .form-select:focus {
-        border-color: #667eea;
-        box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+        border-color: #E5267B;
+        box-shadow: 0 0 0 0.2rem rgba(229, 38, 123, 0.25);
     }
     .input-group-text {
         color: #adb5bd;

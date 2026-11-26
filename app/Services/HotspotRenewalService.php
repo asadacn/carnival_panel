@@ -19,11 +19,12 @@ class HotspotRenewalService
     /** Amount the dialog proposes: monthly fee x days / 30, rounded; null when the client has no fee. */
     public function suggestedAmount(HotspotClient $client, int $days): ?int
     {
-        if ($client->monthly_fee === null || $client->monthly_fee === '') {
+        $fee = $client->effectiveFee();
+        if ($fee === null) {
             return null;
         }
 
-        return (int) round(((float) $client->monthly_fee) * $days / 30);
+        return (int) round($fee * $days / 30);
     }
 
     public function newExpiry(HotspotClient $client, int $days, ?Carbon $now = null): Carbon

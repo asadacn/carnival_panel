@@ -75,6 +75,10 @@ class MikrotikUsageService
         if (!$this->apiConfigured()) {
             throw new RuntimeException('Live speed is not set up: fill in the MikroTik API settings.');
         }
+        if (app()->runningUnitTests()) {
+            // tests must fake the router: never log in to a real one from a test run
+            throw new RuntimeException('No real router in tests (set MikrotikUsageService::$connector).');
+        }
         $s = $this->apiSettings();
 
         return RouterOsApi::connect($s['host'], $s['port'], $s['user'], $this->password());

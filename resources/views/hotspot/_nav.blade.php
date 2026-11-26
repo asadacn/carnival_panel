@@ -14,8 +14,11 @@
          'dot' => $hsCounts['routerSeen'] ? ($hsCounts['routerOnline'] ? 'ok' : 'bad') : null],
         ['route' => 'mikrotik.index',          'icon' => 'fa-shield-alt',  'label' => __('menu.hotspot_autoblock_tab'), 'active' => request()->is('mikrotik') || request()->is('mikrotik/settings*'),
          'badge' => $hsCounts['unknown'], 'tone' => 'red', 'hint' => $hsCounts['unknown'] . ' new device(s) waiting'],
-        ['route' => 'hotspotZones.index',      'icon' => 'fa-broadcast-tower', 'label' => __('menu.hotspot_zones_tab'), 'active' => request()->is('hotspotZones*') || request()->is('hotspot/*')],
+        ['route' => 'hotspotZones.index',      'icon' => 'fa-broadcast-tower', 'label' => __('menu.hotspot_zones_tab'), 'active' => request()->is('hotspotZones*', 'hotspot/import*', 'hotspot/export*')],
         ['route' => 'cardSellers.index',       'icon' => 'fa-id-card',     'label' => __('models/cardSellers.plural'), 'active' => request()->is('cardSellers*')],
+        ['route' => 'hotspot.report',          'icon' => 'fa-chart-bar',   'label' => __('menu.hotspot_report_tab'),   'active' => request()->is('hotspot/report*')],
+        ['route' => 'hotspot.settings',        'icon' => 'fa-cog',         'label' => __('menu.hotspot_settings_tab'), 'active' => request()->is('hotspot/settings*'),
+         'badge' => $hsCounts['setupNeeded'] ?? 0, 'tone' => 'amber', 'hint' => 'Something needs setting up'],
     ];
     // only the tabs this user's role may open (config/roles.php)
     $hsTabs = array_values(array_filter($hsTabs, function ($t) {
@@ -62,13 +65,13 @@
     }
     .hs-nav-brand i {
         width: 30px; height: 30px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
-        background: linear-gradient(135deg, #6366f1, #06b6d4); color: #fff; font-size: .85rem;
+        background: linear-gradient(135deg, #E5267B, #06b6d4); color: #fff; font-size: .85rem;
     }
     .hs-nav-track { position: relative; display: flex; gap: .2rem; overflow-x: auto; scrollbar-width: none; flex: 1; }
     .hs-nav-track::-webkit-scrollbar { display: none; }
     .hs-nav-glider {
         position: absolute; top: 0; left: 0; height: 100%; width: 0; border-radius: 12px; z-index: 0;
-        background: linear-gradient(135deg, #4f46e5, #6366f1); box-shadow: 0 6px 16px rgba(79, 70, 229, .28);
+        background: linear-gradient(135deg, #C21766, #E5267B); box-shadow: 0 6px 16px rgba(194, 23, 102, .28);
         transition: transform .35s cubic-bezier(.22, 1, .36, 1), width .35s cubic-bezier(.22, 1, .36, 1), opacity .2s;
         opacity: 0;
     }
@@ -80,7 +83,7 @@
     .hs-nav-tab i { font-size: .85rem; opacity: .8; }
     .hs-nav-tab:hover { color: #0f172a; background: #f1f5fb; }
     .hs-nav-tab.is-active, .hs-nav-tab.is-active:hover { color: #fff; background: transparent; }
-    .hs-nav-track:not(.has-glider) .hs-nav-tab.is-active { background: linear-gradient(135deg, #4f46e5, #6366f1); }
+    .hs-nav-track:not(.has-glider) .hs-nav-tab.is-active { background: linear-gradient(135deg, #C21766, #E5267B); }
     .hs-nav-tab.is-active i { opacity: 1; }
     .hs-nav-badge {
         min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; font-size: .7rem; font-weight: 800;
@@ -94,9 +97,14 @@
     .hs-nav-dot-bad { background: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, .18); }
     .hs-nav-progress {
         position: absolute; left: 14px; right: 14px; bottom: 2px; height: 3px; border-radius: 3px;
-        background: linear-gradient(90deg, #6366f1, #06b6d4); transform: scaleX(0); transform-origin: left; opacity: 0;
+        background: linear-gradient(90deg, #E5267B, #06b6d4); transform: scaleX(0); transform-origin: left; opacity: 0;
     }
     .hs-nav-progress.is-loading { opacity: 1; transition: transform 2.5s cubic-bezier(.1, .7, .2, 1); transform: scaleX(.85); }
+    @media (max-width: 1499px) {
+        .hs-nav-brand span { display: none; }
+        .hs-nav-brand { padding-right: .5rem; }
+        .hs-nav-tab { padding: .55rem .7rem; gap: .4rem; }
+    }
     @media (max-width: 767px) {
         .hs-nav-brand span { display: none; }
         .hs-nav-brand { padding-right: .5rem; }
@@ -128,7 +136,14 @@
             track.scrollLeft = Math.max(0, active.offsetLeft - 40);
         }
         // the first measure can come before the icon font / web font is in: measure again when sizes change
-        function remeasure() { moveTo(track.querySelector('.hs-nav-tab.is-active'), true); }
+        function remeasure() {
+            var tab = track.querySelector('.hs-nav-tab.is-active');
+            moveTo(tab, true);
+            // keep the active tab in view when the bar has to scroll
+            if (tab && (tab.offsetLeft + tab.offsetWidth > track.scrollLeft + track.clientWidth || tab.offsetLeft < track.scrollLeft)) {
+                track.scrollLeft = Math.max(0, tab.offsetLeft + tab.offsetWidth - track.clientWidth + 16);
+            }
+        }
         window.addEventListener('resize', remeasure);
         window.addEventListener('load', remeasure);
         if (document.fonts && document.fonts.ready) { document.fonts.ready.then(remeasure); }

@@ -26,6 +26,8 @@ return [
     'hotspot_router_tab' => 'Router',
     'hotspot_autoblock_tab' => 'Auto block',
     'hotspot_zones_tab' => 'Zones',
+    'hotspot_report_tab' => 'Report',
+    'hotspot_settings_tab' => 'Settings',
     'staff_collection' => 'Staff & Collection',
     'technicians' => 'Technicians',
     'settings' => 'Settings',

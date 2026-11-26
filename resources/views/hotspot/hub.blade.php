@@ -122,7 +122,7 @@
                                     <a href="{{ route('hotspotClients.show', $c->id) }}" class="hb-row-name">{{ $c->name }}</a>
                                     <div class="hb-row-meta">
                                         @if($c->contact)<a href="tel:{{ $c->contact }}" class="hb-tel"><i class="fas fa-phone-alt"></i> {{ $c->contact }}</a> · @endif
-                                        {{ $c->speedLabel() }}@if($c->monthly_fee) · {{ $taka($c->monthly_fee) }}/mo @endif
+                                        {{ $c->speedLabel() }}@if($c->effectiveFee()) · {{ $taka($c->effectiveFee()) }}/mo @endif
                                     </div>
                                 </div>
                                 <span class="hb-when hb-when-{{ $key }}">
@@ -142,7 +142,7 @@
                                                 data-name="{{ $c->name }}" data-action="{{ route('hotspotClients.extend', $c->id) }}" data-recent="{{ $c->extensions_recent_count ?? 0 }}"><i class="fas fa-hourglass-half"></i><span class="d-none d-md-inline"> Pay later</span></button>
                                     @endif
                                     <button type="button" class="btn btn-sm hb-btn-renew js-hs-renew" data-id="{{ $c->id }}" data-name="{{ $c->name }}"
-                                            data-fee="{{ $c->monthly_fee !== null ? (float) $c->monthly_fee : '' }}" data-expires="{{ $c->expires_at ? $c->expires_at->format('Y-m-d') : '' }}"
+                                            data-fee="{{ $c->effectiveFee() ?? '' }}" data-expires="{{ $c->expires_at ? $c->expires_at->format('Y-m-d') : '' }}"
                                             data-action="{{ route('hotspotClients.activate', $c->id) }}"><i class="fas fa-bolt"></i> Renew</button>
                                 </div>
                             </div>
@@ -281,9 +281,9 @@
     /* hero */
     .hb-hero {
         position: relative; overflow: hidden; border-radius: 22px; padding: 1.8rem 2rem; margin-bottom: 1.4rem;
-        background: radial-gradient(120% 140% at 100% 0%, #22d3ee 0%, rgba(34,211,238,0) 45%), linear-gradient(135deg, #4338ca 0%, #6366f1 55%, #7c3aed 100%);
+        background: radial-gradient(420px 240px at 0% 0%, rgba(229,38,123,.42), transparent 70%), radial-gradient(380px 220px at 85% 150%, rgba(247,147,30,.32), transparent 70%), #13224F;
         color: #fff; display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; flex-wrap: wrap;
-        box-shadow: 0 18px 40px rgba(79,70,229,.25);
+        box-shadow: 0 20px 44px -28px rgba(15,27,61,.8);
     }
     .hb-hero::after { content:''; position:absolute; right:-60px; bottom:-90px; width:260px; height:260px; border-radius:50%; background:rgba(255,255,255,.08); }
     .hb-hero-date { font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; opacity:.75; font-weight:700; }
@@ -298,8 +298,8 @@
         background:rgba(255,255,255,.96); color:var(--hb-ink); box-shadow:0 6px 18px rgba(15,23,42,.15); outline:none; transition: box-shadow .2s, width .3s var(--hb-ease);
     }
     .hb-search input:focus { box-shadow:0 0 0 4px rgba(255,255,255,.35), 0 6px 18px rgba(15,23,42,.15); }
-    .hb-btn-white { background:#fff; color:#4338ca; font-weight:700; border-radius:12px; padding:.65rem 1.1rem; box-shadow:0 6px 18px rgba(15,23,42,.15); transition: transform .2s var(--hb-ease); }
-    .hb-btn-white:hover { color:#3730a3; transform: translateY(-1px); }
+    .hb-btn-white { background:#fff; color:#A3125A; font-weight:700; border-radius:12px; padding:.65rem 1.1rem; box-shadow:0 6px 18px rgba(15,23,42,.15); transition: transform .2s var(--hb-ease); }
+    .hb-btn-white:hover { color:#A3125A; transform: translateY(-1px); }
 
     /* KPIs */
     .hb-kpis { display:grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 1rem; margin-bottom: 1.4rem; }
@@ -310,9 +310,9 @@
         text-decoration:none !important; color:var(--hb-ink); box-shadow:0 1px 2px rgba(15,23,42,.04);
         transition: transform .25s var(--hb-ease), box-shadow .25s var(--hb-ease), border-color .25s;
     }
-    .hb-kpi:hover { transform: translateY(-3px); box-shadow:0 14px 30px rgba(15,23,42,.08); border-color:#e0e7ff; color:var(--hb-ink); }
+    .hb-kpi:hover { transform: translateY(-3px); box-shadow:0 14px 30px rgba(15,23,42,.08); border-color:#FDECF4; color:var(--hb-ink); }
     .hb-kpi-icon { width:38px; height:38px; border-radius:12px; display:inline-flex; align-items:center; justify-content:center; font-size:.95rem; margin-bottom:.45rem; flex:none; }
-    .hb-tone-indigo { background:#eef2ff; color:#4f46e5; } .hb-tone-amber { background:#fef3c7; color:#b45309; }
+    .hb-tone-indigo { background:#FEF4F9; color:#C21766; } .hb-tone-amber { background:#fef3c7; color:#b45309; }
     .hb-tone-red { background:#fee2e2; color:#dc2626; } .hb-tone-green { background:#dcfce7; color:#15803d; }
     .hb-tone-teal { background:#ccfbf1; color:#0f766e; } .hb-tone-sky { background:#e0f2fe; color:#0369a1; }
     .hb-kpi-label { font-size:.78rem; font-weight:700; color:var(--hb-muted); }
@@ -320,8 +320,8 @@
     .hb-kpi-value small { font-size:.95rem; color:#94a3b8; font-weight:700; }
     .hb-kpi-value-sm { font-size:1.35rem; }
     .hb-kpi-foot { font-size:.75rem; color:var(--hb-muted); }
-    .hb-bar { display:block; height:5px; border-radius:5px; background:#eef2ff; margin-top:.4rem; overflow:hidden; }
-    .hb-bar span { display:block; height:100%; border-radius:5px; background:linear-gradient(90deg,#6366f1,#22d3ee); animation: hbGrow 1s var(--hb-ease) .3s both; transform-origin:left; }
+    .hb-bar { display:block; height:5px; border-radius:5px; background:#FEF4F9; margin-top:.4rem; overflow:hidden; }
+    .hb-bar span { display:block; height:100%; border-radius:5px; background:linear-gradient(90deg,#E5267B,#22d3ee); animation: hbGrow 1s var(--hb-ease) .3s both; transform-origin:left; }
     @keyframes hbGrow { from { transform: scaleX(0); } }
 
     /* cards */
@@ -329,7 +329,7 @@
     .hb-card-head { display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; flex-wrap:wrap; margin-bottom:.9rem; }
     .hb-card-title { font-size:1.05rem; font-weight:800; color:var(--hb-ink); margin:0; }
     .hb-card-sub { font-size:.8rem; color:var(--hb-muted); margin-top:.15rem; }
-    .hb-card-link { display:inline-flex; align-items:center; gap:.4rem; margin-top:.9rem; font-weight:700; font-size:.85rem; color:#4f46e5; text-decoration:none !important; }
+    .hb-card-link { display:inline-flex; align-items:center; gap:.4rem; margin-top:.9rem; font-weight:700; font-size:.85rem; color:#C21766; text-decoration:none !important; }
     .hb-card-link i { transition: transform .2s var(--hb-ease); }
     .hb-card-link:hover i { transform: translateX(3px); }
 
@@ -339,7 +339,7 @@
     .hb-seg-btn:hover { color:var(--hb-ink); }
     .hb-seg-btn.is-active { background:#fff; color:var(--hb-ink); box-shadow:0 2px 8px rgba(15,23,42,.08); }
     .hb-pill { min-width:20px; height:20px; padding:0 6px; border-radius:999px; font-size:.7rem; display:inline-flex; align-items:center; justify-content:center; }
-    .hb-pill-red { background:#fee2e2; color:#b91c1c; } .hb-pill-amber { background:#fef3c7; color:#92400e; } .hb-pill-blue { background:#e0e7ff; color:#3730a3; }
+    .hb-pill-red { background:#fee2e2; color:#b91c1c; } .hb-pill-amber { background:#fef3c7; color:#92400e; } .hb-pill-blue { background:#FDECF4; color:#A3125A; }
 
     /* attention rows */
     .hb-list[hidden] { display:none; }
@@ -349,15 +349,15 @@
     .hb-row + .hb-row { border-top:1px solid #f4f6fa; }
     .hb-row:hover { background:#f8fafc; }
     .hb-avatar { width:40px; height:40px; border-radius:13px; display:inline-flex; align-items:center; justify-content:center; font-weight:800; font-size:.85rem; flex:none; }
-    .hb-avatar-expired { background:#fee2e2; color:#b91c1c; } .hb-avatar-expiring { background:#fef3c7; color:#92400e; } .hb-avatar-paylater { background:#e0e7ff; color:#3730a3; }
+    .hb-avatar-expired { background:#fee2e2; color:#b91c1c; } .hb-avatar-expiring { background:#fef3c7; color:#92400e; } .hb-avatar-paylater { background:#FDECF4; color:#A3125A; }
     .hb-row-main { min-width:0; flex:1; }
     .hb-row-name { font-weight:700; color:var(--hb-ink); text-decoration:none !important; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .hb-row-name:hover { color:#4f46e5; }
+    .hb-row-name:hover { color:#C21766; }
     .hb-row-meta { font-size:.78rem; color:var(--hb-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .hb-tel { color:var(--hb-muted); text-decoration:none !important; } .hb-tel:hover { color:#4f46e5; }
+    .hb-tel { color:var(--hb-muted); text-decoration:none !important; } .hb-tel:hover { color:#C21766; }
     .hb-tel i { font-size:.7rem; }
     .hb-when { font-size:.76rem; font-weight:700; padding:.25rem .6rem; border-radius:999px; white-space:nowrap; }
-    .hb-when-expired { background:#fef2f2; color:#b91c1c; } .hb-when-expiring { background:#fffbeb; color:#92400e; } .hb-when-paylater { background:#eef2ff; color:#3730a3; }
+    .hb-when-expired { background:#fef2f2; color:#b91c1c; } .hb-when-expiring { background:#fffbeb; color:#92400e; } .hb-when-paylater { background:#FEF4F9; color:#A3125A; }
     .hb-row-actions { display:flex; gap:.4rem; flex:none; }
     .hb-btn-renew { background:linear-gradient(135deg,#16a34a,#22c55e); color:#fff; border:0; border-radius:10px; font-weight:700; padding:.4rem .8rem; box-shadow:0 4px 12px rgba(34,197,94,.25); transition: transform .2s var(--hb-ease), box-shadow .2s; }
     .hb-btn-renew:hover { color:#fff; transform: translateY(-1px); box-shadow:0 8px 18px rgba(34,197,94,.32); }
@@ -366,7 +366,7 @@
     @media (max-width: 575px) { .hb-when { display:none; } }
     .hb-empty { display:flex; align-items:center; gap:.75rem; padding:1.6rem .5rem; color:var(--hb-muted); }
     .hb-empty i { font-size:1.6rem; color:#86efac; }
-    .hb-more { display:block; text-align:center; padding:.7rem; margin-top:.3rem; font-weight:700; font-size:.85rem; color:#4f46e5; border-radius:12px; background:#f8fafc; text-decoration:none !important; }
+    .hb-more { display:block; text-align:center; padding:.7rem; margin-top:.3rem; font-weight:700; font-size:.85rem; color:#C21766; border-radius:12px; background:#f8fafc; text-decoration:none !important; }
 
     /* router */
     .hb-status { display:inline-flex; align-items:center; gap:.4rem; font-size:.78rem; font-weight:800; padding:.3rem .7rem; border-radius:999px; background:#f1f5f9; color:#475569; }
@@ -408,8 +408,8 @@
     .hb-tile-text { display:flex; flex-direction:column; flex:1; min-width:0; }
     .hb-tile-text small { color:var(--hb-muted); font-size:.78rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .hb-tile-arrow { color:#cbd5e1; font-size:.8rem; transition: transform .25s var(--hb-ease), color .25s; }
-    .hb-tile:hover { transform: translateY(-3px); box-shadow:0 14px 30px rgba(15,23,42,.08); border-color:#e0e7ff; color:var(--hb-ink); }
-    .hb-tile:hover .hb-tile-arrow { transform: translateX(3px); color:#6366f1; }
+    .hb-tile:hover { transform: translateY(-3px); box-shadow:0 14px 30px rgba(15,23,42,.08); border-color:#FDECF4; color:var(--hb-ink); }
+    .hb-tile:hover .hb-tile-arrow { transform: translateX(3px); color:#E5267B; }
 
     @media (max-width: 767px) {
         .hb-hero { padding:1.4rem; border-radius:18px; }

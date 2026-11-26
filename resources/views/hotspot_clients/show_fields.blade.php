@@ -187,7 +187,7 @@
                     <i class="fas fa-hourglass-half me-1"></i> Pay later
                 </button>
             @endif
-            <button type="button" class="btn shadow-sm rounded-pill fw-bold px-4 js-hs-renew {{ $showRenew ? 'btn-success' : 'btn-outline-success' }}" data-id="{{ $hotspotClient->id }}" data-name="{{ $hotspotClient->name }}" data-fee="{{ $hotspotClient->monthly_fee !== null ? (float) $hotspotClient->monthly_fee : '' }}" data-expires="{{ $hotspotClient->expires_at ? $hotspotClient->expires_at->format('Y-m-d') : '' }}" data-action="{{ route('hotspotClients.activate', $hotspotClient->id) }}">
+            <button type="button" class="btn shadow-sm rounded-pill fw-bold px-4 js-hs-renew {{ $showRenew ? 'btn-success' : 'btn-outline-success' }}" data-id="{{ $hotspotClient->id }}" data-name="{{ $hotspotClient->name }}" data-fee="{{ $hotspotClient->effectiveFee() ?? '' }}" data-expires="{{ $hotspotClient->expires_at ? $hotspotClient->expires_at->format('Y-m-d') : '' }}" data-action="{{ route('hotspotClients.activate', $hotspotClient->id) }}">
                 <i class="fas fa-bolt me-1"></i> Renew
             </button>
         </div>

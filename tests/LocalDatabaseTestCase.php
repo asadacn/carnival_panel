@@ -70,6 +70,7 @@ abstract class LocalDatabaseTestCase extends TestCase
         '2026_11_23_000001_create_hotspot_payments_table',
         '2026_11_23_000002_add_speed_to_hotspot_clients_table',
         '2026_11_23_000003_add_fair_usage_and_extensions_to_hotspot_clients',
+        '2026_11_25_000001_create_hotspot_notifications_table',
         // card sellers (shown on hotspot zones)
         '2022_09_27_203549_create_card_sellers_table',
         // panel roles (admin / manager / staff)
@@ -131,7 +132,7 @@ abstract class LocalDatabaseTestCase extends TestCase
         foreach ([
             'salary_payments', 'salary_advances', 'salary_slips', 'employees', 'office_expenses',
             'ticket_timelines', 'tickets', 'technicians', 'complain_types',
-            'hotspot_extensions', 'hotspot_payments', 'hotspot_device_usage', 'hotspot_client_devices', 'hotspot_clients', 'client_wallet_transactions', 'due_bill_payments', 'due_bills', 'sms_logs', 'sms_campaigns', 'client_comments', 'clients', 'users',
+            'hotspot_notifications', 'hotspot_extensions', 'hotspot_payments', 'hotspot_device_usage', 'hotspot_client_devices', 'hotspot_clients', 'client_wallet_transactions', 'due_bill_payments', 'due_bills', 'sms_logs', 'sms_campaigns', 'client_comments', 'clients', 'users',
         ] as $table) {
             DB::table($table)->delete();
         }

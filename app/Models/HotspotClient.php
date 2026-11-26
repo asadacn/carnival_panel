@@ -69,6 +69,16 @@ class HotspotClient extends Model
         return $this->speed_mbps ? $this->speed_mbps . ' Mbps' : 'Unlimited';
     }
 
+    /** Monthly fee: the client's own, else the price of its speed package (Hotspot settings), else null. */
+    public function effectiveFee(): ?float
+    {
+        if ($this->monthly_fee !== null && $this->monthly_fee !== '') {
+            return (float) $this->monthly_fee;
+        }
+
+        return app(\App\Services\HotspotSettings::class)->priceFor($this->speed_mbps ? (int) $this->speed_mbps : 0);
+    }
+
     const ACCESS_OPTIONS = [
         self::ACCESS_AUTO  => 'Auto (by expiry date)',
         self::ACCESS_ALLOW => 'Always on (free)',

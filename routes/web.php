@@ -166,6 +166,15 @@ Route::post('hotspotClients/{id}/send-sms', [HotspotClientController::class, 'se
 Route::post('hotspotClients/{id}/activate', [HotspotClientController::class, 'activatePackage'])->name('hotspotClients.activate');
 Route::post('hotspotClients/{id}/extend', [HotspotClientController::class, 'extend'])->name('hotspotClients.extend');
 Route::get('hotspot', [App\Http\Controllers\HotspotHubController::class, 'index'])->name('hotspot.hub');
+Route::get('hotspot/report', [App\Http\Controllers\HotspotReportController::class, 'index'])->name('hotspot.report');
+Route::get('hotspot/report/csv', [App\Http\Controllers\HotspotReportController::class, 'csv'])->name('hotspot.report.csv');
+Route::get('hotspot/settings', [App\Http\Controllers\HotspotSettingsController::class, 'index'])->name('hotspot.settings');
+Route::post('hotspot/settings/prices', [App\Http\Controllers\HotspotSettingsController::class, 'savePrices'])->name('hotspot.settings.prices');
+Route::post('hotspot/settings/sms', [App\Http\Controllers\HotspotSettingsController::class, 'saveSms'])->name('hotspot.settings.sms');
+Route::post('hotspot/settings/alerts', [App\Http\Controllers\HotspotSettingsController::class, 'saveAlerts'])->name('hotspot.settings.alerts');
+Route::post('hotspot/settings/test-sms', [App\Http\Controllers\HotspotSettingsController::class, 'testSms'])->name('hotspot.settings.testSms');
+Route::post('hotspot/settings/test-alert', [App\Http\Controllers\HotspotSettingsController::class, 'testAlert'])->name('hotspot.settings.testAlert');
+Route::post('hotspot/settings/run', [App\Http\Controllers\HotspotSettingsController::class, 'runNow'])->name('hotspot.settings.run');
 Route::get('hotspot-payments',[App\Http\Controllers\HotspotPaymentController::class, 'index'])->name('hotspotPayments.index');
 Route::delete('hotspot-payments/{id}', [App\Http\Controllers\HotspotPaymentController::class, 'destroy'])->name('hotspotPayments.destroy');
 

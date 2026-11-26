@@ -4,7 +4,7 @@
 @endsection
 @section('content')
 <section class="section mk-page">
-    <div class="section-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="section-header d-flex justify-content-between align-items-center flex-wrap gap-2 cv-band">
         <h1 class="page-title-heading">
             <span class="page-title-icon"><i class="fas fa-shield-alt"></i></span>
             MikroTik Auto Block
@@ -350,7 +350,7 @@
                                     @if(($c->internet_access ?: 'auto') === 'auto')
                                         <button type="button" class="btn btn-sm btn-outline-warning text-dark text-nowrap js-hs-extend" title="Keep online a few days without payment" data-name="{{ $c->name }}" data-action="{{ route('hotspotClients.extend', $c->id) }}" data-recent="{{ $c->extensions_recent_count ?? 0 }}"><i class="fas fa-hourglass-half"></i> Pay later</button>
                                     @endif
-                                    <button type="button" class="btn btn-sm btn-success text-nowrap js-hs-renew" title="Renew: internet back on at the next sync" data-id="{{ $c->id }}" data-name="{{ $c->name }}" data-fee="{{ $c->monthly_fee !== null ? (float) $c->monthly_fee : '' }}" data-expires="{{ $c->expires_at ? $c->expires_at->format('Y-m-d') : '' }}" data-action="{{ route('hotspotClients.activate', $c->id) }}"><i class="fas fa-bolt"></i> Renew</button>
+                                    <button type="button" class="btn btn-sm btn-success text-nowrap js-hs-renew" title="Renew: internet back on at the next sync" data-id="{{ $c->id }}" data-name="{{ $c->name }}" data-fee="{{ $c->effectiveFee() ?? '' }}" data-expires="{{ $c->expires_at ? $c->expires_at->format('Y-m-d') : '' }}" data-action="{{ route('hotspotClients.activate', $c->id) }}"><i class="fas fa-bolt"></i> Renew</button>
                                 </div>
                             @empty
                                 <div class="text-muted small">Nobody is blocked.</div>
@@ -437,12 +437,12 @@
     .mk-pill-ok { background:rgba(16,185,129,.12); color:#047857; }
     .mk-pill-bad { background:rgba(239,68,68,.12); color:#b91c1c; }
     .mk-pill-wait { background:rgba(100,116,139,.12); color:#475569; }
-    .mk-kpi { background:#fff; border-radius:1rem; padding:1rem 1.2rem; box-shadow:0 1px 3px rgba(15,23,42,.06); display:flex; flex-direction:column; border-left:4px solid #6366f1; }
+    .mk-kpi { background:#fff; border-radius:1rem; padding:1rem 1.2rem; box-shadow:0 1px 3px rgba(15,23,42,.06); display:flex; flex-direction:column; border-left:4px solid #E5267B; }
     .mk-kpi-red { border-left-color:#ef4444; }
     .mk-kpi-amber { border-left-color:#f59e0b; }
     .mk-kpi-label { font-size:.78rem; color:#64748b; font-weight:600; }
     .mk-kpi-value { font-size:1.6rem; font-weight:800; color:#0f172a; }
-    .mk-step { display:inline-flex; width:26px; height:26px; border-radius:50%; background:#4f46e5; color:#fff; font-weight:700; font-size:.85rem; align-items:center; justify-content:center; margin-right:.5rem; }
+    .mk-step { display:inline-flex; width:26px; height:26px; border-radius:50%; background:#C21766; color:#fff; font-weight:700; font-size:.85rem; align-items:center; justify-content:center; margin-right:.5rem; }
     .mk-code-wrap { position:relative; }
     .mk-code { background:#0f172a; color:#e2e8f0; border-radius:.75rem; padding:1rem 1rem 1rem 1rem; padding-right:6rem; font-size:.78rem; white-space:pre-wrap; word-break:break-all; margin:0; }
     .mk-code-tall { max-height:320px; overflow:auto; white-space:pre; word-break:normal; }

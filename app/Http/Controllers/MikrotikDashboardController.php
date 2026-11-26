@@ -46,7 +46,18 @@ class MikrotikDashboardController extends AppBaseController
         $base = $this->sync->routerBaseUrl(url('/'));
         $pcIp = (string) parse_url($base, PHP_URL_HOST);
 
+        // what the panel's router login may do (read passwords? change things?)
+        $login = null;
+        if ($this->usage->apiConfigured()) {
+            try {
+                $login = app(MikrotikDashboardService::class)->loginCheck();
+            } catch (\Throwable $e) {
+                $login = null;
+            }
+        }
+
         return view('mikrotik.dashboard', [
+            'login'         => $login,
             'apiConfigured' => $this->usage->apiConfigured(),
             'api'           => $this->usage->apiSettings(),
             'routerOnline'  => $this->sync->routerOnline(),

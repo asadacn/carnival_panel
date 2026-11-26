@@ -74,6 +74,13 @@ class HotspotHubService
             return $this->counts;
         }
 
+        // any hotspot page view also starts the background checks when they are due
+        try {
+            app(HotspotNotifier::class)->kickIfDue('page');
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         try {
             $groups = $this->clientGroups();
             $unknown = $this->sync->blockUnknown() && $this->sync->enabled() ? count($this->sync->unknownDevices()) : 0;
@@ -84,11 +91,12 @@ class HotspotHubService
                 'unknown'      => $unknown,
                 'routerOnline' => $this->sync->routerOnline(),
                 'routerSeen'   => $this->sync->lastSyncAt() !== null,
+                'setupNeeded'  => app(HotspotNotifier::class)->ready() ? 0 : 1,   // SMS / alerts table not migrated yet
             ];
         } catch (\Throwable $e) {
             report($e);
 
-            return $this->counts = ['expiring' => 0, 'expired' => 0, 'unknown' => 0, 'routerOnline' => false, 'routerSeen' => false];
+            return $this->counts = ['expiring' => 0, 'expired' => 0, 'unknown' => 0, 'routerOnline' => false, 'routerSeen' => false, 'setupNeeded' => 0];
         }
     }
 

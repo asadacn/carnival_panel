@@ -26,6 +26,8 @@ return [
     'hotspot_router_tab' => 'রাউটার',
     'hotspot_autoblock_tab' => 'অটো ব্লক',
     'hotspot_zones_tab' => 'জোন',
+    'hotspot_report_tab' => 'রিপোর্ট',
+    'hotspot_settings_tab' => 'সেটিংস',
     'staff_collection' => 'স্টাফ ও কালেকশন',
     'technicians' => 'টেকনিশিয়ান',
     'settings' => 'সেটিংস',

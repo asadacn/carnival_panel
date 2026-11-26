@@ -42,6 +42,13 @@ class MikrotikSyncController extends Controller
                     report($e);
                 }
             }
+
+            // client SMS + owner alerts, in the background (at most every few minutes)
+            try {
+                app(\App\Services\HotspotNotifier::class)->kickIfDue('router');
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         $entries = $this->sync->blockedEntries();

@@ -38,6 +38,14 @@
                 <a href="#" class="small" id="hsRenewNoteToggle">+ Add a note</a>
                 <input type="text" name="note" id="hsRenewNote" class="form-control form-control-sm mt-2 d-none" maxlength="255" placeholder="Note (optional)" value="{{ old('note') }}">
 
+                @if(app(\App\Services\HotspotSettings::class)->smsOn('renewed'))
+                    <div class="form-check mt-3 mb-0 small">
+                        <input type="hidden" name="skip_sms" value="1">
+                        <input class="form-check-input" type="checkbox" name="skip_sms" value="0" id="hsRenewSms" checked>
+                        <label class="form-check-label" for="hsRenewSms"><i class="fas fa-sms text-success me-1"></i> Send the client a thank-you SMS</label>
+                    </div>
+                @endif
+
                 @if(old('renew_client_id') && $errors->hasAny(['days', 'amount', 'payment_method', 'transaction_id', 'note']))
                     <div class="alert alert-danger small mt-3 mb-0">
                         @foreach(['days', 'amount', 'payment_method', 'transaction_id', 'note'] as $f)
