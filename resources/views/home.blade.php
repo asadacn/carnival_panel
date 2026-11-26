@@ -3,645 +3,338 @@
 @section('title', __('messages.dashboard_title'))
 
 @section('content')
-<section class="section">
-    <div class="section-body">
+@php
+    $now = now('Asia/Dhaka');
+    $hour = (int) $now->format('G');
+    $greet = $hour < 12 ? ['Good morning', 'শুভ সকাল'] : ($hour < 17 ? ['Good afternoon', 'শুভ অপরাহ্ন'] : ['Good evening', 'শুভ সন্ধ্যা']);
+    $me = auth()->user();
+    $firstName = $me ? \Illuminate\Support\Str::of($me->name)->trim()->explode(' ')->first() : '';
+    $roleLabel = $me ? \App\Support\Roles::label($me->role ?? null) : '';
+    $canMoney = Gate::allows('reports.view');
+    $revenue = $clients_by_package->sum('total_amount');
+    $attention = $expired_today->count() + $expiredPostpaidClients->count();
+    $thisMonthExpired = $monthlyExpiresChartData['current'][$now->month - 1] ?? 0;
 
-        {{-- ── KPI METRIC CARDS ──────────────────────────────────────────── --}}
-        <div class="row g-3 mb-4">
+    $kpis = [
+        ['label' => 'Total clients',      'value' => $clients->count(),            'icon' => 'users',          'tone' => 'navy',   'href' => route('clients.index'), 'sub' => 'all connections'],
+        ['label' => 'Active clients',     'value' => $Active_clients,              'icon' => 'user-check',     'tone' => 'green',  'href' => route('clients.index'), 'sub' => $clients->count() ? round($Active_clients / max(1, $clients->count()) * 100) . '% of all' : '—'],
+        ['label' => 'Expiring tomorrow',  'value' => $expiring_soon->count(),      'icon' => 'alarm-clock',    'tone' => 'orange', 'modal' => 'tomorrow', 'sub' => 'call them today'],
+        ['label' => 'Expired today',      'value' => $expired_today->count(),      'icon' => 'calendar-x',     'tone' => 'coral',  'modal' => 'today', 'sub' => 'need renewal'],
+        ['label' => 'Expired this month', 'value' => $expired_this_month->count(), 'icon' => 'calendar-days',  'tone' => 'brand',  'modal' => 'monthly', 'sub' => $now->format('F')],
+    ];
+    $tones = [
+        'brand'  => ['#E5267B', 'rgba(229,38,123,.10)'],
+        'navy'   => ['#13224F', 'rgba(19,34,79,.08)'],
+        'green'  => ['#16A36A', 'rgba(34,181,115,.12)'],
+        'orange' => ['#E07B0B', 'rgba(247,147,30,.13)'],
+        'coral'  => ['#E0483F', 'rgba(242,92,84,.12)'],
+        'sky'    => ['#1E6FD9', 'rgba(30,111,217,.10)'],
+    ];
+@endphp
 
-            {{-- Total Clients --}}
-            <div class="col-6 col-sm-4 col-lg">
-                <a href="{{ route('clients.index') }}" class="text-decoration-none">
-                    <div class="db-kpi-card" style="--kpi-accent:#6366f1;">
-                        <div class="db-kpi-icon" style="background:rgba(99,102,241,.12);">
-                            <i data-lucide="users" style="color:#6366f1;width:22px;height:22px;"></i>
-                        </div>
-                        <div class="db-kpi-body">
-                            <span class="db-kpi-label">Total Clients</span>
-                            <span class="db-kpi-value">{{ $clients->count() }}</span>
-                        </div>
-                        <div class="db-kpi-arrow"><i data-lucide="chevron-right" style="width:16px;height:16px;color:#6366f1;"></i></div>
-                    </div>
-                </a>
+<section class="section cv-dash">
+
+    {{-- ── HERO ─────────────────────────────────────────────────────────── --}}
+    <div class="cv-hero">
+        <span class="cv-splash" style="width:340px;height:340px;background:#E5267B;left:-120px;top:-160px"></span>
+        <span class="cv-splash" style="width:300px;height:300px;background:#F7931E;right:18%;bottom:-200px"></span>
+        <div class="cv-hero-copy">
+            <span class="cv-eyebrow"><i></i>{{ $now->format('l, d F Y') }}</span>
+            <h1>{{ $greet[0] }}{{ $firstName ? ', ' . $firstName : '' }}</h1>
+            <p class="cv-hero-bn">{{ $greet[1] }} · কার্নিভাল ইন্টারনেট</p>
+            <p class="cv-hero-sum">
+                <b>{{ number_format($Active_clients) }}</b> active clients.
+                @if ($attention > 0)
+                    <b class="cv-hot">{{ $attention }}</b> {{ \Illuminate\Support\Str::plural('client', $attention) }} need attention today.
+                @else
+                    Nothing expired today.
+                @endif
+                @if ($roleLabel)<span class="cv-role">{{ $roleLabel }}</span>@endif
+            </p>
+            <div class="cv-actions">
+                @can('clients.manage')
+                    <a href="{{ route('clients.create') }}" class="cv-act is-primary"><i data-lucide="user-plus"></i>New client</a>
+                @endcan
+                @can('billing.collect')
+                    <a href="{{ route('due-bills.index') }}" class="cv-act"><i data-lucide="hand-coins"></i>Collect bills</a>
+                @endcan
+                @can('tickets.handle')
+                    <a href="{{ route('tickets.live') }}" class="cv-act"><i data-lucide="ticket"></i>Tickets</a>
+                @endcan
+                @can('sms.bulk')
+                    <a href="{{ route('create_bulk_sms') }}" class="cv-act"><i data-lucide="send"></i>Bulk SMS</a>
+                @endcan
+                <a href="{{ route('dashboard', ['refresh' => 1]) }}" class="cv-act is-ghost" title="Data is cached for 10 minutes"><i data-lucide="refresh-cw"></i>Refresh</a>
             </div>
-
-            {{-- Active Clients --}}
-            <div class="col-6 col-sm-4 col-lg">
-                <a href="{{ route('clients.index') }}" class="text-decoration-none">
-                    <div class="db-kpi-card" style="--kpi-accent:#10b981;">
-                        <div class="db-kpi-icon" style="background:rgba(16,185,129,.12);">
-                            <i data-lucide="user-check" style="color:#10b981;width:22px;height:22px;"></i>
-                        </div>
-                        <div class="db-kpi-body">
-                            <span class="db-kpi-label">Active Clients</span>
-                            <span class="db-kpi-value">{{ $Active_clients }}</span>
-                        </div>
-                        <div class="db-kpi-arrow"><i data-lucide="chevron-right" style="width:16px;height:16px;color:#10b981;"></i></div>
-                    </div>
-                </a>
-            </div>
-
-            {{-- Expiring Tomorrow --}}
-            <div class="col-6 col-sm-4 col-lg">
-                <a href="#clientExpiryModal" class="text-decoration-none dashboard-kpi-trigger" data-bs-toggle="modal" data-expiry-group="tomorrow">
-                    <div class="db-kpi-card" style="--kpi-accent:#f97316;">
-                        <div class="db-kpi-icon" style="background:rgba(249,115,22,.12);">
-                            <i data-lucide="alert-triangle" style="color:#f97316;width:22px;height:22px;"></i>
-                        </div>
-                        <div class="db-kpi-body">
-                            <span class="db-kpi-label">Expiring Tomorrow</span>
-                            <span class="db-kpi-value">{{ $expiring_soon->count() }}</span>
-                        </div>
-                        <div class="db-kpi-arrow"><i data-lucide="chevron-right" style="width:16px;height:16px;color:#f97316;"></i></div>
-                    </div>
-                </a>
-            </div>
-
-            {{-- Expired Today --}}
-            <div class="col-6 col-sm-4 col-lg">
-                <a href="#clientExpiryModal" class="text-decoration-none dashboard-kpi-trigger" data-bs-toggle="modal" data-expiry-group="today">
-                    <div class="db-kpi-card" style="--kpi-accent:#ef4444;">
-                        <div class="db-kpi-icon" style="background:rgba(239,68,68,.12);">
-                            <i data-lucide="calendar-x" style="color:#ef4444;width:22px;height:22px;"></i>
-                        </div>
-                        <div class="db-kpi-body">
-                            <span class="db-kpi-label">Expired Today</span>
-                            <span class="db-kpi-value">{{ $expired_today->count() }}</span>
-                        </div>
-                        <div class="db-kpi-arrow"><i data-lucide="chevron-down" style="width:16px;height:16px;color:#ef4444;"></i></div>
-                    </div>
-                </a>
-            </div>
-
-            {{-- Monthly Expired --}}
-            <div class="col-6 col-sm-4 col-lg">
-                <a href="#clientExpiryModal" class="text-decoration-none dashboard-kpi-trigger" data-bs-toggle="modal" data-expiry-group="monthly">
-                    <div class="db-kpi-card" style="--kpi-accent:#8b5cf6;">
-                        <div class="db-kpi-icon" style="background:rgba(139,92,246,.12);">
-                            <i data-lucide="calendar-days" style="color:#8b5cf6;width:22px;height:22px;"></i>
-                        </div>
-                        <div class="db-kpi-body">
-                            <span class="db-kpi-label">Monthly Expired</span>
-                            <span class="db-kpi-value">{{ $expired_this_month->count() }}</span>
-                        </div>
-                        <div class="db-kpi-arrow"><i data-lucide="chevron-right" style="width:16px;height:16px;color:#8b5cf6;"></i></div>
-                    </div>
-                </a>
-            </div>
-
-            {{-- SMS Balance --}}
-            <div class="col-6 col-sm-4 col-lg">
-                <a href="{{ route('sms_log') }}" class="text-decoration-none">
-                    <div class="db-kpi-card" style="--kpi-accent:#0ea5e9;">
-                        <div class="db-kpi-icon" style="background:rgba(14,165,233,.12);">
-                            <i data-lucide="message-circle" style="color:#0ea5e9;width:22px;height:22px;"></i>
-                        </div>
-                        <div class="db-kpi-body">
-                            <span class="db-kpi-label">SMS Balance</span>
-                            <span class="db-kpi-value" style="font-size:1rem;">{{ sms_balance() }} ৳</span>
-                        </div>
-                        <div class="db-kpi-arrow"><i data-lucide="chevron-right" style="width:16px;height:16px;color:#0ea5e9;"></i></div>
-                    </div>
-                </a>
-            </div>
-
         </div>
+        <div class="cv-hero-art" aria-hidden="true">
+            @include('partials.carnival-town-art')
+        </div>
+    </div>
 
-        {{-- ── ROW 1: Client Analytics Chart + Commission ──────────────────── --}}
-        <div class="row g-3 mb-4">
-            <div class="col-lg-12">
-                <div class="db-card">
-                    <div class="db-card-header">
-                        <div>
-                            <div class="db-card-title">
-                                <i data-lucide="bar-chart-3" style="width:18px;height:18px;color:#6366f1;"></i>
-                                Client Analytics
-                            </div>
-                            <p class="text-muted small mb-0">Active client distribution by package with monthly revenue overlay.</p>
-                        </div>
-                        <div class="d-flex flex-wrap align-items-center gap-2">
-                            <div class="db-stat-pill">
-                                <i data-lucide="users" style="width:14px;height:14px;color:#6366f1;"></i>
-                                <span class="text-muted">Active:</span>
-                                <strong>{{ $Active_clients }}</strong>
-                            </div>
-                            <div class="db-stat-pill">
-                                <i data-lucide="banknote" style="width:14px;height:14px;color:#f59e0b;"></i>
-                                <span class="text-muted">Revenue:</span>
-                                <strong>{{ takaFormat($clients_by_package->sum('total_amount')) }} ৳</strong>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="db-card-tabs">
-                        <ul class="nav nav-pills" id="analyticsTab" role="tablist">
-                            <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#at-chart" id="chart-tab"><i data-lucide="bar-chart-2" style="width:14px;height:14px" class="me-1"></i>Chart</button></li>
-                            <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#at-table" id="table-tab"><i data-lucide="table" style="width:14px;height:14px" class="me-1"></i>Table ({{ $Active_clients }})</button></li>
-                            <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#at-commission" id="commission-tab"><i data-lucide="lock" style="width:14px;height:14px" class="me-1"></i>Commission</button></li>
-                        </ul>
-                    </div>
-                    <div class="db-card-body">
-                        <div class="tab-content" id="analyticsTabContent">
+    {{-- ── KPI CARDS ────────────────────────────────────────────────────── --}}
+    <div class="cv-kpis">
+        @foreach ($kpis as $k)
+            @php [$c, $bg] = $tones[$k['tone']]; @endphp
+            @if (!empty($k['modal']))
+                <a href="#clientExpiryModal" class="cv-kpi dashboard-kpi-trigger" data-bs-toggle="modal" data-expiry-group="{{ $k['modal'] }}" style="--c:{{ $c }};--bg:{{ $bg }}">
+            @else
+                <a href="{{ $k['href'] }}" class="cv-kpi" style="--c:{{ $c }};--bg:{{ $bg }}">
+            @endif
+                <span class="cv-kpi-ic"><i data-lucide="{{ $k['icon'] }}"></i></span>
+                <span class="cv-kpi-label">{{ $k['label'] }}</span>
+                <span class="cv-kpi-val" data-count="{{ (int) $k['value'] }}">{{ number_format($k['value']) }}</span>
+                <span class="cv-kpi-sub">{{ $k['sub'] }}</span>
+                <i data-lucide="arrow-up-right" class="cv-kpi-go"></i>
+            </a>
+        @endforeach
+        @can('sms.send')
+            <a href="{{ route('sms_log') }}" class="cv-kpi" style="--c:{{ $tones['sky'][0] }};--bg:{{ $tones['sky'][1] }}">
+                <span class="cv-kpi-ic"><i data-lucide="message-circle"></i></span>
+                <span class="cv-kpi-label">SMS balance</span>
+                <span class="cv-kpi-val is-text">{{ sms_balance() }} ৳</span>
+                <span class="cv-kpi-sub">{{ number_format($smsTodaySent ?? 0) }} sent today</span>
+                <i data-lucide="arrow-up-right" class="cv-kpi-go"></i>
+            </a>
+        @endcan
+    </div>
 
-                            {{-- Chart Tab --}}
-                            <div class="tab-pane fade show active" id="at-chart" role="tabpanel">
-                                <div style="height:320px;"><canvas id="clientsChart"></canvas></div>
-                            </div>
-
-                            {{-- Table Tab --}}
-                            <div class="tab-pane fade" id="at-table" role="tabpanel">
-                                <div class="table-responsive">
-                                    <table class="table db-table mb-0">
-                                        <thead>
-                                            <tr>
-                                                <th>Package</th>
-                                                <th class="text-center">Clients</th>
-                                                <th class="text-end">Monthly Value (৳)</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @php $pkgTotal = 0; @endphp
-                                            @foreach($clients_by_package as $pkg)
-                                            <tr>
-                                                <td>
-                                                    <span class="fw-semibold text-dark">{{ $pkg->package }}</span>
-                                                </td>
-                                                <td class="text-center">
-                                                    <span class="badge" style="background:rgba(99,102,241,.1);color:#6366f1;font-weight:600;">{{ $pkg->total_clients }}</span>
-                                                </td>
-                                                <td class="text-end fw-semibold text-success">{{ takaFormat($pkg->total_amount) }}</td>
-                                            </tr>
-                                            @php $pkgTotal += $pkg->total_amount; @endphp
-                                            @endforeach
-                                        </tbody>
-                                        <tfoot>
-                                            <tr style="background:#f8fafc;">
-                                                <td class="fw-bold text-dark">Total</td>
-                                                <td class="text-center fw-bold text-dark">{{ $Active_clients }}</td>
-                                                <td class="text-end fw-bold text-success">{{ takaFormat($pkgTotal) }} ৳</td>
-                                            </tr>
-                                        </tfoot>
-                                    </table>
-                                </div>
-                            </div>
-
-                            {{-- Commission Tab --}}
-                            <div class="tab-pane fade" id="at-commission" role="tabpanel">
-                                <div id="unlock-area" class="d-flex flex-column align-items-center justify-content-center text-center" style="min-height:280px;">
-                                    <div class="mb-3" style="width:56px;height:56px;background:rgba(99,102,241,.08);border-radius:50%;display:flex;align-items:center;justify-content:center;">
-                                        <i data-lucide="lock" style="width:26px;height:26px;color:#6366f1;"></i>
-                                    </div>
-                                    <p class="text-muted mb-3 small">This section is password-protected.<br>Enter your account password to view commission data.</p>
-                                    <button class="btn btn-primary btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#passwordModal">
-                                        <i data-lucide="key" style="width:14px;height:14px" class="me-1"></i> Unlock Commission Data
-                                    </button>
-                                </div>
-                                <div id="protected-commission-chart" style="display:none;">
-                                    <div class="row align-items-center g-4">
-                                        <div class="col-md-5">
-                                            <div style="height:280px;"><canvas id="commissionPieChart"></canvas></div>
-                                        </div>
-                                        <div class="col-md-7">
-                                            <div class="db-commission-box">
-                                                <p class="small text-muted mb-1">Total Monthly Revenue (Gross)</p>
-                                                <h3 class="fw-bolder text-dark mb-4">{{ takaFormat($total) }} ৳</h3>
-                                                <div class="table-responsive small">
-                                                    <table class="table table-sm align-middle">
-                                                        <thead>
-                                                            <tr>
-                                                                <th>ISP</th>
-                                                                <th class="text-end">Revenue</th>
-                                                                <th class="text-end">Commission</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            @foreach($revenue_by_isp ?? collect() as $ispRevenue)
-                                                                <tr>
-                                                                    <td>{{ $ispRevenue->isp_name ?? $ispRevenue->isp_code }}</td>
-                                                                    <td class="text-end fw-semibold text-success">{{ takaFormat($ispRevenue->total_amount) }} ৳</td>
-                                                                    <td class="text-end fw-semibold text-warning">{{ takaFormat($ispRevenue->commission_amount ?? 0) }} ৳</td>
-                                                                </tr>
-                                                            @endforeach
-                                                        </tbody>
-                                                    </table>
-                                                </div>
-                                                <div id="commission-details"></div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="row mt-4">
-                                        <div class="col-12">
-                                            <div class="db-card border-0 shadow-sm">
-                                                <div class="db-card-header">
-                                                    <div>
-                                                        <div class="db-card-title">
-                                                            <i data-lucide="bar-chart-3" style="width:18px;height:18px;color:#6366f1;"></i>
-                                                            ISP Revenue Comparison
-                                                        </div>
-                                                        <p class="text-muted small mb-0">Gross monthly revenue by ISP profile.</p>
-                                                    </div>
-                                                </div>
-                                                <div class="db-card-body">
-                                                    <div style="height:260px;"><canvas id="ispRevenueComparisonChart"></canvas></div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                        </div>
-                    </div>
+    {{-- ── ANALYTICS ────────────────────────────────────────────────────── --}}
+    <div class="cv-grid">
+        <div class="cv-card {{ Gate::allows('sms.send') ? 'cv-span-2' : 'cv-span-3' }}">
+            <div class="cv-card-h">
+                <div>
+                    <h2><i data-lucide="bar-chart-3"></i>Clients by package</h2>
+                    <p>Active clients on each package{{ $canMoney ? ', with the monthly value of each package' : '' }}.</p>
+                </div>
+                <div class="cv-pills">
+                    <span class="cv-pill"><i style="background:#E5267B"></i>{{ number_format($Active_clients) }} active</span>
+                    @if ($canMoney)
+                        <span class="cv-pill"><i style="background:#F7931E"></i>{{ takaFormat($revenue) }} ৳ / month</span>
+                    @endif
                 </div>
             </div>
-        </div>
-
-        {{-- ── ROW 2: Monthly Expiration Trend (Bar) + SMS Analytics ──────── --}}
-        <div class="row g-3 mb-4">
-
-            {{-- Monthly Expiration Bar Chart --}}
-            <div class="col-lg-7">
-                <div class="db-card h-100">
-                    <div class="db-card-header">
-                        <div>
-                            <div class="db-card-title">
-                                <i data-lucide="trending-down" style="width:18px;height:18px;color:#f59e0b;"></i>
-                                Monthly Expiration Trend
-                            </div>
-                            <p class="text-muted small mb-0">{{ now()->year }} vs {{ now()->year - 1 }} — month-by-month comparison.</p>
-                        </div>
-                        <div class="d-flex flex-wrap gap-2">
-                            <div class="db-stat-pill">
-                                <i data-lucide="calendar" style="width:14px;height:14px;color:#f59e0b;"></i>
-                                <span class="text-muted">{{ now()->year }}:</span>
-                                <strong>{{ array_sum($monthlyExpiresChartData['current'] ?? []) }}</strong>
-                            </div>
-                            <div class="db-stat-pill">
-                                <i data-lucide="calendar-clock" style="width:14px;height:14px;color:#94a3b8;"></i>
-                                <span class="text-muted">{{ now()->year - 1 }}:</span>
-                                <strong>{{ array_sum($monthlyExpiresChartData['previous'] ?? []) }}</strong>
-                            </div>
-                            <div class="db-stat-pill">
-                                <i data-lucide="calendar-check" style="width:14px;height:14px;color:#f97316;"></i>
-                                <span class="text-muted">This Month:</span>
-                                <strong style="color:#f97316;">{{ $monthlyExpiresChartData['current'][now()->month - 1] ?? 0 }}</strong>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="db-card-body">
-                        <div style="height:280px;"><canvas id="expiredClientsChart"></canvas></div>
-                    </div>
+            <div class="cv-tabs" role="tablist">
+                <button class="cv-tab active" data-bs-toggle="pill" data-bs-target="#at-chart" id="chart-tab" type="button" role="tab"><i data-lucide="bar-chart-2"></i>Chart</button>
+                <button class="cv-tab" data-bs-toggle="pill" data-bs-target="#at-table" id="table-tab" type="button" role="tab"><i data-lucide="table"></i>Table</button>
+                @if ($canMoney)
+                    <button class="cv-tab" data-bs-toggle="pill" data-bs-target="#at-commission" id="commission-tab" type="button" role="tab"><i data-lucide="lock"></i>Commission</button>
+                @endif
+            </div>
+            <div class="tab-content cv-card-b">
+                <div class="tab-pane fade show active" id="at-chart" role="tabpanel">
+                    @if ($clients_by_package->isEmpty())
+                        <div class="cv-empty"><i data-lucide="package-open"></i><b>No active clients on a package yet.</b></div>
+                    @else
+                        <div class="cv-chart" style="height:320px"><canvas id="clientsChart"></canvas></div>
+                    @endif
                 </div>
-            </div>
-
-            {{-- SMS Transmission Analytics --}}
-            <div class="col-lg-5">
-                <div class="db-card h-100">
-                    <div class="db-card-header">
-                        <div>
-                            <div class="db-card-title">
-                                <i data-lucide="message-square-text" style="width:18px;height:18px;color:#10b981;"></i>
-                                SMS Analytics
-                                <span class="db-badge-pill" style="background:rgba(16,185,129,.1);color:#10b981;">{{ now()->format('F Y') }}</span>
-                            </div>
-                            <p class="text-muted small mb-0">Daily delivery status for the current month.</p>
-                        </div>
-                        <a href="{{ route('sms_log') }}" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1">
-                            <i data-lucide="external-link" style="width:13px;height:13px"></i> Logs
-                        </a>
-                    </div>
-                    {{-- SMS Mini Stats --}}
-                    <div class="px-4 pb-2 pt-0">
-                        <div class="row g-2">
-                            <div class="col-4">
-                                <div class="db-mini-stat" style="border-color:rgba(99,102,241,.2);background:rgba(99,102,241,.04);">
-                                    <span class="db-mini-label">Today Sent</span>
-                                    <span class="db-mini-val" style="color:#6366f1;">{{ number_format($smsTodaySent ?? 0) }}</span>
-                                </div>
-                            </div>
-                            <div class="col-4">
-                                <div class="db-mini-stat" style="border-color:rgba(16,185,129,.2);background:rgba(16,185,129,.04);">
-                                    <span class="db-mini-label">Month Total</span>
-                                    <span class="db-mini-val" style="color:#10b981;">{{ number_format($smsMonthSent ?? 0) }}</span>
-                                </div>
-                            </div>
-                            <div class="col-4">
-                                <div class="db-mini-stat" style="border-color:rgba(245,158,11,.2);background:rgba(245,158,11,.04);">
-                                    <span class="db-mini-label">Success Rate</span>
-                                    <span class="db-mini-val" style="color:#f59e0b;">{{ $smsDeliveryRate ?? 100 }}%</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="db-card-body pt-2">
-                        <div style="height:210px;"><canvas id="smsTrendsChart"></canvas></div>
-                    </div>
-                </div>
-            </div>
-
-        </div>
-
-        {{-- ── SECTION HEADER: Client Expiration Management ────────────────── --}}
-        <div class="db-section-divider mb-3">
-            <div class="db-section-label">
-                <i data-lucide="alert-octagon" style="width:16px;height:16px;color:#ef4444;"></i>
-                Client Expiration Management
-            </div>
-            <div class="db-section-line"></div>
-        </div>
-
-        {{-- ── ROW 3: Today's Expired + Hotspot Expired ────────────────────── --}}
-        <div class="row g-3 mb-4" id="todaysExpiredClients">
-
-            {{-- Today's Expired Wired Clients --}}
-            <div class="col-lg-6">
-                <div class="db-card h-100">
-                    <div class="db-card-header" style="border-left:3px solid #ef4444;">
-                        <div>
-                            <div class="db-card-title">
-                                <i data-lucide="calendar-x" style="width:18px;height:18px;color:#ef4444;"></i>
-                                Today's Expired Clients
-                                <span class="db-badge-pill" style="background:rgba(239,68,68,.1);color:#ef4444;">Wired</span>
-                            </div>
-                            <p class="text-muted small mb-0">{{ now('Asia/Dhaka')->format('d F, Y') }} — Wired connections expired today.</p>
-                        </div>
-                        <span class="db-count-badge" style="background:#ef4444;">{{ $expired_today->count() }}</span>
-                    </div>
-                    <div class="db-card-body p-0">
-                        @if($expired_today->count() > 0)
-                        <div class="table-responsive">
-                            <table class="table db-table mb-0">
-                                <thead>
+                <div class="tab-pane fade" id="at-table" role="tabpanel">
+                    <div class="cv-table-wrap">
+                        <table class="cv-table">
+                            <thead><tr><th>Package</th><th class="r">Clients</th>@if ($canMoney)<th class="r">Monthly value</th>@endif</tr></thead>
+                            <tbody>
+                                @foreach ($clients_by_package as $pkg)
                                     <tr>
-                                        <th>#</th>
-                                        <th>Name</th>
-                                        <th>ID</th>
-                                        <th>Contact</th>
-                                        <th>Package</th>
-                                        <th>Note</th>
+                                        <td><span class="cv-pkg">{{ $pkg->package }}</span></td>
+                                        <td class="r num">{{ number_format($pkg->total_clients) }}</td>
+                                        @if ($canMoney)<td class="r num strong">{{ takaFormat($pkg->total_amount) }} ৳</td>@endif
                                     </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach($expired_today as $client)
-                                    <tr>
-                                        <td class="text-muted small">{{ $loop->iteration }}</td>
-                                        <td>
-                                            <a href="{{ route('clients.show', $client->id) }}" class="fw-semibold text-dark text-decoration-none hover-primary">{{ $client->name }}</a>
-                                        </td>
-                                        <td>
-                                            @if($client->isp_panel_url)
-                                                <a href="{{ $client->isp_panel_url }}" target="_blank" rel="noopener" class="db-link-id">{{ $client->username }}</a>
+                                @endforeach
+                            </tbody>
+                            <tfoot><tr><td>Total</td><td class="r num">{{ number_format($Active_clients) }}</td>@if ($canMoney)<td class="r num">{{ takaFormat($revenue) }} ৳</td>@endif</tr></tfoot>
+                        </table>
+                    </div>
+                </div>
+                @if ($canMoney)
+                    <div class="tab-pane fade" id="at-commission" role="tabpanel">
+                        <div id="unlock-area" class="cv-lock">
+                            <span class="cv-lock-ic"><i data-lucide="lock-keyhole"></i></span>
+                            <b>Commission is password protected</b>
+                            <p>Enter your account password to see commission by ISP.</p>
+                            <button class="cv-btn is-primary" type="button" data-bs-toggle="modal" data-bs-target="#passwordModal"><i data-lucide="key-round"></i>Unlock commission</button>
+                        </div>
+                        <div id="protected-commission-chart" hidden>
+                            <div class="cv-comm">
+                                <div class="cv-chart" style="height:260px"><canvas id="commissionPieChart"></canvas></div>
+                                <div class="cv-comm-box">
+                                    <span class="cv-mini-label">Total monthly revenue (gross)</span>
+                                    <div class="cv-big num">{{ takaFormat($total) }} ৳</div>
+                                    <div id="commission-details"></div>
+                                    <div id="commission-isp-table"></div>
+                                </div>
+                            </div>
+                            <div class="cv-sub-h">Revenue and commission by ISP</div>
+                            <div class="cv-chart" style="height:260px"><canvas id="ispRevenueComparisonChart"></canvas></div>
+                        </div>
+                    </div>
+                @endif
+            </div>
+        </div>
+
+        @can('sms.send')
+        <div class="cv-card">
+            <div class="cv-card-h">
+                <div>
+                    <h2><i data-lucide="message-square-text"></i>SMS this month</h2>
+                    <p>Daily sent and failed messages, {{ $now->format('F Y') }}.</p>
+                </div>
+                @can('sms.send')<a href="{{ route('sms_log') }}" class="cv-link">Logs <i data-lucide="arrow-right"></i></a>@endcan
+            </div>
+            <div class="cv-minis">
+                <div><span class="cv-mini-label">Today</span><b class="num">{{ number_format($smsTodaySent ?? 0) }}</b></div>
+                <div><span class="cv-mini-label">This month</span><b class="num">{{ number_format($smsMonthSent ?? 0) }}</b></div>
+                <div><span class="cv-mini-label">Delivered</span><b class="num {{ ($smsDeliveryRate ?? 100) < 90 ? 'is-bad' : 'is-good' }}">{{ $smsDeliveryRate ?? 100 }}%</b></div>
+            </div>
+            <div class="cv-card-b"><div class="cv-chart" style="height:230px"><canvas id="smsTrendsChart"></canvas></div></div>
+        </div>
+        @endcan
+
+        <div class="cv-card cv-span-3">
+            <div class="cv-card-h">
+                <div>
+                    <h2><i data-lucide="trending-down"></i>Expired clients by month</h2>
+                    <p>{{ $now->year }} compared with {{ $now->year - 1 }}.</p>
+                </div>
+                <div class="cv-pills">
+                    <span class="cv-pill"><i style="background:#E5267B"></i>{{ $now->year }}: {{ number_format(array_sum($monthlyExpiresChartData['current'] ?? [])) }}</span>
+                    <span class="cv-pill"><i style="background:#B7BED6"></i>{{ $now->year - 1 }}: {{ number_format(array_sum($monthlyExpiresChartData['previous'] ?? [])) }}</span>
+                    <span class="cv-pill is-strong">This month: {{ number_format($thisMonthExpired) }}</span>
+                </div>
+            </div>
+            <div class="cv-card-b"><div class="cv-chart" style="height:280px"><canvas id="expiredClientsChart"></canvas></div></div>
+        </div>
+    </div>
+
+    {{-- ── NEEDS ATTENTION ──────────────────────────────────────────────── --}}
+    <div class="cv-section-h" id="todaysExpiredClients">
+        <h2>Needs attention</h2>
+        <span>Clients to call, renew or collect from</span>
+    </div>
+
+    @php
+        $lists = [
+            ['title' => 'Expired today', 'tag' => 'Wired', 'icon' => 'calendar-x', 'tone' => 'coral', 'rows' => $expired_today, 'kind' => 'wired',
+             'empty' => 'No wired client expired today.'],
+            ['title' => 'Expired hotspot clients', 'tag' => 'Hotspot', 'icon' => 'wifi-off', 'tone' => 'orange', 'rows' => $expiredHotspotClients, 'kind' => 'hotspot',
+             'empty' => 'Every hotspot account is active.'],
+            ['title' => 'Postpaid expiring', 'tag' => 'Today / tomorrow', 'icon' => 'credit-card', 'tone' => 'brand', 'rows' => $expiredPostpaidClients, 'kind' => 'postpaid',
+             'empty' => 'No postpaid client expires today or tomorrow.'],
+            ['title' => 'Free ONU to collect', 'tag' => 'Expired', 'icon' => 'router', 'tone' => 'navy', 'rows' => $freeOnuExpiredClients, 'kind' => 'onu',
+             'empty' => 'No free ONU is waiting to be collected.'],
+        ];
+        // hotspot accounts only for roles that work with hotspot
+        if (!Gate::allows('hotspot.use')) {
+            $lists = array_values(array_filter($lists, fn ($l) => $l['kind'] !== 'hotspot'));
+        }
+    @endphp
+    <div class="cv-lists">
+        @foreach ($lists as $l)
+            @php [$c, $bg] = $tones[$l['tone']]; $n = $l['rows']->count(); @endphp
+            <div class="cv-card cv-list" style="--c:{{ $c }};--bg:{{ $bg }}">
+                <div class="cv-card-h">
+                    <div class="cv-list-t">
+                        <span class="cv-list-ic"><i data-lucide="{{ $l['icon'] }}"></i></span>
+                        <div>
+                            <h2>{{ $l['title'] }}</h2>
+                            <p>{{ $l['tag'] }}</p>
+                        </div>
+                    </div>
+                    <span class="cv-count {{ $n ? '' : 'is-zero' }}">{{ $n }}</span>
+                </div>
+                @if ($n)
+                    <div class="cv-rows">
+                        @foreach ($l['rows'] as $client)
+                            @php
+                                $phone = $client->contact ?? null;
+                                if ($l['kind'] === 'hotspot') {
+                                    $when = $client->expires_at ? \Carbon\Carbon::parse($client->expires_at) : null;
+                                } else {
+                                    $when = $client->expiration ? \Carbon\Carbon::parse($client->expiration) : null;
+                                }
+                                $initial = mb_strtoupper(mb_substr(trim((string) $client->name) ?: '?', 0, 1));
+                            @endphp
+                            <div class="cv-row">
+                                <span class="cv-av">{{ $initial }}</span>
+                                <div class="cv-row-main">
+                                    @if ($l['kind'] === 'hotspot')
+                                        <b>{{ $client->name }}</b>
+                                    @else
+                                        <a href="{{ route('clients.show', $client->id) }}"><b>{{ $client->name }}</b></a>
+                                    @endif
+                                    <small>
+                                        @if ($l['kind'] !== 'hotspot' && $client->username)
+                                            @if ($client->isp_panel_url ?? null)
+                                                <a href="{{ $client->isp_panel_url }}" target="_blank" rel="noopener" class="cv-id">{{ $client->username }}</a>
                                             @else
-                                                <span class="db-link-id">{{ $client->username }}</span>
+                                                <span class="cv-id">{{ $client->username }}</span>
                                             @endif
-                                        </td>
-                                        <td><a href="tel:{{ $client->contact }}" class="text-muted small">{{ $client->contact }}</a></td>
-                                        <td><span class="db-pkg-badge">{{ $client->package }}</span></td>
-                                        <td class="small text-muted">{{ $client->comment ?? '—' }}</td>
-                                    </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                        @else
-                            <div class="db-empty-state">
-                                <i data-lucide="check-circle-2" style="width:36px;height:36px;color:#10b981;" class="mb-2"></i>
-                                <p class="mb-0 fw-semibold text-success">No wired clients expired today!</p>
-                                <small class="text-muted">All connections are active.</small>
+                                        @endif
+                                        @if ($l['kind'] === 'wired' && $client->package)· {{ $client->package }}@endif
+                                        @if ($l['kind'] === 'postpaid' && $client->address)· {{ \Illuminate\Support\Str::limit($client->address, 28) }}@endif
+                                        @if ($l['kind'] === 'onu')· ONU {{ $client->onu_serial ?: 'N/A' }}@endif
+                                    </small>
+                                </div>
+                                <span class="cv-when" title="{{ $when ? $when->format('d M Y') : '' }}">{{ $when ? $when->format('d M') : '—' }}</span>
+                                @if ($phone)
+                                    <a href="tel:{{ $phone }}" class="cv-call" title="Call {{ $phone }}"><i data-lucide="phone"></i></a>
+                                @else
+                                    <span class="cv-call is-off" title="No phone number"><i data-lucide="phone-off"></i></span>
+                                @endif
                             </div>
-                        @endif
+                        @endforeach
                     </div>
-                </div>
+                @else
+                    <div class="cv-empty is-ok"><i data-lucide="check-circle-2"></i><b>{{ $l['empty'] }}</b></div>
+                @endif
             </div>
+        @endforeach
+    </div>
 
-            {{-- Expired Hotspot Clients --}}
-            <div class="col-lg-6">
-                <div class="db-card h-100">
-                    <div class="db-card-header" style="border-left:3px solid #f97316;">
-                        <div>
-                            <div class="db-card-title">
-                                <i data-lucide="wifi-off" style="width:18px;height:18px;color:#f97316;"></i>
-                                Expired Hotspot Clients
-                            </div>
-                            <p class="text-muted small mb-0">Hotspot accounts past their expiry date.</p>
-                        </div>
-                        <span class="db-count-badge" style="background:#f97316;">{{ $expiredHotspotClients->count() }}</span>
-                    </div>
-                    <div class="db-card-body p-0">
-                        @if($expiredHotspotClients->count() > 0)
-                        <div class="table-responsive">
-                            <table class="table db-table mb-0">
-                                <thead class="sticky-top" style="top:0;">
-                                    <tr>
-                                        <th>Name</th>
-                                        <th>Contact</th>
-                                        <th>Expired</th>
-                                        <th class="text-center">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach($expiredHotspotClients as $client)
-                                    <tr>
-                                        <td class="fw-semibold text-dark small">{{ $client->name }}</td>
-                                        <td class="small text-muted">{{ $client->contact ?? 'N/A' }}</td>
-                                        <td>
-                                            <span class="db-danger-text small fw-semibold">
-                                                {{ $client->expires_at ? \Carbon\Carbon::parse($client->expires_at)->format('d M, Y') : '—' }}
-                                            </span>
-                                        </td>
-                                        <td class="text-center">
-                                            <a href="tel:{{ $client->contact }}" class="btn btn-xs db-btn-call">
-                                                <i data-lucide="phone" style="width:12px;height:12px"></i> Call
-                                            </a>
-                                        </td>
-                                    </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                        @else
-                            <div class="db-empty-state">
-                                <i data-lucide="wifi" style="width:36px;height:36px;color:#10b981;" class="mb-2"></i>
-                                <p class="mb-0 fw-semibold text-success">No expired Hotspot clients!</p>
-                                <small class="text-muted">All hotspot accounts are active.</small>
-                            </div>
-                        @endif
-                    </div>
-                </div>
-            </div>
-
-        </div>
-
-        {{-- ── ROW 4: Postpaid Expiring + Free ONU to Collect ──────────────── --}}
-        <div class="row g-3 mb-4">
-
-            {{-- Postpaid Clients Expiring --}}
-            <div class="col-lg-6">
-                <div class="db-card h-100">
-                    <div class="db-card-header" style="border-left:3px solid #f59e0b;">
-                        <div>
-                            <div class="db-card-title">
-                                <i data-lucide="credit-card" style="width:18px;height:18px;color:#f59e0b;"></i>
-                                Postpaid Clients Expiring
-                                <span class="db-badge-pill" style="background:rgba(245,158,11,.1);color:#f59e0b;">Today / Tomorrow</span>
-                            </div>
-                            <p class="text-muted small mb-0">Postpaid accounts approaching expiry.</p>
-                        </div>
-                        <span class="db-count-badge" style="background:#f59e0b;">{{ $expiredPostpaidClients->count() }}</span>
-                    </div>
-                    <div class="db-card-body p-0">
-                        @if($expiredPostpaidClients->count() > 0)
-                        <div class="table-responsive">
-                            <table class="table db-table mb-0">
-                                <thead>
-                                    <tr>
-                                        <th>Name</th>
-                                        <th>ID</th>
-                                        <th>Address</th>
-                                        <th>Expiry</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach($expiredPostpaidClients as $client)
-                                    <tr>
-                                        <td class="fw-semibold text-dark small">{{ $client->name }}</td>
-                                        <td>
-                                            @if($client->isp_panel_url)
-                                                <a href="{{ $client->isp_panel_url }}" target="_blank" rel="noopener" class="db-link-id">{{ $client->username }}</a>
-                                            @else
-                                                <span class="db-link-id">{{ $client->username }}</span>
-                                            @endif
-                                        </td>
-                                        <td><span class="small text-muted">{{ $client->address ?? '—' }}</span></td>
-                                        <td><span class="db-danger-text small fw-semibold">{{ \Carbon\Carbon::parse($client->expiration)->format('d M, Y') }}</span></td>
-                                    </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                        @else
-                            <div class="db-empty-state">
-                                <i data-lucide="check-circle-2" style="width:36px;height:36px;color:#10b981;" class="mb-2"></i>
-                                <p class="mb-0 fw-semibold text-success">No postpaid clients expiring soon.</p>
-                            </div>
-                        @endif
-                    </div>
-                </div>
-            </div>
-
-            {{-- Free ONU Expired Clients --}}
-            <div class="col-lg-6">
-                <div class="db-card h-100">
-                    <div class="db-card-header" style="border-left:3px solid #64748b;">
-                        <div>
-                            <div class="db-card-title">
-                                <i data-lucide="package-minus" style="width:18px;height:18px;color:#64748b;"></i>
-                                Free ONU to Collect
-                            </div>
-                            <p class="text-muted small mb-0">Expired clients with unreturned free ONU devices.</p>
-                        </div>
-                        <span class="db-count-badge" style="background:#64748b;">{{ $freeOnuExpiredClients->count() }}</span>
-                    </div>
-                    <div class="db-card-body p-0">
-                        @if($freeOnuExpiredClients->count() > 0)
-                        <div class="table-responsive" style="max-height:320px;overflow-y:auto;">
-                            <table class="table db-table mb-0">
-                                <thead class="sticky-top" style="top:0;">
-                                    <tr>
-                                        <th>Name</th>
-                                        <th>ID</th>
-                                        <th>Mobile</th>
-                                        <th>Expiry</th>
-                                        <th>ONU Serial</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach($freeOnuExpiredClients as $client)
-                                    <tr>
-                                        <td class="fw-semibold text-dark small">{{ $client->name }}</td>
-                                        <td>
-                                            @if($client->isp_panel_url)
-                                                <a href="{{ $client->isp_panel_url }}" target="_blank" rel="noopener" class="db-link-id">{{ $client->username }}</a>
-                                            @else
-                                                <span class="db-link-id">{{ $client->username }}</span>
-                                            @endif
-                                        </td>
-                                        <td><a href="tel:{{ $client->contact }}" class="small text-muted">{{ $client->contact }}</a></td>
-                                        <td><span class="db-danger-text small fw-semibold">{{ $client->expiration_formatted }}</span></td>
-                                        <td><code class="small">{{ $client->onu_serial ?? 'N/A' }}</code></td>
-                                    </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                        @else
-                            <div class="db-empty-state">
-                                <i data-lucide="package-check" style="width:36px;height:36px;color:#10b981;" class="mb-2"></i>
-                                <p class="mb-0 fw-semibold text-success">No free ONU devices pending collection.</p>
-                            </div>
-                        @endif
-                    </div>
-                </div>
-            </div>
-
-        </div>
-
-    </div>{{-- /section-body --}}
+    <p class="cv-foot">Figures are cached for 10 minutes{{ $lastUpdated ? ' · last client change ' . $lastUpdated : '' }}.</p>
 </section>
-
-{{-- ── FLOATING ACTION BUTTON ──────────────────────────────────────────── --}}
-<a href="{{ route('tickets.live') }}"
-   class="db-fab"
-   data-bs-toggle="tooltip" data-bs-placement="left" title="New Ticket">
-    <i data-lucide="plus" style="width:26px;height:26px;"></i>
-</a>
 
 {{-- ── CLIENT EXPIRY MODAL ──────────────────────────────────────────────── --}}
 <div class="modal fade" id="clientExpiryModal" tabindex="-1" aria-labelledby="clientExpiryModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content db-expiry-modal border-0">
-            <div class="modal-header db-expiry-modal-header">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content cv-modal">
+            <div class="cv-modal-h">
                 <div>
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="db-expiry-modal-icon"><i data-lucide="calendar-clock" style="width:18px;height:18px;"></i></span>
-                        <h5 class="modal-title mb-0" id="clientExpiryModalLabel">Clients</h5>
-                    </div>
-                    <p class="small text-muted mb-0 mt-1" id="clientExpiryModalSubtitle">Review the selected client list.</p>
+                    <h5 class="modal-title" id="clientExpiryModalLabel">Clients</h5>
+                    <p id="clientExpiryModalSubtitle">Review the selected client list.</p>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body p-0">
-                @foreach([
-                    'tomorrow' => ['clients' => $expiring_soon, 'label' => 'Expiring Tomorrow', 'subtitle' => 'Clients whose connections expire tomorrow.', 'color' => '#f97316'],
-                    'today' => ['clients' => $expired_today, 'label' => 'Expired Today', 'subtitle' => 'Clients whose connections expired today.', 'color' => '#ef4444'],
-                    'monthly' => ['clients' => $expired_this_month, 'label' => 'Monthly Expired', 'subtitle' => 'Clients expired during the current month.', 'color' => '#8b5cf6'],
-                ] as $group => $expiry)
+                @php
+                    $expiryGroups = [
+                        'tomorrow' => ['clients' => $expiring_soon, 'color' => '#E07B0B'],
+                        'today' => ['clients' => $expired_today, 'color' => '#E0483F'],
+                        'monthly' => ['clients' => $expired_this_month, 'color' => '#E5267B'],
+                    ];
+                @endphp
+                @foreach ($expiryGroups as $group => $expiry)
                     <div class="dashboard-expiry-panel" data-expiry-panel="{{ $group }}" hidden>
-                        @if($expiry['clients']->count())
-                            <div class="table-responsive dashboard-expiry-table-wrap">
-                                <table class="table db-table mb-0">
-                                    <thead>
-                                        <tr><th>Name</th><th>Client ID</th><th>Contact</th><th>Address</th><th>Package</th><th>Expiry</th></tr>
-                                    </thead>
+                        @if ($expiry['clients']->count())
+                            <div class="cv-table-wrap">
+                                <table class="cv-table">
+                                    <thead><tr><th>Name</th><th>Client ID</th><th>Contact</th><th>Address</th><th>Package</th><th>Expiry</th></tr></thead>
                                     <tbody>
-                                        @foreach($expiry['clients'] as $client)
+                                        @foreach ($expiry['clients'] as $client)
                                             <tr>
-                                                <td><a href="{{ route('clients.show', $client->id) }}" class="fw-semibold text-dark text-decoration-none hover-primary">{{ $client->name }}</a></td>
-                                                <td><span class="db-link-id">{{ $client->username }}</span></td>
-                                                <td>@if($client->contact)<a href="tel:{{ $client->contact }}" class="text-muted small">{{ $client->contact }}</a>@else<span class="text-muted">—</span>@endif</td>
-                                                <td class="small text-muted" style="min-width:180px;">{{ $client->address ?: '—' }}</td>
-                                                <td><span class="db-pkg-badge">{{ $client->package ?: '—' }}</span></td>
-                                                <td class="small fw-semibold" style="color:{{ $expiry['color'] }}">{{ $client->expiration ? \Carbon\Carbon::parse($client->expiration)->format('d M, Y') : '—' }}</td>
+                                                <td><a href="{{ route('clients.show', $client->id) }}" class="strong">{{ $client->name }}</a></td>
+                                                <td><span class="cv-id">{{ $client->username }}</span></td>
+                                                <td>@if ($client->contact)<a href="tel:{{ $client->contact }}">{{ $client->contact }}</a>@else — @endif</td>
+                                                <td class="muted" style="min-width:160px">{{ $client->address ?: '—' }}</td>
+                                                <td><span class="cv-pkg">{{ $client->package ?: '—' }}</span></td>
+                                                <td class="strong" style="color:{{ $expiry['color'] }};white-space:nowrap">{{ $client->expiration ? \Carbon\Carbon::parse($client->expiration)->format('d M Y') : '—' }}</td>
                                             </tr>
                                         @endforeach
                                     </tbody>
                                 </table>
                             </div>
                         @else
-                            <div class="db-empty-state">
-                                <i data-lucide="check-circle-2" style="width:38px;height:38px;color:#10b981;" class="mb-2"></i>
-                                <p class="mb-0 fw-semibold text-success">No clients in this list.</p>
-                                <small class="text-muted">Everything looks clear for this period.</small>
-                            </div>
+                            <div class="cv-empty is-ok"><i data-lucide="check-circle-2"></i><b>No clients in this list.</b></div>
                         @endif
                     </div>
                 @endforeach
@@ -650,604 +343,439 @@
     </div>
 </div>
 
+@if ($canMoney)
 {{-- ── PASSWORD MODAL ───────────────────────────────────────────────────── --}}
 <div class="modal fade" id="passwordModal" tabindex="-1" aria-labelledby="passwordModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-sm modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-            <div class="modal-header" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);border:none;">
-                <h5 class="modal-title text-white fw-bold" id="passwordModalLabel">
-                    <i data-lucide="key" style="width:18px;height:18px" class="me-2"></i> Unlock Commission
-                </h5>
+        <div class="modal-content cv-modal">
+            <div class="cv-modal-h is-dark">
+                <div>
+                    <h5 class="modal-title" id="passwordModalLabel">Unlock commission</h5>
+                    <p>Enter your account password.</p>
+                </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body p-4">
-                <p class="small text-muted mb-3">Enter your account password to view protected commission data.</p>
-                <input type="password" class="form-control" id="accessPassword" placeholder="Your session password">
-                <div id="passwordError" class="text-danger small mt-2" style="display:none;"></div>
-            </div>
-            <div class="modal-footer border-0 pt-0">
-                <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-sm btn-primary fw-semibold" id="checkPasswordBtn">
-                    <i data-lucide="unlock" style="width:14px;height:14px" class="me-1"></i> Unlock
-                </button>
-            </div>
+            <form class="cv-modal-b" id="unlockForm" autocomplete="off">
+                <input type="password" class="cv-input" id="accessPassword" placeholder="Your password" autocomplete="current-password" required>
+                <div id="passwordError" class="cv-err" hidden></div>
+                <div class="cv-modal-f">
+                    <button type="button" class="cv-btn" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="cv-btn is-primary" id="checkPasswordBtn"><i data-lucide="unlock"></i>Unlock</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
+@endif
 
-{{-- ── STYLES ───────────────────────────────────────────────────────────── --}}
 <style>
-/* ─── KPI Cards ─────────────────────────────────────────────────── */
-.db-kpi-card {
-    background: #fff;
-    border: 1px solid #e9ecef;
-    border-radius: 14px;
-    padding: 14px 16px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    transition: box-shadow .22s, transform .22s;
-    box-shadow: 0 1px 4px rgba(0,0,0,.06);
-    cursor: pointer;
+/* Dashboard in the Carnival landing-page style. Everything is scoped under .cv-dash / .cv-modal. */
+.cv-dash, .cv-modal {
+    --ink:#0F1B3D; --navy:#13224F; --muted:#5A6482; --line:#E6E8F1; --soft:#F6F7FB;
+    --brand:#E5267B; --brand-d:#C21766; --orange:#F7931E; --yellow:#FFC93C; --sky:#1E6FD9; --green:#16A36A; --coral:#E0483F;
+    --f-display:"Outfit","Segoe UI",system-ui,sans-serif;
+    --f-body:"Plus Jakarta Sans","Segoe UI",system-ui,sans-serif;
+    font-family:var(--f-body); color:var(--ink);
 }
-.dashboard-kpi-trigger { display: block; }
-.dashboard-kpi-trigger:focus-visible .db-kpi-card { outline: 3px solid rgba(99,102,241,.3); outline-offset: 2px; }
-.db-kpi-card:hover {
-    box-shadow: 0 4px 18px rgba(0,0,0,.10);
-    transform: translateY(-2px);
-    border-color: var(--kpi-accent, #6366f1);
-}
-.db-kpi-icon {
-    width: 44px; height: 44px; border-radius: 10px;
-    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-}
-.db-kpi-body { flex: 1; min-width: 0; }
-.db-kpi-label { display: block; font-size: .73rem; color: #94a3b8; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-.db-kpi-value { display: block; font-size: 1.45rem; font-weight: 800; color: #1e293b; line-height: 1.2; margin-top: 2px; }
-.db-kpi-arrow { flex-shrink: 0; opacity: .5; }
+.cv-dash{display:grid;gap:22px;padding-bottom:28px}
+.cv-dash h1,.cv-dash h2,.cv-modal h5{font-family:var(--f-display);letter-spacing:-.01em;color:var(--ink);margin:0}
+.cv-dash .num{font-variant-numeric:tabular-nums}
+.cv-dash [data-lucide]{width:18px;height:18px;flex:0 0 auto}
+@media (prefers-reduced-motion:reduce){.cv-dash *,.cv-modal *{animation:none!important;transition:none!important}}
 
-/* ─── Cards ─────────────────────────────────────────────────────── */
-.db-card {
-    background: #fff;
-    border: 1px solid #e9ecef;
-    border-radius: 16px;
-    box-shadow: 0 1px 6px rgba(0,0,0,.05);
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-}
-.db-card-header {
-    padding: 18px 22px 14px;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 12px;
-    border-bottom: 1px solid #f1f5f9;
-}
-.db-card-tabs {
-    padding: 0 22px;
-    border-bottom: 1px solid #f1f5f9;
-    background: #fafbfc;
-}
-.db-card-tabs .nav-link {
-    font-size: .82rem; font-weight: 600; color: #64748b;
-    padding: 8px 14px; border-radius: 8px;
-    border: none; margin: 6px 2px;
-}
-.db-card-tabs .nav-link.active {
-    background: rgba(99,102,241,.12); color: #6366f1;
-}
-.db-card-body { padding: 18px 22px; flex: 1; }
-.db-card-body.p-0 { padding: 0; }
-.db-card-body.pt-2 { padding-top: 8px; }
-.db-card-title {
-    font-size: .93rem; font-weight: 700; color: #1e293b;
-    display: flex; align-items: center; gap: 7px; margin-bottom: 2px;
-}
+/* hero */
+.cv-hero{position:relative;overflow:hidden;background:var(--navy);border-radius:22px;padding:30px 32px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:center;color:#fff;animation:cvUp .6s cubic-bezier(.2,.7,.2,1) both}
+.cv-splash{position:absolute;border-radius:50%;filter:blur(70px);opacity:.38;pointer-events:none}
+.cv-hero-copy{position:relative;display:grid;gap:10px;min-width:0}
+.cv-eyebrow{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--yellow)}
+.cv-eyebrow i{width:7px;height:7px;border-radius:50%;background:#FF5FA2;box-shadow:11px 0 0 var(--orange),22px 0 0 var(--yellow);margin-right:22px}
+.cv-dash .cv-hero h1{color:#fff;font-size:clamp(26px,2.6vw,36px);font-weight:800}
+.cv-hero-bn{font-family:"Hind Siliguri",sans-serif;font-weight:600;color:#FF8CC0;margin:0}
+.cv-hero-sum{color:#C9D0E8;margin:0;font-size:15px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cv-hero-sum b{color:#fff}
+.cv-hero-sum .cv-hot{color:#FFC93C}
+.cv-role{margin-left:6px;font-size:11.5px;font-weight:700;letter-spacing:.04em;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:3px 10px;color:#fff}
+.cv-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.cv-act{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 15px;border-radius:12px;font-weight:700;font-size:14px;text-decoration:none!important;color:#fff!important;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);transition:background .25s,transform .3s cubic-bezier(.2,.7,.2,1)}
+.cv-act:hover{background:rgba(255,255,255,.18);transform:translateY(-2px)}
+.cv-act.is-primary{background:var(--brand);border-color:var(--brand);box-shadow:0 12px 24px -12px rgba(229,38,123,.9)}
+.cv-act.is-primary:hover{background:var(--brand-d)}
+.cv-act.is-ghost{background:transparent}
+.cv-act [data-lucide]{width:16px;height:16px}
+.cv-hero-art{position:relative;background:#fff;border-radius:18px;padding:8px;box-shadow:0 24px 48px -24px rgba(0,0,0,.7);transform:rotate(1.2deg)}
+.cv-hero-art svg{display:block;width:100%;height:auto;overflow:visible}
+@media (max-width:1100px){.cv-hero{grid-template-columns:1fr}.cv-hero-art{display:none}}
+@media (max-width:600px){.cv-hero{padding:24px 20px}}
 
-/* ─── Stat Pills ──────────────────────────────────────────────── */
-.db-stat-pill {
-    display: inline-flex; align-items: center; gap: 5px;
-    background: #f8fafc; border: 1px solid #e2e8f0;
-    border-radius: 20px; padding: 4px 12px;
-    font-size: .78rem;
-}
-.db-badge-pill {
-    display: inline-flex; align-items: center;
-    font-size: .7rem; font-weight: 700; padding: 2px 8px;
-    border-radius: 20px; letter-spacing: .02em;
-}
-.db-count-badge {
-    display: inline-flex; align-items: center; justify-content: center;
-    min-width: 30px; height: 30px; border-radius: 50%;
-    font-size: .8rem; font-weight: 700; color: #fff;
-    padding: 0 8px;
-}
+/* illustration motion (shared partial) */
+.cv-hero-art .flow{stroke-dasharray:6 10;animation:cvFlow 1.2s linear infinite}
+.cv-hero-art .wave{transform-origin:center;transform-box:fill-box;animation:cvWave 2.4s ease-out infinite;opacity:0}
+.cv-hero-art .wave.w2{animation-delay:.8s}.cv-hero-art .wave.w3{animation-delay:1.6s}
+.cv-hero-art .win{animation:cvBlink 4s ease-in-out infinite}
+.cv-hero-art .win.d2{animation-delay:1.3s}.cv-hero-art .win.d3{animation-delay:2.4s}
+.cv-hero-art .l-bn{display:none}
+@keyframes cvFlow{to{stroke-dashoffset:-32}}
+@keyframes cvWave{0%{opacity:0;transform:scale(.6)}30%{opacity:1}100%{opacity:0;transform:scale(1.25)}}
+@keyframes cvBlink{50%{opacity:.55}}
+@keyframes cvUp{from{opacity:.001;transform:translateY(14px)}to{opacity:1;transform:none}}
 
-/* ─── Mini Stats ─────────────────────────────────────────────── */
-.db-mini-stat {
-    border: 1px solid; border-radius: 10px;
-    padding: 8px 10px; text-align: center;
-}
-.db-mini-label { display: block; font-size: .65rem; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: .04em; }
-.db-mini-val { display: block; font-size: 1.1rem; font-weight: 800; margin-top: 2px; }
+/* KPIs */
+.cv-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+@media (max-width:1400px){.cv-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.cv-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cv-kpi{position:relative;display:grid;gap:4px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 16px 14px;text-decoration:none!important;color:var(--ink)!important;transition:transform .35s cubic-bezier(.2,.7,.2,1),box-shadow .35s,border-color .35s;animation:cvUp .6s cubic-bezier(.2,.7,.2,1) both}
+.cv-kpi:nth-child(2){animation-delay:.04s}.cv-kpi:nth-child(3){animation-delay:.08s}.cv-kpi:nth-child(4){animation-delay:.12s}.cv-kpi:nth-child(5){animation-delay:.16s}.cv-kpi:nth-child(6){animation-delay:.2s}
+.cv-kpi:hover{transform:translateY(-4px);border-color:transparent;box-shadow:0 18px 36px -20px rgba(15,27,61,.35)}
+.cv-kpi:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+.cv-kpi-ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--bg);color:var(--c);margin-bottom:6px;transition:background .3s,color .3s}
+.cv-kpi:hover .cv-kpi-ic{background:var(--c);color:#fff}
+.cv-kpi-label{font-size:12.5px;font-weight:700;color:var(--muted)}
+.cv-kpi-val{font:800 30px/1.05 var(--f-display);letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+.cv-kpi-val.is-text{font-size:22px;line-height:1.35}
+.cv-kpi-sub{font-size:12px;color:#8A92AD}
+.cv-kpi-go{position:absolute;right:14px;top:16px;color:#B7BED6;transition:color .3s,transform .3s}
+.cv-kpi:hover .cv-kpi-go{color:var(--c);transform:translate(2px,-2px)}
 
-/* ─── Tables ─────────────────────────────────────────────────── */
-.db-table { font-size: .84rem; margin: 0; }
-.db-table thead th {
-    background: #f8fafc; border-bottom: 1px solid #e9ecef;
-    color: #64748b; font-weight: 700; font-size: .75rem;
-    text-transform: uppercase; letter-spacing: .04em;
-    padding: 10px 14px; border-top: none;
-}
-.db-table tbody td {
-    padding: 10px 14px; vertical-align: middle;
-    border-bottom: 1px solid #f1f5f9; color: #334155;
-}
-.db-table tbody tr:last-child td { border-bottom: none; }
-.db-table tbody tr:hover td { background: #f8faff; }
-.db-table tfoot td {
-    padding: 10px 14px; border-top: 2px solid #e9ecef;
-}
+/* cards */
+.cv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.cv-span-2{grid-column:span 2}.cv-span-3{grid-column:1 / -1}
+@media (max-width:1200px){.cv-grid{grid-template-columns:1fr}.cv-span-2,.cv-span-3{grid-column:auto}}
+.cv-card{background:#fff;border:1px solid var(--line);border-radius:20px;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.cv-card-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 20px 12px}
+.cv-card-h h2{font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px}
+.cv-card-h h2 [data-lucide]{color:var(--brand)}
+.cv-card-h p{margin:3px 0 0;color:var(--muted);font-size:13px}
+.cv-card-b{padding:8px 20px 18px;flex:1}
+.cv-chart{position:relative}
+.cv-pills{display:flex;flex-wrap:wrap;gap:6px}
+.cv-pill{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--ink)}
+.cv-pill i{width:8px;height:8px;border-radius:50%}
+.cv-pill.is-strong{background:#FDECF4;border-color:#F8C6DD;color:var(--brand-d)}
+.cv-link{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;color:var(--sky)!important;text-decoration:none!important}
+.cv-link [data-lucide]{width:15px;height:15px;transition:transform .25s}
+.cv-link:hover [data-lucide]{transform:translateX(3px)}
+.cv-tabs{display:flex;gap:4px;padding:0 20px 4px;border-bottom:1px solid var(--line)}
+.cv-tab{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:10px 12px;font:700 13.5px var(--f-body);color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-5px;cursor:pointer;transition:color .2s,border-color .2s}
+.cv-tab [data-lucide]{width:15px;height:15px}
+.cv-tab:hover{color:var(--ink)}
+.cv-tab.active{color:var(--brand);border-bottom-color:var(--brand)}
+.cv-minis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:0 20px}
+.cv-minis div{background:var(--soft);border-radius:12px;padding:10px 12px;display:grid;gap:2px}
+.cv-mini-label{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.cv-minis b{font:800 20px/1.1 var(--f-display)}
+.cv-minis b.is-good{color:var(--green)}.cv-minis b.is-bad{color:var(--coral)}
 
-/* ─── Misc ───────────────────────────────────────────────────── */
-.db-link-id {
-    font-family: 'SFMono-Regular', Consolas, monospace;
-    font-size: .8rem; font-weight: 700; color: #6366f1;
-    text-decoration: none;
-}
-.db-link-id:hover { text-decoration: underline; }
-.db-pkg-badge {
-    background: rgba(99,102,241,.08); color: #6366f1;
-    font-size: .72rem; font-weight: 700; padding: 2px 8px;
-    border-radius: 6px;
-}
-.db-danger-text { color: #ef4444; }
-.db-btn-call {
-    background: rgba(16,185,129,.1); color: #10b981;
-    border: 1px solid rgba(16,185,129,.2); border-radius: 6px;
-    font-size: .75rem; font-weight: 600; padding: 3px 10px;
-    display: inline-flex; align-items: center; gap: 4px;
-}
-.db-btn-call:hover { background: #10b981; color: #fff; }
-.db-empty-state {
-    display: flex; flex-direction: column; align-items: center;
-    justify-content: center; padding: 40px 20px; text-align: center;
-}
-.db-expiry-modal { border-radius: 18px; overflow: hidden; box-shadow: 0 18px 55px rgba(15,23,42,.2); }
-.db-expiry-modal-header { padding: 20px 24px; border-bottom: 1px solid #eef2f7; background: linear-gradient(135deg,#fff,#f8fafc); }
-.db-expiry-modal-icon { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; color: #6366f1; background: rgba(99,102,241,.1); }
-.dashboard-expiry-table-wrap { max-height: min(55vh, 480px); overflow-y: auto; }
-.dashboard-expiry-table-wrap .db-table thead th { position: sticky; top: 0; z-index: 1; }
-.db-commission-box {
-    background: #f8fafc; border-radius: 14px; padding: 24px;
-}
-.db-fab {
-    position: fixed; bottom: 28px; right: 28px;
-    width: 54px; height: 54px; border-radius: 50%;
-    background: linear-gradient(135deg,#6366f1,#8b5cf6);
-    color: #fff; display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 6px 22px rgba(99,102,241,.45);
-    text-decoration: none; z-index: 9999;
-    transition: transform .22s, box-shadow .22s;
-}
-.db-fab:hover { transform: scale(1.1); box-shadow: 0 10px 30px rgba(99,102,241,.55); color: #fff; }
-.db-section-divider {
-    display: flex; align-items: center; gap: 12px;
-}
-.db-section-label {
-    display: flex; align-items: center; gap: 7px;
-    font-size: .8rem; font-weight: 700; color: #64748b;
-    text-transform: uppercase; letter-spacing: .06em; white-space: nowrap;
-}
-.db-section-line {
-    flex: 1; height: 1px; background: linear-gradient(90deg,#e2e8f0,transparent);
-}
-.btn-xs { padding: 3px 10px; font-size: .75rem; }
-.hover-primary:hover { color: #6366f1 !important; }
+/* tables */
+.cv-table-wrap{overflow:auto;max-height:min(60vh,520px)}
+.cv-table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+.cv-table th{position:sticky;top:0;background:var(--soft);font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);z-index:1}
+.cv-table td{padding:11px 14px;border-bottom:1px solid #F0F2F8;vertical-align:middle;color:var(--ink)}
+.cv-table tbody tr{transition:background .2s}
+.cv-table tbody tr:hover{background:#FBFBFE}
+.cv-table tfoot td{font-weight:800;background:var(--soft);border-bottom:0}
+.cv-table .r{text-align:right}
+.cv-table .strong{font-weight:700;color:var(--ink)}
+.cv-table .muted{color:var(--muted)}
+.cv-table a{color:var(--ink);text-decoration:none}
+.cv-table a:hover{color:var(--brand)}
+.cv-pkg{display:inline-block;font-size:12.5px;font-weight:700;background:#FDECF4;color:var(--brand-d);border-radius:8px;padding:3px 9px}
+.cv-id{font-family:"SFMono-Regular",Consolas,monospace;font-size:12.5px;font-weight:700;color:var(--sky);text-decoration:none}
+a.cv-id:hover{text-decoration:underline}
+
+/* commission */
+.cv-lock{display:grid;justify-items:center;text-align:center;gap:8px;padding:40px 16px}
+.cv-lock-ic{width:58px;height:58px;border-radius:18px;display:grid;place-items:center;background:linear-gradient(135deg,var(--brand),var(--orange));color:#fff;box-shadow:0 14px 28px -14px rgba(229,38,123,.9);margin-bottom:6px}
+.cv-lock-ic [data-lucide]{width:26px;height:26px}
+.cv-lock p{color:var(--muted);margin:0 0 8px}
+.cv-comm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;align-items:center}
+@media (max-width:800px){.cv-comm{grid-template-columns:1fr}}
+.cv-comm-box{background:var(--soft);border-radius:16px;padding:20px;display:grid;gap:10px}
+.cv-big{font:800 32px/1.1 var(--f-display);color:var(--ink)}
+.cv-sub-h{font:700 15px var(--f-display);margin:22px 0 8px;color:var(--ink)}
+.cv-split{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:700}
+.cv-split.is-c{color:var(--green)}.cv-split.is-r{color:var(--navy)}
+
+/* buttons */
+.cv-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:42px;padding:0 18px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font:700 14px var(--f-body);cursor:pointer;transition:all .25s}
+.cv-btn:hover{border-color:#B7BED6}
+.cv-btn.is-primary{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 12px 24px -12px rgba(229,38,123,.9)}
+.cv-btn.is-primary:hover{background:var(--brand-d);border-color:var(--brand-d)}
+.cv-btn [data-lucide]{width:16px;height:16px}
+
+/* attention lists */
+.cv-section-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px;margin-top:6px}
+.cv-section-h h2{font-size:22px;font-weight:800}
+.cv-section-h span{color:var(--muted);font-size:14px}
+.cv-lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media (max-width:1000px){.cv-lists{grid-template-columns:1fr}}
+.cv-list .cv-card-h{align-items:center;border-bottom:1px solid var(--line);padding-bottom:14px}
+.cv-list-t{display:flex;gap:12px;align-items:center}
+.cv-list-ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--bg);color:var(--c)}
+.cv-list .cv-card-h p{margin:0}
+.cv-count{min-width:36px;height:36px;padding:0 10px;border-radius:12px;display:grid;place-items:center;background:var(--c);color:#fff;font:800 16px var(--f-display)}
+.cv-count.is-zero{background:var(--soft);color:#8A92AD}
+.cv-rows{max-height:340px;overflow-y:auto;padding:6px 8px 8px}
+.cv-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto 36px;gap:12px;align-items:center;padding:9px 10px;border-radius:12px;transition:background .2s}
+.cv-row:hover{background:var(--soft)}
+.cv-av{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:var(--bg);color:var(--c);font:800 15px var(--f-display)}
+.cv-row-main{min-width:0;display:grid}
+.cv-row-main b{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.cv-row-main a{text-decoration:none;min-width:0}
+.cv-row-main a:hover b{color:var(--brand)}
+.cv-row-main small{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cv-when{font-weight:800;font-size:13px;color:var(--c);white-space:nowrap}
+.cv-call{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:#E8F7EF;color:var(--green);transition:background .25s,color .25s,transform .25s}
+.cv-call:hover{background:var(--green);color:#fff;transform:scale(1.06)}
+.cv-call.is-off{background:var(--soft);color:#B7BED6}
+.cv-call [data-lucide]{width:16px;height:16px}
+.cv-empty{display:grid;justify-items:center;gap:8px;text-align:center;padding:36px 16px;color:var(--muted)}
+.cv-empty [data-lucide]{width:34px;height:34px;color:#B7BED6}
+.cv-empty.is-ok [data-lucide]{color:var(--green)}
+.cv-empty b{color:var(--ink);font-weight:700}
+.cv-foot{color:#8A92AD;font-size:12.5px;margin:0;text-align:center}
+
+/* modals */
+.cv-modal{border:0;border-radius:20px;overflow:hidden;box-shadow:0 30px 80px -24px rgba(15,27,61,.5)}
+.cv-modal-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 22px;border-bottom:1px solid var(--line)}
+.cv-modal-h h5{font-size:18px;font-weight:800}
+.cv-modal-h p{margin:2px 0 0;color:var(--muted);font-size:13.5px}
+.cv-modal-h.is-dark{background:var(--navy);border-bottom:0}
+.cv-modal-h.is-dark h5{color:#fff}.cv-modal-h.is-dark p{color:#B9C1DC}
+.cv-modal-b{padding:20px 22px;display:grid;gap:12px}
+.cv-modal-f{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.cv-input{height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;font:500 15px var(--f-body);width:100%;background:var(--soft);transition:border-color .2s,box-shadow .2s,background .2s}
+.cv-input:focus{outline:none;border-color:var(--brand);background:#fff;box-shadow:0 0 0 4px rgba(229,38,123,.12)}
+.cv-err{color:var(--coral);font-size:13px;font-weight:600}
+.cv-modal .cv-table-wrap{max-height:none}
 </style>
-
-<script>
-    document.addEventListener("DOMContentLoaded", function() {
-        // Tooltips
-        var tooltipEls = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-        tooltipEls.forEach(function(el) { new bootstrap.Tooltip(el); });
-    });
-</script>
 @endsection
 
 @section('scripts')
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="https://unpkg.com/lucide@latest"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
 <script>
-lucide.createIcons();
+(function () {
+    if (window.lucide) lucide.createIcons();
 
-const expiryModal = document.getElementById('clientExpiryModal');
-if (expiryModal) {
-    const expiryCopy = {
-        tomorrow: ['Expiring Tomorrow', 'Clients whose connections expire tomorrow.'],
-        today: ['Expired Today', 'Clients whose connections expired today.'],
-        monthly: ['Monthly Expired', 'Clients expired during the current month.']
-    };
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var C = { brand:'#E5267B', brandSoft:'rgba(229,38,123,.14)', orange:'#F7931E', navy:'#13224F', sky:'#1E6FD9', green:'#16A36A', coral:'#E0483F', grey:'#B7BED6', muted:'#8A92AD', grid:'rgba(19,34,79,.06)' };
+    if (window.Chart) {
+        Chart.defaults.font.family = '"Plus Jakarta Sans","Segoe UI",system-ui,sans-serif';
+        Chart.defaults.color = C.muted;
+        Chart.defaults.animation.duration = reduce ? 0 : 900;
+        Chart.defaults.plugins.legend.labels.usePointStyle = true;
+        Chart.defaults.plugins.legend.labels.pointStyle = 'circle';
+        Chart.defaults.plugins.legend.labels.boxWidth = 8;
+        Chart.defaults.plugins.legend.labels.font = { size: 12, weight: '600' };
+        Object.assign(Chart.defaults.plugins.tooltip, { backgroundColor: 'rgba(15,27,61,.94)', padding: 12, cornerRadius: 12, boxPadding: 5, titleFont: { size: 13, weight: '700' } });
+    }
+    var taka = function (v) { return '৳ ' + Number(v || 0).toLocaleString(); };
 
-    expiryModal.addEventListener('show.bs.modal', function (event) {
-        const group = event.relatedTarget?.dataset.expiryGroup || 'today';
-        const copy = expiryCopy[group] || expiryCopy.today;
-        document.getElementById('clientExpiryModalLabel').textContent = copy[0];
-        document.getElementById('clientExpiryModalSubtitle').textContent = copy[1];
-        expiryModal.querySelectorAll('[data-expiry-panel]').forEach(function (panel) {
-            panel.hidden = panel.dataset.expiryPanel !== group;
+    // KPI numbers count up from zero (the real number is already in the HTML)
+    if (!reduce) {
+        document.querySelectorAll('.cv-kpi-val[data-count]').forEach(function (el) {
+            var end = parseInt(el.dataset.count, 10) || 0;
+            if (end < 2) return;
+            var t0 = null, dur = 900;
+            function step(t) {
+                if (!t0) t0 = t;
+                var p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+                el.textContent = Math.round(end * e).toLocaleString();
+                if (p < 1) requestAnimationFrame(step);
+            }
+            requestAnimationFrame(step);
         });
-    });
-}
-
-const totalRevenue = @json($total ?? 0);
-const selectedIspCode = @json($selectedIspCode ?? '');
-const revenueByIsp = @json($revenue_by_isp ?? []);
-const userEmail = "{{ Auth::check() ? Auth::user()->email : '' }}";
-
-// ── Commission Chart ──────────────────────────────────────────────────────
-function initCommissionChart(commAmount, remAmount, commissionPercentage = 40) {
-    const el = document.getElementById('commissionPieChart');
-    if (!el) return;
-    if (el._chart) el._chart.destroy();
-
-    const remainingPercentage = 100 - commissionPercentage;
-    el._chart = new Chart(el.getContext('2d'), {
-        type: 'doughnut',
-        data: {
-            labels: [commissionPercentage + '% Commission', remainingPercentage + '% Remaining'],
-            datasets: [{
-                data: [commAmount, remAmount],
-                backgroundColor: ['#10b981','#6366f1'],
-                borderColor: '#fff',
-                borderWidth: 3,
-                hoverOffset: 8
-            }]
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false, cutout: '72%',
-            plugins: {
-                legend: { position: 'bottom', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 16, font: { size: 12, weight: '600' } } },
-                tooltip: {
-                    backgroundColor: 'rgba(15,23,42,.92)', padding: 12, cornerRadius: 10,
-                    titleFont: { size: 13, weight: 'bold' }, bodyFont: { size: 12 }, boxPadding: 4,
-                    callbacks: { label: function(ctx) { return ' ' + ctx.label + ': ৳ ' + Number(ctx.parsed).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); } }
-                }
-            }
-        }
-    });
-    document.getElementById('commission-details').innerHTML = `
-        <div class="d-flex justify-content-between align-items-center mb-2 p-2 rounded-3 bg-white border">
-            <span class="small fw-semibold text-success"><i data-lucide="percentage" style="width:14px;height:14px" class="me-1"></i> ${commissionPercentage}% Commission:</span>
-            <span class="fw-bold text-success">৳ ${Number(commAmount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</span>
-        </div>
-        <div class="d-flex justify-content-between align-items-center p-2 rounded-3 bg-white border">
-            <span class="small fw-semibold text-primary"><i data-lucide="wallet" style="width:14px;height:14px" class="me-1"></i> ${remainingPercentage}% Remaining:</span>
-            <span class="fw-bold text-primary">৳ ${Number(remAmount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</span>
-        </div>
-    `;
-    lucide.createIcons();
-}
-
-function initIspRevenueComparisonChart(rows) {
-    const el = document.getElementById('ispRevenueComparisonChart');
-    if (!el || !Array.isArray(rows) || rows.length === 0) return;
-
-    const labels = rows.map(row => row.isp_name ?? row.isp_code ?? 'ISP');
-    const revenueData = rows.map(row => Number(row.total_amount ?? 0));
-    const commissionData = rows.map(row => {
-        if (row.commission_amount !== undefined && row.commission_amount !== null) {
-            return Number(row.commission_amount ?? 0);
-        }
-
-        const pct = Number(row.commission_percentage ?? 40);
-        const clampedPct = Math.max(0, Math.min(100, pct));
-        return Number(row.total_amount ?? 0) * (clampedPct / 100);
-    });
-
-    if (el._chart) el._chart.destroy();
-
-    el._chart = new Chart(el.getContext('2d'), {
-        type: 'bar',
-        data: {
-            labels: labels,
-            datasets: [
-                {
-                    label: 'Monthly Revenue (৳)',
-                    data: revenueData,
-                    backgroundColor: '#6366f1',
-                    borderRadius: 8,
-                    borderSkipped: false,
-                    maxBarThickness: 30
-                },
-                {
-                    label: 'Commission (৳)',
-                    data: commissionData,
-                    backgroundColor: '#10b981',
-                    borderRadius: 8,
-                    borderSkipped: false,
-                    maxBarThickness: 30
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    ticks: {
-                        callback: value => '৳ ' + Number(value).toLocaleString(),
-                        color: '#64748b'
-                    },
-                    grid: { color: 'rgba(226,232,240,.5)' }
-                },
-                x: {
-                    grid: { display: false },
-                    ticks: { color: '#64748b' }
-                }
-            },
-            plugins: {
-                legend: { position: 'top', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 16, font: { size: 12, weight: '600' } } },
-                tooltip: {
-                    callbacks: {
-                        label: ctx => ' ' + ctx.dataset.label + ': ৳ ' + Number(ctx.parsed.y).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-                    }
-                }
-            }
-        }
-    });
-}
-
-
-document.addEventListener('DOMContentLoaded', function () {
-
-    // ── 1. Clients by Package Chart (Bar + Line) ────────────────────────
-    const clientsChartEl = document.getElementById('clientsChart');
-    if (clientsChartEl) {
-        const ctx = clientsChartEl.getContext('2d');
-
-        let barGrad = ctx.createLinearGradient(0, 0, 0, 320);
-        barGrad.addColorStop(0,   'rgba(99,102,241,.92)');
-        barGrad.addColorStop(0.5, 'rgba(79,70,229,.72)');
-        barGrad.addColorStop(1,   'rgba(67,56,202,.38)');
-
-        let lineAreaGrad = ctx.createLinearGradient(0, 0, 0, 320);
-        lineAreaGrad.addColorStop(0, 'rgba(245,158,11,.22)');
-        lineAreaGrad.addColorStop(1, 'rgba(245,158,11,.00)');
-
-        const clientsChart = new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: @json($clients_by_package->pluck('package')),
-                datasets: [
-                    {
-                        label: 'Active Clients',
-                        data: @json($clients_by_package->pluck('total_clients')),
-                        backgroundColor: barGrad,
-                        borderColor: 'transparent',
-                        borderWidth: 0,
-                        borderRadius: { topLeft: 8, topRight: 8 },
-                        borderSkipped: false,
-                        maxBarThickness: 44,
-                        order: 2
-                    },
-                    {
-                        label: 'Monthly Revenue (৳)',
-                        data: @json($clients_by_package->pluck('total_amount')),
-                        borderColor: '#f59e0b',
-                        backgroundColor: lineAreaGrad,
-                        borderWidth: 2.5,
-                        type: 'line', fill: true, tension: 0.42,
-                        pointBackgroundColor: '#f59e0b', pointBorderColor: '#fff',
-                        pointBorderWidth: 2.5, pointRadius: 5, pointHoverRadius: 8,
-                        yAxisID: 'y1', order: 1
-                    }
-                ]
-            },
-            options: {
-                responsive: true, maintainAspectRatio: false,
-                animation: { duration: 900, easing: 'easeInOutQuart' },
-                interaction: { mode: 'index', intersect: false },
-                scales: {
-                    y: {
-                        beginAtZero: true, border: { display: false },
-                        ticks: { precision: 0, font: { size: 11 }, color: '#94a3b8' },
-                        grid: { color: 'rgba(226,232,240,.5)' },
-                        title: { display: true, text: 'Active Clients', font: { size: 11, weight: '500' }, color: '#94a3b8' }
-                    },
-                    y1: {
-                        beginAtZero: true, position: 'right', border: { display: false },
-                        grid: { drawOnChartArea: false },
-                        ticks: { callback: v => '৳ ' + Number(v).toLocaleString(), font: { size: 11 }, color: '#f59e0b' },
-                        title: { display: true, text: 'Revenue (৳)', font: { size: 11, weight: '500' }, color: '#f59e0b' }
-                    },
-                    x: {
-                        grid: { display: false }, border: { display: false },
-                        ticks: { font: { size: 11, weight: '600' }, color: '#64748b', maxRotation: 30 }
-                    }
-                },
-                plugins: {
-                    legend: { position: 'top', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 20, font: { size: 12, weight: '600' } } },
-                    tooltip: {
-                        backgroundColor: 'rgba(15,23,42,.93)', padding: 13, cornerRadius: 10,
-                        titleFont: { size: 13, weight: 'bold' }, bodyFont: { size: 12 }, boxPadding: 5,
-                        callbacks: {
-                            label: function(ctx) {
-                                return ctx.datasetIndex === 1
-                                    ? ' ' + ctx.dataset.label + ': ৳ ' + Number(ctx.raw).toLocaleString()
-                                    : ' ' + ctx.dataset.label + ': ' + Number(ctx.raw).toLocaleString();
-                            }
-                        }
-                    }
-                }
-            }
-        });
-
-        document.getElementById('chart-tab')?.addEventListener('shown.bs.tab', () => clientsChart.resize());
     }
 
-    // ── 2. Monthly Expiration Bar Chart ────────────────────────────────
-    const expiredEl = document.getElementById('expiredClientsChart');
-    if (expiredEl) {
-        const ctx = expiredEl.getContext('2d');
+    // Expiry lists in one modal
+    var expiryModal = document.getElementById('clientExpiryModal');
+    if (expiryModal) {
+        var copy = {
+            tomorrow: ['Expiring tomorrow', 'Their connection ends tomorrow. A reminder call today helps.'],
+            today: ['Expired today', 'Their connection ended today.'],
+            monthly: ['Expired this month', 'Clients whose connection ended this month.']
+        };
+        expiryModal.addEventListener('show.bs.modal', function (ev) {
+            var group = (ev.relatedTarget && ev.relatedTarget.dataset.expiryGroup) || 'today';
+            var c = copy[group] || copy.today;
+            document.getElementById('clientExpiryModalLabel').textContent = c[0];
+            document.getElementById('clientExpiryModalSubtitle').textContent = c[1];
+            expiryModal.querySelectorAll('[data-expiry-panel]').forEach(function (p) { p.hidden = p.dataset.expiryPanel !== group; });
+        });
+    }
 
-        let curGrad = ctx.createLinearGradient(0, 0, 0, 280);
-        curGrad.addColorStop(0, 'rgba(245,158,11,.92)');
-        curGrad.addColorStop(1, 'rgba(245,158,11,.40)');
+    // 1. Clients by package
+    var clientsEl = document.getElementById('clientsChart');
+    if (clientsEl && window.Chart) {
+        var ctx = clientsEl.getContext('2d');
+        var bar = ctx.createLinearGradient(0, 0, 0, 320);
+        bar.addColorStop(0, 'rgba(229,38,123,.95)');
+        bar.addColorStop(1, 'rgba(229,38,123,.35)');
+        var area = ctx.createLinearGradient(0, 0, 0, 320);
+        area.addColorStop(0, 'rgba(247,147,30,.22)');
+        area.addColorStop(1, 'rgba(247,147,30,0)');
+        var showMoney = @json($canMoney);
+        var datasets = [{
+            label: 'Active clients', data: @json($clients_by_package->pluck('total_clients')),
+            backgroundColor: bar, hoverBackgroundColor: C.brand, borderRadius: 10, borderSkipped: false, maxBarThickness: 46, order: 2
+        }];
+        if (showMoney) {
+            datasets.push({
+                label: 'Monthly value (৳)', data: @json($clients_by_package->pluck('total_amount')),
+                type: 'line', yAxisID: 'y1', order: 1, fill: true, tension: .4,
+                borderColor: C.orange, backgroundColor: area, borderWidth: 2.5,
+                pointBackgroundColor: C.orange, pointBorderColor: '#fff', pointBorderWidth: 2, pointRadius: 4, pointHoverRadius: 7
+            });
+        }
+        var scales = {
+            y: { beginAtZero: true, border: { display: false }, grid: { color: C.grid }, ticks: { precision: 0 } },
+            x: { grid: { display: false }, border: { display: false }, ticks: { font: { weight: '600' }, color: '#5A6482', maxRotation: 30 } }
+        };
+        if (showMoney) {
+            scales.y1 = { beginAtZero: true, position: 'right', border: { display: false }, grid: { drawOnChartArea: false }, ticks: { color: C.orange, callback: taka } };
+        }
+        var clientsChart = new Chart(ctx, {
+            type: 'bar',
+            data: { labels: @json($clients_by_package->pluck('package')), datasets: datasets },
+            options: {
+                responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, scales: scales,
+                plugins: { legend: { position: 'top', align: 'end' }, tooltip: { callbacks: { label: function (c) { return ' ' + c.dataset.label + ': ' + (c.dataset.yAxisID === 'y1' ? taka(c.raw) : Number(c.raw).toLocaleString()); } } } }
+            }
+        });
+        document.getElementById('chart-tab')?.addEventListener('shown.bs.tab', function () { clientsChart.resize(); });
+    }
 
-        let prevGrad = ctx.createLinearGradient(0, 0, 0, 280);
-        prevGrad.addColorStop(0, 'rgba(148,163,184,.80)');
-        prevGrad.addColorStop(1, 'rgba(100,116,139,.30)');
-
-        new Chart(ctx, {
+    // 2. Expired clients by month
+    var expEl = document.getElementById('expiredClientsChart');
+    if (expEl && window.Chart) {
+        var ectx = expEl.getContext('2d');
+        var cur = ectx.createLinearGradient(0, 0, 0, 280);
+        cur.addColorStop(0, 'rgba(229,38,123,.9)');
+        cur.addColorStop(1, 'rgba(247,147,30,.55)');
+        var thisMonth = new Date().getMonth();
+        new Chart(ectx, {
             type: 'bar',
             data: {
                 labels: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
                 datasets: [
-                    {
-                        label: 'Current Year (' + new Date().getFullYear() + ')',
-                        data: @json($monthlyExpiresChartData['current']),
-                        backgroundColor: curGrad,
-                        borderColor: '#d97706',
-                        borderWidth: 1, borderRadius: 7, borderSkipped: false, maxBarThickness: 26
-                    },
-                    {
-                        label: 'Previous Year (' + (new Date().getFullYear() - 1) + ')',
-                        data: @json($monthlyExpiresChartData['previous']),
-                        backgroundColor: prevGrad,
-                        borderColor: '#94a3b8',
-                        borderWidth: 1, borderRadius: 7, borderSkipped: false, maxBarThickness: 26
-                    }
+                    { label: '{{ $now->year }}', data: @json($monthlyExpiresChartData['current']), backgroundColor: cur, borderRadius: 8, borderSkipped: false, maxBarThickness: 26 },
+                    { label: '{{ $now->year - 1 }}', data: @json($monthlyExpiresChartData['previous']), backgroundColor: 'rgba(183,190,214,.55)', hoverBackgroundColor: C.grey, borderRadius: 8, borderSkipped: false, maxBarThickness: 26 }
                 ]
             },
             options: {
-                responsive: true, maintainAspectRatio: false,
-                animation: { duration: 900, easing: 'easeInOutQuart' },
-                interaction: { mode: 'index', intersect: false },
-                plugins: {
-                    legend: { position: 'top', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 18, font: { size: 12, weight: '600' } } },
-                    tooltip: {
-                        backgroundColor: 'rgba(15,23,42,.93)', padding: 13, cornerRadius: 10,
-                        titleFont: { size: 13, weight: 'bold' }, bodyFont: { size: 12 }, boxPadding: 5,
-                        callbacks: {
-                            title: items => items[0].label + ' — Expired Clients',
-                            label: ctx => ' ' + ctx.dataset.label + ': ' + ctx.raw + ' clients'
-                        }
-                    }
-                },
+                responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+                plugins: { legend: { position: 'top', align: 'end' }, tooltip: { callbacks: { title: function (i) { return i[0].label + ' · expired clients'; }, label: function (c) { return ' ' + c.dataset.label + ': ' + c.raw; } } } },
                 scales: {
-                    y: {
-                        beginAtZero: true, border: { display: false },
-                        ticks: { stepSize: 1, precision: 0, font: { size: 11 }, color: '#94a3b8' },
-                        grid: { color: 'rgba(226,232,240,.5)' },
-                        title: { display: true, text: 'Expired Clients', font: { size: 11, weight: '500' }, color: '#94a3b8' }
-                    },
-                    x: {
-                        grid: { display: false }, border: { display: false },
-                        ticks: { font: { size: 11, weight: '600' }, color: '#64748b' }
-                    }
+                    y: { beginAtZero: true, border: { display: false }, grid: { color: C.grid }, ticks: { precision: 0 } },
+                    x: { grid: { display: false }, border: { display: false }, ticks: { font: function (c) { return { weight: c.index === thisMonth ? '800' : '600' }; }, color: function (c) { return c.index === thisMonth ? C.brand : '#5A6482'; } } }
                 }
             }
         });
     }
 
-    // ── 3. SMS Trends Chart (Current Month Area Line) ────────────────────
-    const smsEl = document.getElementById('smsTrendsChart');
-    if (smsEl) {
-        const ctx = smsEl.getContext('2d');
-
-        let sentGrad = ctx.createLinearGradient(0, 0, 0, 200);
-        sentGrad.addColorStop(0, 'rgba(16,185,129,.30)');
-        sentGrad.addColorStop(1, 'rgba(16,185,129,.01)');
-
-        let failGrad = ctx.createLinearGradient(0, 0, 0, 200);
-        failGrad.addColorStop(0, 'rgba(239,68,68,.22)');
-        failGrad.addColorStop(1, 'rgba(239,68,68,.01)');
-
-        new Chart(ctx, {
+    // 3. SMS this month
+    var smsEl = document.getElementById('smsTrendsChart');
+    if (smsEl && window.Chart) {
+        var sctx = smsEl.getContext('2d');
+        var sg = sctx.createLinearGradient(0, 0, 0, 230);
+        sg.addColorStop(0, 'rgba(30,111,217,.25)');
+        sg.addColorStop(1, 'rgba(30,111,217,0)');
+        new Chart(sctx, {
             type: 'line',
             data: {
                 labels: @json($smsChartData['labels'] ?? []),
                 datasets: [
-                    {
-                        label: 'Delivered / Sent',
-                        data: @json($smsChartData['sent'] ?? []),
-                        borderColor: '#10b981', backgroundColor: sentGrad,
-                        fill: true, tension: 0.42,
-                        pointBackgroundColor: '#10b981', pointBorderColor: '#fff',
-                        pointBorderWidth: 2, pointRadius: 3.5, pointHoverRadius: 7,
-                        borderWidth: 2.5
-                    },
-                    {
-                        label: 'Failed',
-                        data: @json($smsChartData['failed'] ?? []),
-                        borderColor: '#ef4444', backgroundColor: failGrad,
-                        fill: true, tension: 0.42,
-                        pointBackgroundColor: '#ef4444', pointBorderColor: '#fff',
-                        pointBorderWidth: 2, pointRadius: 3, pointHoverRadius: 6,
-                        borderWidth: 2
-                    }
+                    { label: 'Sent', data: @json($smsChartData['sent'] ?? []), borderColor: C.sky, backgroundColor: sg, fill: true, tension: .4, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 6, pointBackgroundColor: C.sky, pointBorderColor: '#fff', pointBorderWidth: 2 },
+                    { label: 'Failed', data: @json($smsChartData['failed'] ?? []), borderColor: C.coral, backgroundColor: 'transparent', tension: .4, borderWidth: 2, borderDash: [5, 4], pointRadius: 0, pointHoverRadius: 5, pointBackgroundColor: C.coral }
                 ]
             },
             options: {
-                responsive: true, maintainAspectRatio: false,
-                animation: { duration: 900, easing: 'easeInOutQuart' },
-                interaction: { mode: 'index', intersect: false },
-                plugins: {
-                    legend: { position: 'top', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 7, padding: 16, font: { size: 11, weight: '600' } } },
-                    tooltip: {
-                        backgroundColor: 'rgba(15,23,42,.93)', padding: 12, cornerRadius: 10,
-                        titleFont: { size: 13, weight: 'bold' }, bodyFont: { size: 12 }, boxPadding: 4
-                    }
-                },
+                responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+                plugins: { legend: { position: 'top', align: 'end' } },
                 scales: {
-                    y: {
-                        beginAtZero: true, border: { display: false },
-                        ticks: { precision: 0, font: { size: 10 }, color: '#94a3b8' },
-                        grid: { color: 'rgba(226,232,240,.5)' }
-                    },
-                    x: {
-                        grid: { display: false }, border: { display: false },
-                        ticks: { font: { size: 9.5, weight: '600' }, color: '#64748b', maxRotation: 45, autoSkip: true, maxTicksLimit: 15 }
-                    }
+                    y: { beginAtZero: true, border: { display: false }, grid: { color: C.grid }, ticks: { precision: 0 } },
+                    x: { grid: { display: false }, border: { display: false }, ticks: { autoSkip: true, maxTicksLimit: 8, maxRotation: 0 } }
                 }
             }
         });
     }
 
-    initIspRevenueComparisonChart(revenueByIsp);
+    @if ($canMoney)
+    // Commission: only after the password check
+    var totalRevenue = @json($total ?? 0);
+    var selectedIspCode = @json($selectedIspCode ?? '');
+    var revenueByIsp = @json($revenue_by_isp ?? []);
 
-    // ── Password Unlock ─────────────────────────────────────────────────
-    document.getElementById('checkPasswordBtn')?.addEventListener('click', function() {
-        const password = document.getElementById('accessPassword').value;
-        const errorDiv = document.getElementById('passwordError');
-        errorDiv.style.display = 'none';
+    function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+    function money(v) { return '৳ ' + Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 }); }
 
+    function showCommission(data) {
+        var pct = Number(data.commissionPercentage ?? 40), rest = 100 - pct;
+        var el = document.getElementById('commissionPieChart');
+        if (el._chart) el._chart.destroy();
+        el._chart = new Chart(el.getContext('2d'), {
+            type: 'doughnut',
+            data: { labels: [pct + '% commission', rest + '% remaining'], datasets: [{ data: [data.commissionAmount, data.remainingAmount], backgroundColor: [C.green, C.brand], borderColor: '#fff', borderWidth: 4, hoverOffset: 8 }] },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '72%', plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: function (c) { return ' ' + c.label + ': ' + money(c.parsed); } } } } }
+        });
+        document.getElementById('commission-details').innerHTML =
+            '<div class="cv-split is-c"><span>' + pct + '% commission</span><span>' + money(data.commissionAmount) + '</span></div>' +
+            '<div class="cv-split is-r"><span>' + rest + '% remaining</span><span>' + money(data.remainingAmount) + '</span></div>';
+        if (revenueByIsp.length) {
+            var rows = revenueByIsp.map(function (r) {
+                return '<tr><td>' + esc(r.isp_name || r.isp_code) + '</td><td class="r num">' + money(r.total_amount) + '</td><td class="r num strong">' + money(r.commission_amount) + '</td></tr>';
+            }).join('');
+            document.getElementById('commission-isp-table').innerHTML =
+                '<div class="cv-table-wrap"><table class="cv-table"><thead><tr><th>ISP</th><th class="r">Revenue</th><th class="r">Commission</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+            var bEl = document.getElementById('ispRevenueComparisonChart');
+            if (bEl._chart) bEl._chart.destroy();
+            bEl._chart = new Chart(bEl.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: revenueByIsp.map(function (r) { return r.isp_name || r.isp_code || 'ISP'; }),
+                    datasets: [
+                        { label: 'Revenue', data: revenueByIsp.map(function (r) { return Number(r.total_amount || 0); }), backgroundColor: C.navy, borderRadius: 8, maxBarThickness: 34 },
+                        { label: 'Commission', data: revenueByIsp.map(function (r) { return Number(r.commission_amount || 0); }), backgroundColor: C.green, borderRadius: 8, maxBarThickness: 34 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top', align: 'end' }, tooltip: { callbacks: { label: function (c) { return ' ' + c.dataset.label + ': ' + money(c.parsed.y); } } } },
+                    scales: { y: { beginAtZero: true, border: { display: false }, grid: { color: C.grid }, ticks: { callback: taka } }, x: { grid: { display: false }, border: { display: false } } } }
+            });
+        }
+        if (window.lucide) lucide.createIcons();
+    }
+
+    var pwModal = document.getElementById('passwordModal');
+    pwModal?.addEventListener('shown.bs.modal', function () { document.getElementById('accessPassword').focus(); });
+    document.getElementById('unlockForm')?.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var input = document.getElementById('accessPassword'), err = document.getElementById('passwordError'), btn = document.getElementById('checkPasswordBtn');
+        err.hidden = true;
+        if (!input.value) { err.textContent = 'Type your password first.'; err.hidden = false; return; }
+        btn.disabled = true;
         fetch('/api/check-master-password', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
-            body: JSON.stringify({ password: password, totalRevenue: totalRevenue, isp_code: selectedIspCode })
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+            body: JSON.stringify({ password: input.value, totalRevenue: totalRevenue, isp_code: selectedIspCode })
         })
-        .then(r => r.json())
-        .then(data => {
+        .then(function (r) { return r.json().catch(function () { return { success: false, message: r.status === 429 ? 'Too many tries. Wait a minute and try again.' : 'Could not check the password.' }; }); })
+        .then(function (data) {
             if (data.success) {
-                bootstrap.Modal.getInstance(document.getElementById('passwordModal'))?.hide();
-                document.getElementById('unlock-area').style.display = 'none';
-                document.getElementById('protected-commission-chart').style.display = 'block';
-                initCommissionChart(data.commissionAmount, data.remainingAmount, data.commissionPercentage ?? 40);
+                bootstrap.Modal.getInstance(pwModal)?.hide();
+                input.value = '';
+                document.getElementById('unlock-area').hidden = true;
+                document.getElementById('protected-commission-chart').hidden = false;
+                showCommission(data);
             } else {
-                errorDiv.innerText = data.message || 'Authentication failed.';
-                errorDiv.style.display = 'block';
+                err.textContent = data.message || 'That password is not correct.';
+                err.hidden = false;
+                input.select();
             }
         })
-        .catch(() => {
-            errorDiv.innerText = 'An unexpected error occurred.';
-            errorDiv.style.display = 'block';
-        });
+        .catch(function () { err.textContent = 'Could not reach the server. Check the connection and try again.'; err.hidden = false; })
+        .finally(function () { btn.disabled = false; });
     });
-});
+    @endif
+})();
 </script>
 @endsection

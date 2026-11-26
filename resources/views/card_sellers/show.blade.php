@@ -4,7 +4,7 @@
 @endsection
 @section('content')
     <section class="section">
-        <div class="section-header">
+        <div class="section-header cv-band">
             <h1>@lang('models/cardSellers.singular') @lang('crud.details')</h1>
             <div class="section-header-breadcrumb">
                 <a href="{{ route('cardSellers.index') }}" class="btn btn-primary form-btn float-right">@lang('crud.back')</a>
@@ -17,7 +17,7 @@
                     <div class="card">
                         <div class="card-body text-center py-5">
                             <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center mb-3"
-                                 style="width: 90px; height: 90px; background: linear-gradient(135deg, #6777ef 0%, #3abaf4 100%); font-size: 2.2rem; color: #fff; font-weight: 700;">
+                                 style="width: 90px; height: 90px; background: linear-gradient(135deg, #E5267B 0%, #1E6FD9 100%); font-size: 2.2rem; color: #fff; font-weight: 700;">
                                 {{ mb_strtoupper(mb_substr($cardSeller->name, 0, 1)) }}
                             </div>
                             <h4 class="mb-1">{{ $cardSeller->name }}</h4>
@@ -61,7 +61,7 @@ window.sendCardSellerSms = function (id, name) {
             '<span class="cs-badge ok" id="swal-sms-parts">1 SMS</span></div>',
         icon: 'question',
         showCancelButton: true,
-        confirmButtonColor: '#6777ef',
+        confirmButtonColor: '#E5267B',
         cancelButtonColor: '#94a3b8',
         confirmButtonText: 'Send SMS',
         didOpen: function () {

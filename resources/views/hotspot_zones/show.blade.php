@@ -4,7 +4,7 @@
 @section('page_css')
 <style>
     :root {
-        --hz-primary:   #6777ef; /* Stisla primary */
+        --hz-primary:   #E5267B; /* Stisla primary */
         --hz-primary-d: #5a67d8;
         --hz-accent:    #3abaf4; /* Stisla info */
         --hz-success:   #47c363; /* Stisla success */
@@ -33,7 +33,7 @@
         padding:28px 32px;
         display:flex; align-items:center; gap:20px;
         flex-wrap:wrap;
-        box-shadow: 0 6px 22px rgba(103, 119, 239, 0.25);
+        box-shadow: 0 6px 22px rgba(229, 38, 123, 0.25);
         position:relative; overflow:hidden;
         margin-bottom:24px;
     }
@@ -113,7 +113,7 @@
         display:flex; align-items:center; justify-content:center;
         font-size:15px; flex-shrink:0;
     }
-    .hz-info-card-icon.indigo { background:rgba(103,119,239,.1); color:var(--hz-primary); }
+    .hz-info-card-icon.indigo { background:rgba(229, 38, 123,.1); color:var(--hz-primary); }
     .hz-info-card-icon.cyan   { background:rgba(58,186,244,.1);  color:var(--hz-accent); }
     .hz-info-card-icon.purple { background:rgba(139,92,246,.1); color:#8b5cf6; }
     .hz-info-card-icon.amber  { background:rgba(255,164,38,.1); color:var(--hz-warning); }
@@ -127,12 +127,12 @@
 
     .hz-copy-btn {
         display:inline-flex; align-items:center;
-        background:rgba(103,119,239,.08); color:var(--hz-primary);
+        background:rgba(229, 38, 123,.08); color:var(--hz-primary);
         border:none; border-radius:4px; padding:2px 7px;
         font-size:.72rem; cursor:pointer; transition:all .18s;
         margin-left:6px;
     }
-    .hz-copy-btn:hover { background:rgba(103,119,239,.18); color:var(--hz-primary-d); }
+    .hz-copy-btn:hover { background:rgba(229, 38, 123,.18); color:var(--hz-primary-d); }
 
     .hz-yes-badge { display:inline-flex; align-items:center; gap:5px; background:rgba(71,195,99,.12); color:#28a745; padding:3px 10px; border-radius:20px; font-size:.78rem; font-weight:600; }
     .hz-no-badge  { display:inline-flex; align-items:center; gap:5px; background:rgba(252,84,75,.12);  color:#dc3545; padding:3px 10px; border-radius:20px; font-size:.78rem; font-weight:600; }

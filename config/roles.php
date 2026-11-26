@@ -36,7 +36,7 @@ return [
         'staff' => [
             'label' => 'Office staff',
             'label_bn' => 'অফিস স্টাফ',
-            'description' => 'Front desk work: clients, collecting bills, tickets, single SMS, hotspot renewals and daily expenses.',
+            'description' => 'Clients and tickets only: see, add and edit clients, and open and handle tickets.',
             'color' => '#22B573',
         ],
     ],
@@ -49,17 +49,17 @@ return [
         'clients.manage'    => ['label' => 'Add and edit clients, close / reopen',        'roles' => ['manager', 'staff']],
         'clients.delete'    => ['label' => 'Delete clients and comments, erase data',     'roles' => []],
         'data.transfer'     => ['label' => 'Import and export client / hotspot data',     'roles' => ['manager']],
-        'billing.collect'   => ['label' => 'Collect payments, advance and deposit',       'roles' => ['manager', 'staff']],
+        'billing.collect'   => ['label' => 'Collect payments, advance and deposit',       'roles' => ['manager']],
         'billing.manage'    => ['label' => 'Make monthly bills, edit bills, bulk reminders', 'roles' => ['manager']],
         'billing.void'      => ['label' => 'Delete bills and payments, void wallet entries', 'roles' => ['manager']],
         'reports.view'      => ['label' => 'Billing, ticket, hotspot and expense reports', 'roles' => ['manager']],
-        'sms.send'          => ['label' => 'Send a single SMS, see SMS log',               'roles' => ['manager', 'staff']],
+        'sms.send'          => ['label' => 'Send a single SMS, see SMS log',               'roles' => ['manager']],
         'sms.bulk'          => ['label' => 'Bulk SMS, voice campaigns, templates',         'roles' => ['manager']],
         'tickets.handle'    => ['label' => 'Open and handle tickets, technicians',         'roles' => ['manager', 'staff']],
-        'hotspot.use'       => ['label' => 'Hotspot clients: add, renew, extend',          'roles' => ['manager', 'staff']],
+        'hotspot.use'       => ['label' => 'Hotspot clients: add, renew, extend',          'roles' => ['manager']],
         'network.manage'    => ['label' => 'Hotspot zones and settings, router dashboard, device allow / block', 'roles' => ['manager']],
         'network.configure' => ['label' => 'Router API, sync token, backups',              'roles' => []],
-        'expenses.add'      => ['label' => 'Record daily office expenses',                 'roles' => ['manager', 'staff']],
+        'expenses.add'      => ['label' => 'Record daily office expenses',                 'roles' => ['manager']],
         'expenses.manage'   => ['label' => 'Edit / delete expenses, expense report',       'roles' => ['manager']],
         'setup.manage'      => ['label' => 'Packages, areas, collectors, card sellers, complaint types', 'roles' => ['manager']],
         'hr.manage'         => ['label' => 'Employees, salary sheet, advances',            'roles' => ['manager']],
@@ -133,6 +133,9 @@ return [
         'sMSTEMPALTES.*'                   => 'sms.bulk',
         'sms.test'                         => 'sms.bulk',
 
+        // dashboard commission unlock (revenue numbers)
+        'dashboard.commission'             => 'reports.view',
+
         // tickets
         'tickets.analytics'                => 'reports.view',
         'tickets.*'                        => 'tickets.handle',
@@ -183,5 +186,8 @@ return [
         'locale.switch',
         'logout',
         'password.confirm',
+        'profile.show',
+        'profile.update',
+        'profile.password',
     ],
 ];

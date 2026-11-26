@@ -27,7 +27,7 @@
     </div>
 
     <div class="db-kpis">
-        <div class="db-kpi" style="--db-kpi:#2563eb;cursor:default">
+        <div class="db-kpi" style="--db-kpi:#E5267B;cursor:default">
             <span class="db-kpi-label"><i class="fas fa-wallet"></i> Monthly salary</span>
             <span class="db-kpi-value">{{ $money($employee->monthly_salary) }}</span>
             <span class="db-kpi-sub">{{ $employee->payment_method_label }}{{ $employee->payment_account ? ' · ' . $employee->payment_account : '' }}</span>

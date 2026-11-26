@@ -200,7 +200,7 @@
     function renderInlineComments(comments) {
         const feed = $('#commentFeedInline');
         const typeMeta = {
-            note:    { label: 'Note',  cls: 'badge-note',    icon: 'fa-sticky-note', gradient: 'linear-gradient(135deg,#6366f1,#4f46e5)' },
+            note:    { label: 'Note',  cls: 'badge-note',    icon: 'fa-sticky-note', gradient: 'linear-gradient(135deg,#E5267B,#C21766)' },
             info:    { label: 'Info',  cls: 'badge-info',    icon: 'fa-info-circle', gradient: 'linear-gradient(135deg,#0ea5e9,#0369a1)' },
             success: { label: 'Done',  cls: 'badge-success', icon: 'fa-check-circle', gradient: 'linear-gradient(135deg,#10b981,#047857)' },
             alert:   { label: 'Alert', cls: 'badge-alert',   icon: 'fa-exclamation-triangle', gradient: 'linear-gradient(135deg,#ef4444,#b91c1c)' },
@@ -332,7 +332,7 @@
         gap: 8px;
         margin-bottom: 6px;
     }
-    .comment-author-inline { font-weight:700; font-size:0.8rem; color:#1e3a5f; }
+    .comment-author-inline { font-weight:700; font-size:0.8rem; color:#13224F; }
     .comment-type-badge { font-size:0.62rem; font-weight:700; padding:2px 8px; border-radius:20px; text-transform:uppercase; letter-spacing:0.3px; color:#fff; }
     .comment-time-inline { font-size:0.68rem; color:#94a3b8; margin-left:auto; }
     .comment-body-text-inline { font-size:0.85rem; color:#334155; line-height:1.5; white-space:pre-wrap; word-break:break-word; margin:0; }

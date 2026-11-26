@@ -12,8 +12,8 @@
     .db-page a.db-kpi.is-warn { --db-kpi:#b45309; }
 
     .db-page button.db-hbtn { cursor:pointer; }
-    .db-page button.db-hbtn.is-primary { background:var(--db-blue); border-color:var(--db-blue); color:#fff; box-shadow:0 4px 10px -4px rgba(37,99,235,.6); }
-    .db-page button.db-hbtn.is-primary:hover { background:#1d4ed8; }
+    .db-page button.db-hbtn.is-primary { background:var(--db-blue); border-color:var(--db-blue); color:#fff; box-shadow:0 4px 10px -4px rgba(229, 38, 123,.6); }
+    .db-page button.db-hbtn.is-primary:hover { background:#C21766; }
     .db-page button.db-hbtn.is-accent { background:#ecfdf5; border-color:#a7f3d0; color:#047857; }
     .db-page button.db-hbtn.is-accent:hover { background:#d1fae5; }
     .db-page .db-hbtn.is-danger { color:#b91c1c; border-color:#fecaca; background:#fff; }
@@ -39,8 +39,8 @@
     .db-pill.is-none { background:#f8fafc; color:#94a3b8; border:1px dashed #cbd5e1; }
     .db-pill.is-none::before { display:none; }
 
-    .hr-banner { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; background:#eff6ff; border:1px solid #bfdbfe;
-                 color:#1e3a8a; border-radius:14px; padding:12px 16px; margin-bottom:14px; font-size:.9rem; }
+    .hr-banner { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; background:#FEF4F9; border:1px solid #F8C6DD;
+                 color:#13224F; border-radius:14px; padding:12px 16px; margin-bottom:14px; font-size:.9rem; }
     .hr-banner.is-amber { background:#fffbeb; border-color:#fde68a; color:#78350f; }
     .hr-banner form { margin:0; }
 
@@ -67,7 +67,7 @@
     .hr-due-box b { font-variant-numeric:tabular-nums; }
     .hr-quick { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
     .hr-modal button.hr-quick-btn { border:1px solid #cbd5e1; background:#fff; border-radius:99px; font-size:.78rem; padding:3px 10px; color:#334155; }
-    .hr-modal button.hr-quick-btn:hover { background:#eff6ff; border-color:#93c5fd; }
+    .hr-modal button.hr-quick-btn:hover { background:#FEF4F9; border-color:#93c5fd; }
     .hr-net-preview { font-size:.9rem; background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; border-radius:10px; padding:8px 12px; margin-top:10px; }
     .hr-net-preview.is-bad { background:#fef2f2; border-color:#fecaca; color:#991b1b; }
     .hr-paylist { list-style:none; padding:0; margin:0 0 12px; font-size:.84rem; }

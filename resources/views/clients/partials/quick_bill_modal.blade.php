@@ -52,7 +52,7 @@
     .qbm-bill .qb-chip { margin-left:4px; }
 
     .qbm-note-toggle { margin-top:12px; }
-    #quickBillModal button.qbm-link { background:none; border:0; padding:0; font-size:.8rem; font-weight:600; color:#2563eb; transform:none; }
+    #quickBillModal button.qbm-link { background:none; border:0; padding:0; font-size:.8rem; font-weight:600; color:#E5267B; transform:none; }
     #quickBillModal .form-control { border-radius:10px; }
     .qbm-error { color:#b91c1c; font-size:.84rem; margin-top:10px; font-weight:600; }
 

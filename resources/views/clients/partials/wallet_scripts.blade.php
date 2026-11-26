@@ -77,7 +77,7 @@
             + '<label class="form-check-label small" for="w_sms">Send confirmation SMS to the client</label></div>';
     }
     function infoBox(html, tone) {
-        var colors = { info: '#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a', warn: '#fffbeb;border:1px solid #fde68a;color:#78350f', ok: '#f0fdf4;border:1px solid #bbf7d0;color:#14532d' };
+        var colors = { info: '#FEF4F9;border:1px solid #F8C6DD;color:#13224F', warn: '#fffbeb;border:1px solid #fde68a;color:#78350f', ok: '#f0fdf4;border:1px solid #bbf7d0;color:#14532d' };
         return '<div class="small text-start mb-3" style="background:' + colors[tone || 'info'] + ';border-radius:10px;padding:10px 12px;">' + html + '</div>';
     }
     function loadSnapshot(clientId) {

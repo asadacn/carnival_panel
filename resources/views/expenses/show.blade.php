@@ -90,29 +90,29 @@
         white-space: nowrap;
     }
 
-    .category-office_rent { background: #e0e7ff; color: #3730a3; }
+    .category-office_rent { background: #FDECF4; color: #A3125A; }
     .category-electricity { background: #fef3c7; color: #92400e; }
-    .category-internet { background: #dbeafe; color: #1e40af; }
+    .category-internet { background: #FDECF4; color: #C21766; }
     .category-salary { background: #dcfce7; color: #166534; }
     .category-equipment { background: #fce7f3; color: #9d174d; }
     .category-maintenance { background: #fef3c7; color: #b45309; }
-    .category-transport { background: #e0e7ff; color: #3730a3; }
+    .category-transport { background: #FDECF4; color: #A3125A; }
     .category-food { background: #fef3c7; color: #b45309; }
     .category-marketing { background: #e9d5ff; color: #6b21a8; }
-    .category-software { background: #dbeafe; color: #1e40af; }
+    .category-software { background: #FDECF4; color: #C21766; }
     .category-bank_charge { background: #fee2e2; color: #991b1b; }
     .category-other { background: #f1f5f9; color: #475569; }
 
     .method-cash { background: #fef3c7; color: #92400e; }
     .method-bkash { background: #dcfce7; color: #166534; }
     .method-nagad { background: #fecaca; color: #991b1b; }
-    .method-bank { background: #dbeafe; color: #1e40af; }
+    .method-bank { background: #FDECF4; color: #C21766; }
     .method-card { background: #e9d5ff; color: #6b21a8; }
     .method-other { background: #f1f5f9; color: #475569; }
 
     .notes-section {
         background-color: #f8fafc;
-        border-left: 4px solid #3b82f6;
+        border-left: 4px solid #F0478F;
         border-radius: 8px;
         padding: 1.25rem;
         margin-top: 1.5rem;
@@ -132,7 +132,7 @@
 
     .receipt-section {
         background-color: #f0f9ff;
-        border: 1px solid #bfdbfe;
+        border: 1px solid #F8C6DD;
         border-radius: 10px;
         padding: 1.5rem;
         margin-top: 1.5rem;
@@ -154,7 +154,7 @@
         max-height: 180px;
         max-width: 100%;
         border-radius: 8px;
-        border: 1px solid #bfdbfe;
+        border: 1px solid #F8C6DD;
     }
 
     .receipt-preview .pdf-icon {
@@ -191,13 +191,13 @@
     }
 
     .btn-outline-primary {
-        border: 2px solid #3b82f6;
-        color: #3b82f6;
+        border: 2px solid #F0478F;
+        color: #F0478F;
         background: transparent;
     }
 
     .btn-outline-primary:hover {
-        background: #3b82f6;
+        background: #F0478F;
         color: white;
     }
 
@@ -224,13 +224,13 @@
     }
 
     .btn-primary {
-        background: #3b82f6;
+        background: #F0478F;
         color: white;
         border: none;
     }
 
     .btn-primary:hover {
-        background: #2563eb;
+        background: #E5267B;
         color: white;
     }
 
@@ -269,9 +269,9 @@
 @section('content')
 <div class="expense-detail-container">
     <div class="expense-detail-wrapper">
-        <div class="expense-detail-header">
+        <div class="expense-detail-header cv-band">
             <h1>
-                <i class="fas fa-file-invoice-dollar" style="color: #3b82f6;"></i>
+                <i class="fas fa-file-invoice-dollar" style="color: #F0478F;"></i>
                 Expense Details
                 <span class="expense-badge category-{{ $expense->category }}">{{ $expense->category_label }}</span>
             </h1>

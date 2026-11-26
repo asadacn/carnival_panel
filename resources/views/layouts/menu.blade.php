@@ -83,7 +83,7 @@
 
         <li class="menu-header">@lang('menu.core_operations')</li>
 
-        <li class="side-menus menu-item-featured {{ Request::is('home*') || Request::is('/') ? 'active' : '' }}">
+        <li class="side-menus menu-item-featured {{ Request::is('home*', 'dashboard') ? 'active' : '' }}">
             <a class="nav-link" href="{{route('dashboard')}}">
                 <i class="fas fa-chart-line"></i><span>@lang('menu.dashboard')</span>
             </a>

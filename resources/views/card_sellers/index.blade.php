@@ -6,9 +6,9 @@
 @section('page_css')
 <style>
     :root {
-        --cs-primary: #6777ef;
-        --cs-primary-d: #5a67d8;
-        --cs-accent: #3abaf4;
+        --cs-primary: #E5267B;
+        --cs-primary-d: #C21766;
+        --cs-accent: #1E6FD9;
         --cs-success: #47c363;
         --cs-danger: #fc544b;
         --cs-warning: #ffa426;
@@ -30,7 +30,7 @@
         margin-bottom: 20px;
         display: flex; align-items: center; justify-content: space-between;
         flex-wrap: wrap; gap: 14px;
-        box-shadow: 0 6px 22px rgba(103, 119, 239, 0.25);
+        box-shadow: 0 6px 22px rgba(229, 38, 123, 0.25);
         position: relative; overflow: hidden;
     }
     .cs-hero::before {
@@ -56,22 +56,22 @@
     }
     .cs-stat:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,.06); }
     .cs-stat-icon { width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
-    .cs-stat-icon.indigo { background: rgba(103,119,239,.1); color: var(--cs-primary); }
-    .cs-stat-icon.cyan   { background: rgba(58,186,244,.1);  color: var(--cs-accent); }
+    .cs-stat-icon.indigo { background: rgba(229, 38, 123,.1); color: var(--cs-primary); }
+    .cs-stat-icon.cyan   { background: rgba(30, 111, 217,.1);  color: var(--cs-accent); }
     .cs-stat-icon.green  { background: rgba(71,195,99,.1);   color: var(--cs-success); }
     .cs-stat-icon.orange { background: rgba(255,164,38,.12); color: var(--cs-warning); }
     .cs-stat-val { font-size: 1.55rem; font-weight: 700; color: var(--cs-text); line-height: 1; }
     .cs-stat-lbl { font-size: .78rem; color: var(--cs-muted); margin-top: 3px; }
 
     .cs-card { background: #fff; border: 1px solid var(--cs-border); border-radius: var(--cs-radius); box-shadow: var(--cs-shadow); overflow: hidden; }
-    .cs-card-header { padding: 16px 22px; border-bottom: 1px solid var(--cs-border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; background: rgba(103,119,239,.03); }
+    .cs-card-header { padding: 16px 22px; border-bottom: 1px solid var(--cs-border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; background: rgba(229, 38, 123,.03); }
     .cs-card-title { font-size: 1rem; font-weight: 700; color: var(--cs-text); margin: 0; }
 
     #cardSellers-table { width: 100%; border-collapse: collapse; }
     #cardSellers-table thead tr { background: #f8fafc; border-bottom: 1px solid var(--cs-border); }
     #cardSellers-table th { padding: 12px 16px; font-size: .76rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--cs-muted); white-space: nowrap; }
     #cardSellers-table tbody tr { border-bottom: 1px solid var(--cs-border); transition: background .15s; }
-    #cardSellers-table tbody tr:hover { background: rgba(103,119,239,.03); }
+    #cardSellers-table tbody tr:hover { background: rgba(229, 38, 123,.03); }
     #cardSellers-table td { padding: 12px 16px; font-size: .87rem; color: var(--cs-text); vertical-align: middle; }
     #cardSellers-table .btn-group .btn { padding: 4px 9px; }
 
@@ -79,12 +79,12 @@
         border: 1px solid var(--cs-border); border-radius: 8px;
         padding: .45rem .75rem; margin-left: .5rem;
     }
-    .dataTables_wrapper .dataTables_filter input:focus { outline: none; border-color: var(--cs-primary); box-shadow: 0 0 0 3px rgba(103,119,239,.15); }
+    .dataTables_wrapper .dataTables_filter input:focus { outline: none; border-color: var(--cs-primary); box-shadow: 0 0 0 3px rgba(229, 38, 123,.15); }
     .dataTables_wrapper .dataTables_length select { border: 1px solid var(--cs-border); border-radius: 8px; padding: .35rem .5rem; }
     .dataTables_wrapper .dataTables_paginate .paginate_button { border: 1px solid var(--cs-border) !important; border-radius: 6px; margin: 0 2px; color: var(--cs-muted) !important; }
     .dataTables_wrapper .dataTables_paginate .paginate_button.current,
     .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover { background: var(--cs-primary) !important; border-color: var(--cs-primary) !important; color: #fff !important; }
-    .dataTables_wrapper .dataTables_paginate .paginate_button:hover { background: rgba(103,119,239,.08) !important; color: var(--cs-primary) !important; }
+    .dataTables_wrapper .dataTables_paginate .paginate_button:hover { background: rgba(229, 38, 123,.08) !important; color: var(--cs-primary) !important; }
     .dataTables_wrapper .dataTables_info { padding-top: 14px; color: var(--cs-muted); font-size: .83rem; }
     .dataTables_wrapper .dataTables_processing { color: var(--cs-primary); }
 
@@ -98,13 +98,13 @@
 @section('content')
 <div class="cs-page">
 
-    <div class="cs-hero">
+    <div class="cs-hero cv-band">
         <div class="cs-hero-text">
             <h1><i class="fas fa-id-card me-2"></i>@lang('models/cardSellers.plural')</h1>
             <p>@lang('models/cardSellers.plural') @lang('crud.list')</p>
         </div>
         <div class="cs-hero-actions">
-            <a href="{{ route('cardSellers.create') }}" class="btn cs-btn-white">
+            <a href="{{ route('cardSellers.create') }}" class="btn cs-btn-white is-primary">
                 <i class="fas fa-plus"></i> @lang('crud.add_new')
             </a>
             <a href="{{ route('cardseller.sms.create') }}" class="btn cs-btn-white">
@@ -257,7 +257,7 @@ $(function () {
                 '<span class="cs-badge ok" id="swal-sms-parts">1 SMS</span></div>',
             icon: 'question',
             showCancelButton: true,
-            confirmButtonColor: '#6777ef',
+            confirmButtonColor: '#E5267B',
             cancelButtonColor: '#94a3b8',
             confirmButtonText: 'Send SMS',
             didOpen: function () {
@@ -327,7 +327,7 @@ $(function () {
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#d33',
-            cancelButtonColor: '#3085d6',
+            cancelButtonColor: '#E5267B',
             confirmButtonText: 'Yes, delete it!'
         }).then(function (result) {
             if (!result.isConfirmed) return;

@@ -301,7 +301,7 @@ $(function () {
         } else if (state.status === 'open' && !state.q) {
             title = state.period ? 'Every bill for this month is paid' : 'Nothing left to collect';
             text = 'Good work — no open bills' + (filtered ? ' for this filter.' : '.');
-            if (state.period) {
+            if (state.period && $('#db-generate-link').length) { // the link is only there for roles that may make monthly bills
                 extra = '<div class="mt-3"><a class="btn btn-sm btn-outline-success" href="' + $('#db-generate-link').attr('href') + '"><i class="fas fa-layer-group me-1"></i>Create this month’s bills</a></div>';
             }
         } else {

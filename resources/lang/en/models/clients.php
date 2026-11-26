@@ -11,6 +11,7 @@ return array (
     'secondary_contact' => 'Secondary Contact',
     'address' => 'Address',
     'package' => 'Package',
+    'isp' => 'ISP',
     'expiration' => 'Validity',
     'username' => 'Customer ID',
     'password' => 'Password',

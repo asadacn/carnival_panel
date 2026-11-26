@@ -4,7 +4,7 @@
 @endsection
 @section('content')
     <section class="section">
-        <div class="modern-section-header mb-4 mt-2 shadow-sm">
+        <div class="modern-section-header mb-4 mt-2 shadow-sm cv-band">
             <div class="header-content">
                 <div class="header-icon bg-gradient-success">
                     <i class="fas fa-plus-circle"></i>
@@ -91,7 +91,7 @@
         
         /* Form overrides */
         .form-control:focus {
-            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15) !important;
+            box-shadow: 0 0 0 3px rgba(229, 38, 123, 0.15) !important;
             border: 1px solid #93c5fd !important;
         }
 

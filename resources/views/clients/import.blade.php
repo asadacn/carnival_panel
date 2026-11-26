@@ -28,12 +28,12 @@
         width: 44px;
         height: 44px;
         border-radius: 14px;
-        background: linear-gradient(135deg, #2563eb, #4f46e5);
+        background: linear-gradient(135deg, #E5267B, #C21766);
         color: #fff;
         display: flex;
         align-items: center;
         justify-content: center;
-        box-shadow: 0 8px 20px rgba(37, 99, 235, 0.20);
+        box-shadow: 0 8px 20px rgba(229, 38, 123, 0.20);
     }
 
     .client-import-page-title-icon i {
@@ -80,7 +80,7 @@
     }
 
     .client-import-card .card-header {
-        background: linear-gradient(135deg, #1d4ed8, #4338ca);
+        background: linear-gradient(135deg, #C21766, #A3125A);
         color: #fff;
         border: none;
         border-radius: 16px 16px 0 0;
@@ -117,8 +117,8 @@
     .client-import-form .form-select:focus,
     .client-import-form .form-control:focus {
         background: #ffffff;
-        border-color: #6366f1;
-        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+        border-color: #E5267B;
+        box-shadow: 0 0 0 3px rgba(229, 38, 123, 0.12);
     }
 
     .client-import-form .form-text {
@@ -135,8 +135,8 @@
         width: 100%;
         min-height: 132px;
         border-radius: 14px;
-        border: 2px dashed #a5b4fc;
-        background: linear-gradient(135deg, #eef2ff, #f8fafc);
+        border: 2px dashed #F49BC4;
+        background: linear-gradient(135deg, #FEF4F9, #f8fafc);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -149,8 +149,8 @@
 
     .client-file-drop:hover {
         transform: translateY(-2px);
-        border-color: #4f46e5;
-        box-shadow: 0 10px 22px rgba(99, 102, 241, 0.12);
+        border-color: #C21766;
+        box-shadow: 0 10px 22px rgba(229, 38, 123, 0.12);
     }
 
     .client-file-drop i {
@@ -158,7 +158,7 @@
         height: 44px;
         border-radius: 50%;
         background: #ffffff;
-        color: #4f46e5;
+        color: #C21766;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -214,7 +214,7 @@
     }
 
     .client-import-guide .guide-header i {
-        color: #6366f1;
+        color: #E5267B;
     }
 
     .client-import-guide .guide-list {
@@ -241,7 +241,7 @@
     .client-import-guide .guide-list code {
         font-size: 0.75rem;
         color: #334155;
-        background: #eef2ff;
+        background: #FEF4F9;
         padding: 0.18rem 0.36rem;
         border-radius: 6px;
     }
@@ -249,8 +249,8 @@
     .client-import-guide .guide-meta {
         padding: 0.7rem 0.8rem;
         border-radius: 12px;
-        background: #eef2ff;
-        color: #3730a3;
+        background: #FEF4F9;
+        color: #A3125A;
         font-size: 0.78rem;
         font-weight: 700;
         margin-top: 0.75rem;
@@ -279,7 +279,7 @@
 
     .client-import-progress-title b {
         font-size: 0.76rem;
-        color: #4f46e5;
+        color: #C21766;
     }
 
     .client-import-card .progress {
@@ -289,7 +289,7 @@
     }
 
     .client-import-card .progress-bar {
-        background: linear-gradient(135deg, #2563eb, #4f46e5);
+        background: linear-gradient(135deg, #E5267B, #C21766);
     }
 
     .client-import-actions {

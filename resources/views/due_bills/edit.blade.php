@@ -24,8 +24,8 @@
     @media (max-width: 575px) { .eb-row, .eb-figs { grid-template-columns:1fr; } }
     .eb-hint { font-size:.78rem; color:var(--muted); margin-top:4px; }
     .eb-error { font-size:.8rem; color:#b91c1c; font-weight:600; margin-top:4px; }
-    .eb-note { background:#eff6ff; color:#1e40af; border-radius:10px; padding:10px 12px; font-size:.84rem; margin-bottom:16px; display:flex; gap:8px; }
-    .eb-page button.eb-save { height:44px; border-radius:10px; padding:0 20px; font-weight:700; background:#2563eb; border:0; color:#fff; transform:none; }
+    .eb-note { background:#FEF4F9; color:#C21766; border-radius:10px; padding:10px 12px; font-size:.84rem; margin-bottom:16px; display:flex; gap:8px; }
+    .eb-page button.eb-save { height:44px; border-radius:10px; padding:0 20px; font-weight:700; background:#E5267B; border:0; color:#fff; transform:none; }
     .eb-page a.eb-cancel { height:44px; border-radius:10px; padding:0 18px; font-weight:600; border:1px solid var(--line); color:#334155; display:inline-flex; align-items:center; text-decoration:none; }
 </style>
 @endsection

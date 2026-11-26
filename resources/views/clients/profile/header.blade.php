@@ -90,6 +90,7 @@
     </div>
 
     <div class="cp-actions">
+        @can('billing.collect')
         <button type="button" class="btn btn-success cp-collect-btn {{ $billing['collect_bill_id'] ? '' : 'd-none' }}"
                 data-collect="{{ $billing['collect_bill_id'] }}" id="cpCollectBtn">
             <i class="fas fa-hand-holding-usd"></i>
@@ -103,29 +104,38 @@
                 <i class="fas fa-piggy-bank"></i> Advance
             </button>
         @endif
+        @endcan
+        @can('clients.manage')
         <a href="{{ route('clients.edit', $client->id) }}" class="btn btn-light"><i class="fas fa-pen"></i> Edit</a>
+        @endcan
 
         <div class="dropdown">
             <button type="button" class="btn btn-light cp-more" data-bs-toggle="dropdown" aria-expanded="false" title="More actions">
                 <i class="fas fa-ellipsis-h"></i><span class="d-none d-sm-inline">More</span>
             </button>
             <ul class="dropdown-menu dropdown-menu-end cp-menu">
+                @can('sms.send')
                 <li><button type="button" class="dropdown-item" onclick="setSmsId({{ $client->id }})" data-bs-toggle="modal" data-bs-target="#smsModal"><i class="fas fa-paper-plane"></i> Send SMS</button></li>
+                @endcan
                 @if($waNumber)
                     <li><a class="dropdown-item" href="https://wa.me/{{ $waNumber }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> WhatsApp</a></li>
                 @endif
                 <li><button type="button" class="dropdown-item" onclick='openCommentModal({{ $client->id }}, @json($client->name))'><i class="fas fa-comment-medical"></i> Add note</button></li>
                 <li><button type="button" class="dropdown-item" onclick='showQr({{ $client->id }}, @json($client->name), @json($client->contact ?? ""))'><i class="fas fa-qrcode"></i> Contact QR</button></li>
+                @can('billing.collect')
                 <li><hr class="dropdown-divider"></li>
                 <li><a class="dropdown-item" href="{{ route('clients.bills-statement-pdf', $client->id) }}" target="_blank" rel="noopener"><i class="fas fa-file-pdf"></i> Bills statement (PDF)</a></li>
                 <li><a class="dropdown-item" href="{{ route('clients.payments-statement-pdf', $client->id) }}" target="_blank" rel="noopener"><i class="fas fa-file-invoice"></i> Payments statement (PDF)</a></li>
+                @endcan
                 <li><hr class="dropdown-divider"></li>
                 @if(!$client->closed_at)
                     <li><button type="button" class="dropdown-item text-warning" onclick='addToClosedList({{ $client->id }}, @json($client->name))'><i class="fas fa-user-slash"></i> Close connection</button></li>
                 @else
                     <li><button type="button" class="dropdown-item text-success" onclick='removeFromClosedList({{ $client->id }}, @json($client->name))'><i class="fas fa-user-check"></i> Reopen connection</button></li>
                 @endif
+                @can('clients.delete')
                 <li><button type="button" class="dropdown-item text-danger" onclick="deleteClient({{ $client->id }})"><i class="fas fa-trash"></i> Delete client</button></li>
+                @endcan
             </ul>
         </div>
     </div>

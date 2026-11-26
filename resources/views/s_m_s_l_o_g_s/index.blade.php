@@ -26,7 +26,7 @@
         align-items: center;
         gap: 7px;
         margin-bottom: 7px;
-        color: #2563eb;
+        color: #E5267B;
         font-size: 0.72rem;
         font-weight: 700;
         letter-spacing: 0.08em;
@@ -155,8 +155,8 @@
     .sms-filter-count {
         padding: 5px 9px;
         border-radius: 999px;
-        color: #2563eb;
-        background: #eff6ff;
+        color: #E5267B;
+        background: #FEF4F9;
         font-size: 0.72rem;
         font-weight: 700;
     }
@@ -185,8 +185,8 @@
 
     .sms-filter-input:focus,
     .sms-filter-select:focus {
-        border-color: #2563eb;
-        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        border-color: #E5267B;
+        box-shadow: 0 0 0 3px rgba(229, 38, 123, 0.1);
         outline: none;
     }
 
@@ -306,8 +306,8 @@
         width: 36px;
         height: 36px;
         border-radius: 10px;
-        color: #2563eb;
-        background: #eff6ff;
+        color: #E5267B;
+        background: #FEF4F9;
         font-size: 0.76rem;
         font-weight: 800;
         flex-shrink: 0;
@@ -322,7 +322,7 @@
     }
 
     .sms-recipient-title:hover {
-        color: #2563eb;
+        color: #E5267B;
     }
 
     .sms-recipient-meta {
@@ -365,7 +365,7 @@
         white-space: nowrap;
     }
 
-    a.sms-campaign:hover { color: #2563eb; text-decoration: underline; }
+    a.sms-campaign:hover { color: #E5267B; text-decoration: underline; }
 
     .sms-reason {
         max-width: 190px;
@@ -514,9 +514,9 @@
     }
 
     .sms-pagination .page-item.active .page-link {
-        border-color: #2563eb;
+        border-color: #E5267B;
         color: #ffffff;
-        background: #2563eb;
+        background: #E5267B;
     }
 
     @media (max-width: 991.98px) {
@@ -566,7 +566,7 @@
 @section('content')
 <section class="section sms-log-page">
     <div class="container-fluid">
-        <div class="sms-log-header mb-4">
+        <div class="sms-log-header mb-4 cv-band">
             <div>
                 <div class="sms-page-kicker">
                     <i class="fas fa-broadcast-tower"></i> Messaging operations
@@ -583,7 +583,7 @@
         <div class="row g-3 mb-4">
             <div class="col-sm-6 col-xl-3">
                 <div class="sms-stat-card">
-                    <div class="sms-stat-icon" style="color:#2563eb;background:#eff6ff;">
+                    <div class="sms-stat-icon" style="color:#E5267B;background:#FEF4F9;">
                         <i class="fas fa-paper-plane"></i>
                     </div>
                     <div>

@@ -93,9 +93,9 @@
     }
 
     .form-control:focus, .form-select:focus {
-        border-color: #3b82f6;
+        border-color: #F0478F;
         background-color: #fff;
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        box-shadow: 0 0 0 3px rgba(229, 38, 123, 0.1);
         outline: none;
     }
 
@@ -168,7 +168,7 @@
         margin-bottom: 1rem;
         padding: 1rem;
         background: #f0f9ff;
-        border: 1px solid #bfdbfe;
+        border: 1px solid #F8C6DD;
         border-radius: 8px;
         display: flex;
         align-items: center;
@@ -293,7 +293,7 @@
 @section('content')
 <div class="expense-form-container">
     <div class="expense-form-wrapper">
-        <div class="expense-form-header">
+        <div class="expense-form-header cv-band">
             <h1><i class="fas fa-edit" style="color: #f59e0b;"></i> Edit Daily Expense</h1>
             <a href="{{ route('office-expenses.index') }}" class="btn btn-secondary">
                 <i class="fas fa-arrow-left"></i> Back

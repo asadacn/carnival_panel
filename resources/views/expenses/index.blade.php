@@ -35,7 +35,7 @@
     }
 
     .btn-create {
-        background: linear-gradient(135deg, #6366f1, #4f46e5);
+        background: linear-gradient(135deg, #E5267B, #C21766);
         color: #fff;
         padding: 0.55rem 1.1rem;
         border-radius: 10px;
@@ -43,7 +43,7 @@
         font-weight: 600;
         font-size: 0.88rem;
         transition: all 0.3s ease;
-        box-shadow: 0 4px 12px -4px rgba(99, 102, 241, 0.35);
+        box-shadow: 0 4px 12px -4px rgba(229, 38, 123, 0.35);
         display: flex;
         align-items: center;
         gap: 0.5rem;
@@ -52,12 +52,12 @@
 
     .btn-create:hover {
         transform: translateY(-2px);
-        box-shadow: 0 8px 20px -4px rgba(99, 102, 241, 0.45);
+        box-shadow: 0 8px 20px -4px rgba(229, 38, 123, 0.45);
         color: #fff;
     }
 
     .btn-report {
-        background: linear-gradient(135deg, #3b82f6, #2563eb);
+        background: linear-gradient(135deg, #F0478F, #E5267B);
         color: #fff;
         padding: 0.55rem 1.1rem;
         border-radius: 10px;
@@ -65,7 +65,7 @@
         font-weight: 600;
         font-size: 0.88rem;
         transition: all 0.3s ease;
-        box-shadow: 0 4px 12px -4px rgba(59, 130, 246, 0.35);
+        box-shadow: 0 4px 12px -4px rgba(229, 38, 123, 0.35);
         display: flex;
         align-items: center;
         gap: 0.5rem;
@@ -74,7 +74,7 @@
 
     .btn-report:hover {
         transform: translateY(-2px);
-        box-shadow: 0 8px 20px -4px rgba(59, 130, 246, 0.45);
+        box-shadow: 0 8px 20px -4px rgba(229, 38, 123, 0.45);
         color: #fff;
     }
 
@@ -159,7 +159,7 @@
     }
 
     .db-card-title i {
-        color: #6366f1;
+        color: #E5267B;
     }
 
     .db-card-body {
@@ -208,13 +208,13 @@
 
     .filter-card .form-control:focus,
     .filter-card .form-select:focus {
-        border-color: #6366f1;
-        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+        border-color: #E5267B;
+        box-shadow: 0 0 0 3px rgba(229, 38, 123, 0.12);
         background: #fff;
     }
 
     .btn-filter {
-        background: linear-gradient(135deg, #6366f1, #4f46e5);
+        background: linear-gradient(135deg, #E5267B, #C21766);
         color: #fff;
         border: none;
         border-radius: 8px;
@@ -222,12 +222,12 @@
         font-weight: 600;
         font-size: 0.82rem;
         transition: all 0.3s ease;
-        box-shadow: 0 4px 10px -3px rgba(99, 102, 241, 0.3);
+        box-shadow: 0 4px 10px -3px rgba(229, 38, 123, 0.3);
     }
 
     .btn-filter:hover {
         transform: translateY(-1px);
-        box-shadow: 0 6px 14px -3px rgba(99, 102, 241, 0.4);
+        box-shadow: 0 6px 14px -3px rgba(229, 38, 123, 0.4);
         color: #fff;
     }
 
@@ -294,23 +294,23 @@
         white-space: nowrap;
     }
 
-    .category-office_rent { background: rgba(99, 102, 241, 0.1); color: #4338ca; }
+    .category-office_rent { background: rgba(229, 38, 123, 0.1); color: #A3125A; }
     .category-electricity { background: rgba(245, 158, 11, 0.1); color: #92400e; }
-    .category-internet { background: rgba(59, 130, 246, 0.1); color: #1e40af; }
+    .category-internet { background: rgba(229, 38, 123, 0.1); color: #C21766; }
     .category-salary { background: rgba(16, 185, 129, 0.1); color: #166534; }
     .category-equipment { background: rgba(244, 63, 94, 0.1); color: #9d174d; }
     .category-maintenance { background: rgba(245, 158, 11, 0.1); color: #b45309; }
-    .category-transport { background: rgba(99, 102, 241, 0.1); color: #3730a3; }
+    .category-transport { background: rgba(229, 38, 123, 0.1); color: #A3125A; }
     .category-food { background: rgba(245, 158, 11, 0.1); color: #b45309; }
     .category-marketing { background: rgba(139, 92, 246, 0.1); color: #6b21a8; }
-    .category-software { background: rgba(59, 130, 246, 0.1); color: #1e40af; }
+    .category-software { background: rgba(229, 38, 123, 0.1); color: #C21766; }
     .category-bank_charge { background: rgba(239, 68, 68, 0.1); color: #991b1b; }
     .category-other { background: rgba(100, 116, 139, 0.1); color: #475569; }
 
     .method-cash { background: rgba(245, 158, 11, 0.1); color: #92400e; }
     .method-bkash { background: rgba(16, 185, 129, 0.1); color: #166534; }
     .method-nagad { background: rgba(239, 68, 68, 0.1); color: #991b1b; }
-    .method-bank { background: rgba(59, 130, 246, 0.1); color: #1e40af; }
+    .method-bank { background: rgba(229, 38, 123, 0.1); color: #C21766; }
     .method-card { background: rgba(139, 92, 246, 0.1); color: #6b21a8; }
     .method-other { background: rgba(100, 116, 139, 0.1); color: #475569; }
 
@@ -338,15 +338,15 @@
         font-size: 0.75rem;
     }
 
-    .expense-action-view { background: rgba(59, 130, 246, 0.1); color: #3b82f6; }
-    .expense-action-view:hover { background: rgba(59, 130, 246, 0.2); color: #2563eb; }
+    .expense-action-view { background: rgba(229, 38, 123, 0.1); color: #F0478F; }
+    .expense-action-view:hover { background: rgba(229, 38, 123, 0.2); color: #E5267B; }
     .expense-action-edit { background: rgba(245, 158, 11, 0.1); color: #f59e0b; }
     .expense-action-edit:hover { background: rgba(245, 158, 11, 0.2); color: #d97706; }
     .expense-action-delete { background: rgba(239, 68, 68, 0.1); color: #ef4444; }
     .expense-action-delete:hover { background: rgba(239, 68, 68, 0.2); color: #dc2626; }
 
     .expense-receipt-link {
-        color: #6366f1;
+        color: #E5267B;
         font-size: 0.78rem;
         font-weight: 600;
         text-decoration: none;
@@ -408,15 +408,17 @@
     <div class="container-fluid">
 
         {{-- Page Header --}}
-        <div class="expense-page-header">
+        <div class="expense-page-header cv-band">
             <h1>
-                <i data-lucide="file-text" style="width:28px;height:28px;color:#6366f1;"></i>
+                <i data-lucide="file-text" style="width:28px;height:28px;color:#E5267B;"></i>
                 Daily Office Expenses
             </h1>
             <div class="header-actions">
+                @can('reports.view')
                 <a href="{{ route('office-expenses.report') }}" class="btn-report">
                     <i data-lucide="bar-chart-3" style="width:18px;height:18px;"></i> Report
                 </a>
+                @endcan
                 <a href="{{ route('office-expenses.create') }}" class="btn-create">
                     <i data-lucide="plus" style="width:18px;height:18px;"></i> Add Expense
                 </a>
@@ -427,8 +429,8 @@
         <div class="row g-3 mb-4">
             <div class="col-6 col-sm-4 col-lg">
                 <div class="db-kpi-card">
-                    <div class="db-kpi-icon" style="background:rgba(99,102,241,.12);">
-                        <i data-lucide="receipt" style="color:#6366f1;width:22px;height:22px;"></i>
+                    <div class="db-kpi-icon" style="background:rgba(229, 38, 123,.12);">
+                        <i data-lucide="receipt" style="color:#E5267B;width:22px;height:22px;"></i>
                     </div>
                     <div class="db-kpi-body">
                         <span class="db-kpi-label">Total Expenses</span>
@@ -529,9 +531,11 @@
                         <span>Filtered total:</span>
                         <strong id="filtered-expense-total">{{ isp_setting('currency_symbol', '৳') }} {{ number_format($stats['total'], 2) }}</strong>
                     </span>
+                    @can('expenses.manage')
                     <a href="{{ route('office-expenses.export') . '?' . request()->getQueryString() }}" class="btn-reset" style="font-size:0.78rem;">
                         <i data-lucide="download" style="width:14px;height:14px;"></i> Export
                     </a>
+                    @endcan
                 </div>
             </div>
             <div class="db-card-body p-0">

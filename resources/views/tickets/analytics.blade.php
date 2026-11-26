@@ -5,34 +5,33 @@
 @section('css')
 <style>
 /* ── Google Font ────────────────────────────────────── */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 :root {
-    --bg-dark:    #0d1117;
-    --bg-card:    #161b22;
-    --bg-card2:   #1c2128;
-    --border:     #30363d;
-    --text-main:  #e6edf3;
-    --text-muted: #8b949e;
-    --blue:       #58a6ff;
-    --green:      #3fb950;
-    --orange:     #f78166;
-    --yellow:     #e3b341;
-    --purple:     #bc8cff;
-    --cyan:       #39d353;
-    --red:        #f85149;
+    --bg-dark:    #F6F7FB;
+    --bg-card:    #FFFFFF;
+    --bg-card2:   #F6F7FB;
+    --border:     #E6E8F1;
+    --text-main:  #0F1B3D;
+    --text-muted: #5A6482;
+    --blue:       #E5267B;
+    --green:      #16A36A;
+    --orange:     #F7931E;
+    --yellow:     #E0A100;
+    --purple:     #13224F;
+    --cyan:       #1E6FD9;
+    --red:        #E0483F;
 }
 
-body { font-family: 'Inter', sans-serif; }
+
 
 /* ── Analytics wrapper ────────────────────────────── */
-.analytics-wrap { background: var(--bg-dark); min-height: 100vh; padding: 2rem 1.5rem; }
+.analytics-wrap { background: transparent; padding: 0 0 1.5rem; color: var(--text-main); }
 
 /* ── Page header ──────────────────────────────────── */
 .analytics-header { margin-bottom: 2rem; }
 .analytics-header h2 {
     font-size: 1.6rem; font-weight: 800;
-    background: linear-gradient(90deg,#58a6ff,#bc8cff);
+    background: linear-gradient(90deg,#E5267B,#13224F);
     -webkit-background-clip: text; -webkit-text-fill-color: transparent;
 }
 .analytics-header p { color: var(--text-muted); font-size: .9rem; margin: 0; }
@@ -52,10 +51,10 @@ body { font-family: 'Inter', sans-serif; }
     border-radius: 12px; padding: 1.2rem 1rem; position: relative; overflow: hidden;
     transition: transform .2s, box-shadow .2s;
 }
-.kpi-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.kpi-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(15, 27, 61, .16); }
 .kpi-card::before {
     content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
-    background: var(--accent, #58a6ff);
+    background: var(--accent, #E5267B);
 }
 .kpi-label { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); margin-bottom: .5rem; }
 .kpi-value { font-size: 2rem; font-weight: 800; color: var(--text-main); line-height: 1; }
@@ -77,7 +76,7 @@ body { font-family: 'Inter', sans-serif; }
     transition: border-color .2s;
 }
 .slicer-select:focus, .slicer-select:hover { border-color: var(--blue); }
-.slicer-select option { background: #1c2128; }
+.slicer-select option { background: #F6F7FB; }
 .btn-reset-slicer {
     background: transparent; border: 1px solid var(--border); color: var(--text-muted);
     border-radius: 8px; padding: .45rem 1rem; font-size: .8rem; cursor: pointer;
@@ -121,7 +120,7 @@ body { font-family: 'Inter', sans-serif; }
 .pivot-table th.sorted-desc .sort-icon::after { content: '▼'; opacity: 1; }
 .pivot-table th .sort-icon::after { content: '⇅'; }
 .pivot-table td { padding: .55rem .9rem; border-bottom: 1px solid var(--border); color: var(--text-main); white-space: nowrap; }
-.pivot-table tbody tr:hover td { background: rgba(88,166,255,.05); }
+.pivot-table tbody tr:hover td { background: rgba(229, 38, 123,.05); }
 .pivot-table tbody tr:last-child td { border-bottom: none; }
 
 /* ── Status / priority badges ─────────────────────── */
@@ -129,21 +128,21 @@ body { font-family: 'Inter', sans-serif; }
     display: inline-block; border-radius: 999px; font-size: .68rem; font-weight: 700;
     padding: .15rem .6rem; letter-spacing: .04em;
 }
-.s-open      { background:rgba(88,166,255,.15); color:#58a6ff; }
-.s-pending   { background:rgba(227,179,65,.15);  color:#e3b341; }
-.s-in_progress { background:rgba(188,140,255,.15);color:#bc8cff;}
-.s-resolved  { background:rgba(63,185,80,.15);   color:#3fb950; }
-.s-closed    { background:rgba(139,148,158,.15);  color:#8b949e;}
-.p-high      { background:rgba(248,81,73,.15);   color:#f85149; }
-.p-medium    { background:rgba(227,179,65,.15);   color:#e3b341; }
-.p-low       { background:rgba(139,148,158,.15);  color:#8b949e; }
+.s-open      { background:rgba(229, 38, 123,.15); color:#E5267B; }
+.s-pending   { background:rgba(224, 161, 0,.15);  color:#E0A100; }
+.s-in_progress { background:rgba(19, 34, 79,.15);color:#13224F;}
+.s-resolved  { background:rgba(22, 163, 106,.15);   color:#16A36A; }
+.s-closed    { background:rgba(90, 100, 130,.15);  color:#5A6482;}
+.p-high      { background:rgba(224, 72, 63,.15);   color:#E0483F; }
+.p-medium    { background:rgba(224, 161, 0,.15);   color:#E0A100; }
+.p-low       { background:rgba(90, 100, 130,.15);  color:#5A6482; }
 
 /* ── Top-10 bar rows ──────────────────────────────── */
 .top10-row { display: flex; align-items: center; gap: .75rem; margin-bottom: .6rem; }
 .top10-rank { font-size: .7rem; font-weight: 700; color: var(--text-muted); width: 22px; text-align: center; }
 .top10-label { font-size: .82rem; color: var(--text-main); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top10-bar-wrap { width: 140px; height: 8px; background: var(--bg-card2); border-radius: 99px; overflow: hidden; }
-.top10-bar { height: 100%; border-radius: 99px; background: linear-gradient(90deg,#58a6ff,#bc8cff); transition: width .6s ease; }
+.top10-bar { height: 100%; border-radius: 99px; background: linear-gradient(90deg,#E5267B,#13224F); transition: width .6s ease; }
 .top10-count { font-size: .78rem; font-weight: 700; color: var(--blue); min-width: 28px; text-align: right; }
 
 /* ── Pagination ───────────────────────────────────── */
@@ -170,59 +169,56 @@ body { font-family: 'Inter', sans-serif; }
 <div class="analytics-wrap">
 
     {{-- ── Header ─────────────────────────────────────────────── --}}
-    <div class="analytics-header d-flex justify-content-between align-items-start flex-wrap gap-3">
-        <div>
-            <h2>📊 Ticket Analytics Dashboard</h2>
-            <p>Interactive analysis of all support tickets — filter, pivot, and explore insights.</p>
-        </div>
-        <a href="{{ route('tickets.live') }}" class="btn-back">← Back to Tickets</a>
-    </div>
+    <x-cv-hero title="Ticket analytics" bn="টিকিট বিশ্লেষণ" icon="fa-chart-pie"
+               subtitle="Filter tickets and see where complaints come from and how fast they are solved.">
+        <a href="{{ route('tickets.live') }}" class="cv-hbtn"><i class="fas fa-arrow-left"></i> Back to tickets</a>
+    </x-cv-hero>
 
     {{-- ── KPI Cards ───────────────────────────────────────────── --}}
     <div class="kpi-grid">
-        <div class="kpi-card" style="--accent:#58a6ff">
+        <div class="kpi-card" style="--accent:#E5267B">
             <div class="kpi-label">Total Complaints</div>
             <div class="kpi-value">{{ number_format($totalTickets) }}</div>
             <div class="kpi-sub">All time tickets</div>
             <div class="kpi-icon">🎫</div>
         </div>
-        <div class="kpi-card" style="--accent:#f78166">
+        <div class="kpi-card" style="--accent:#F7931E">
             <div class="kpi-label">Open / Active</div>
             <div class="kpi-value">{{ number_format($openTickets) }}</div>
             <div class="kpi-sub">Pending resolution</div>
             <div class="kpi-icon">🔴</div>
         </div>
-        <div class="kpi-card" style="--accent:#3fb950">
+        <div class="kpi-card" style="--accent:#16A36A">
             <div class="kpi-label">Resolved</div>
             <div class="kpi-value">{{ number_format($resolvedTickets) }}</div>
             <div class="kpi-sub">Successfully resolved</div>
             <div class="kpi-icon">✅</div>
         </div>
-        <div class="kpi-card" style="--accent:#8b949e">
+        <div class="kpi-card" style="--accent:#5A6482">
             <div class="kpi-label">Closed</div>
             <div class="kpi-value">{{ number_format($closedTickets) }}</div>
             <div class="kpi-sub">Closed tickets</div>
             <div class="kpi-icon">🔒</div>
         </div>
-        <div class="kpi-card" style="--accent:#e3b341">
+        <div class="kpi-card" style="--accent:#E0A100">
             <div class="kpi-label">Total Areas</div>
             <div class="kpi-value">{{ number_format($totalAreas) }}</div>
             <div class="kpi-sub">Unique client areas</div>
             <div class="kpi-icon">📍</div>
         </div>
-        <div class="kpi-card" style="--accent:#bc8cff">
+        <div class="kpi-card" style="--accent:#13224F">
             <div class="kpi-label">Technicians</div>
             <div class="kpi-value">{{ number_format($totalTechnicians) }}</div>
             <div class="kpi-sub">Active technicians</div>
             <div class="kpi-icon">🔧</div>
         </div>
-        <div class="kpi-card" style="--accent:#f85149">
+        <div class="kpi-card" style="--accent:#E0483F">
             <div class="kpi-label">Repeat Customers</div>
             <div class="kpi-value">{{ number_format($repeatCustomers) }}</div>
             <div class="kpi-sub">Clients with 2+ tickets</div>
             <div class="kpi-icon">🔁</div>
         </div>
-        <div class="kpi-card" style="--accent:#39d353">
+        <div class="kpi-card" style="--accent:#1E6FD9">
             <div class="kpi-label">Avg. Resolution</div>
             <div class="kpi-value">{{ $avgResolutionHours ?? '—' }}{{ $avgResolutionHours ? 'h' : '' }}</div>
             <div class="kpi-sub">Average hours to close</div>
@@ -306,7 +302,7 @@ body { font-family: 'Inter', sans-serif; }
             <div class="chart-card h-100">
                 <div class="chart-card-header">
                     <div class="chart-card-title">⚙️ Complaint Type Analysis</div>
-                    <span class="chart-badge" style="color:#58a6ff;border-color:rgba(88,166,255,.3);">By Category</span>
+                    <span class="chart-badge" style="color:#E5267B;border-color:rgba(229, 38, 123,.3);">By Category</span>
                 </div>
                 <div class="section-title"><span></span> Tickets per Complain Type</div>
                 <div style="position:relative;height:280px;">
@@ -320,7 +316,7 @@ body { font-family: 'Inter', sans-serif; }
             <div class="chart-card h-100">
                 <div class="chart-card-header">
                     <div class="chart-card-title">📈 Monthly Trend (Last 12 Months)</div>
-                    <span class="chart-badge" style="color:#3fb950;border-color:rgba(63,185,80,.3);">Over Time</span>
+                    <span class="chart-badge" style="color:#16A36A;border-color:rgba(22, 163, 106,.3);">Over Time</span>
                 </div>
                 <div class="section-title"><span></span> Created vs Closed per Month</div>
                 <div style="position:relative;height:280px;">
@@ -338,7 +334,7 @@ body { font-family: 'Inter', sans-serif; }
             <div class="chart-card h-100">
                 <div class="chart-card-header">
                     <div class="chart-card-title">📍 Top 10 Problem Areas</div>
-                    <span class="chart-badge" style="color:#e3b341;border-color:rgba(227,179,65,.3);">Area-wise</span>
+                    <span class="chart-badge" style="color:#E0A100;border-color:rgba(224, 161, 0,.3);">Area-wise</span>
                 </div>
                 <div class="section-title"><span></span> Areas with most complaints</div>
                 <div id="top10List">
@@ -364,7 +360,7 @@ body { font-family: 'Inter', sans-serif; }
             <div class="chart-card h-100">
                 <div class="chart-card-header">
                     <div class="chart-card-title">🔧 Technician-wise Analysis</div>
-                    <span class="chart-badge" style="color:#bc8cff;border-color:rgba(188,140,255,.3);">By Technician</span>
+                    <span class="chart-badge" style="color:#13224F;border-color:rgba(19, 34, 79,.3);">By Technician</span>
                 </div>
                 <div class="section-title"><span></span> Tickets assigned per technician</div>
                 <div style="position:relative;height:260px;">
@@ -380,7 +376,7 @@ body { font-family: 'Inter', sans-serif; }
             <div class="chart-card">
                 <div class="chart-card-header">
                     <div class="chart-card-title">🗺️ Area-wise Pivot Chart</div>
-                    <span class="chart-badge" style="color:#f78166;border-color:rgba(247,129,102,.3);">Interactive</span>
+                    <span class="chart-badge" style="color:#F7931E;border-color:rgba(247, 147, 30,.3);">Interactive</span>
                 </div>
                 <div class="section-title"><span></span> Complaint count by area (filtered by slicers)</div>
                 <div style="position:relative;height:300px;">
@@ -398,7 +394,7 @@ body { font-family: 'Inter', sans-serif; }
             <div class="chart-card">
                 <div class="chart-card-header">
                     <div class="chart-card-title">📋 Pivot: Complaint Type × Status</div>
-                    <span class="chart-badge" style="color:#58a6ff;border-color:rgba(88,166,255,.3);">Pivot Table</span>
+                    <span class="chart-badge" style="color:#E5267B;border-color:rgba(229, 38, 123,.3);">Pivot Table</span>
                 </div>
                 <div class="pivot-table-wrap">
                     <table class="pivot-table" id="pivotTypeStatus">
@@ -424,7 +420,7 @@ body { font-family: 'Inter', sans-serif; }
             <div class="chart-card">
                 <div class="chart-card-header">
                     <div class="chart-card-title">📋 Pivot: Technician × Priority</div>
-                    <span class="chart-badge" style="color:#bc8cff;border-color:rgba(188,140,255,.3);">Pivot Table</span>
+                    <span class="chart-badge" style="color:#13224F;border-color:rgba(19, 34, 79,.3);">Pivot Table</span>
                 </div>
                 <div class="pivot-table-wrap">
                     <table class="pivot-table" id="pivotTechPriority">
@@ -451,7 +447,7 @@ body { font-family: 'Inter', sans-serif; }
             <div class="d-flex gap-2 align-items-center">
                 <input type="text" id="tableSearch" placeholder="Search records…"
                     style="background:var(--bg-card2);border:1px solid var(--border);color:var(--text-main);border-radius:8px;padding:.35rem .75rem;font-size:.78rem;outline:none;width:180px;">
-                <span class="chart-badge" style="color:#3fb950;border-color:rgba(63,185,80,.3);" id="tableCount">0 rows</span>
+                <span class="chart-badge" style="color:#16A36A;border-color:rgba(22, 163, 106,.3);" id="tableCount">0 rows</span>
             </div>
         </div>
         <div class="pivot-table-wrap">
@@ -493,14 +489,14 @@ const AREA_DATA     = @json($areaStats);
 'use strict';
 
 /* ─── Colour palette ─────────────────────────────────────────── */
-const PALETTE = ['#58a6ff','#bc8cff','#3fb950','#e3b341','#f78166',
-                 '#39d353','#f85149','#79c0ff','#d2a8ff','#56d364'];
-const STATUS_COLOR = {open:'#58a6ff',pending:'#e3b341',in_progress:'#bc8cff',resolved:'#3fb950',closed:'#8b949e'};
-const PRIO_COLOR   = {high:'#f85149',medium:'#e3b341',low:'#8b949e'};
+const PALETTE = ['#E5267B','#13224F','#16A36A','#E0A100','#F7931E',
+                 '#1E6FD9','#E0483F','#F0478F','#2A3D78','#22B573'];
+const STATUS_COLOR = {open:'#E5267B',pending:'#E0A100',in_progress:'#13224F',resolved:'#16A36A',closed:'#5A6482'};
+const PRIO_COLOR   = {high:'#E0483F',medium:'#E0A100',low:'#5A6482'};
 
 /* ─── Chart defaults ─────────────────────────────────────────── */
-Chart.defaults.color      = '#8b949e';
-Chart.defaults.borderColor = '#30363d';
+Chart.defaults.color      = '#5A6482';
+Chart.defaults.borderColor = '#E6E8F1';
 
 /* ─── Shared chart instances ─────────────────────────────────── */
 let cType = null, cMonthly = null, cTech = null, cArea = null;
@@ -586,8 +582,8 @@ function updateComplainChart(data) {
             indexAxis: 'y', responsive:true, maintainAspectRatio:false,
             plugins: { legend:{ display:false } },
             scales: {
-                x: { grid:{ color:'rgba(255,255,255,.05)' }, ticks:{ color:'#8b949e' }, beginAtZero:true, precision:0 },
-                y: { grid:{ display:false }, ticks:{ color:'#e6edf3', font:{ size:11 } } }
+                x: { grid:{ color:'rgba(19, 34, 79, .05)' }, ticks:{ color:'#5A6482' }, beginAtZero:true, precision:0 },
+                y: { grid:{ display:false }, ticks:{ color:'#0F1B3D', font:{ size:11 } } }
             }
         }
     });
@@ -607,18 +603,18 @@ function buildMonthlyChart() {
         data: {
             labels,
             datasets: [
-                { label:'Total', data:totals, borderColor:'#58a6ff', backgroundColor:'rgba(88,166,255,.1)', tension:.4, fill:true, pointRadius:4, pointHoverRadius:6 },
-                { label:'Closed', data:closed, borderColor:'#3fb950', backgroundColor:'rgba(63,185,80,.08)', tension:.4, fill:false, pointRadius:3 },
-                { label:'Open',  data:open,   borderColor:'#f78166', backgroundColor:'rgba(247,129,102,.08)', tension:.4, fill:false, pointRadius:3, borderDash:[4,4] },
+                { label:'Total', data:totals, borderColor:'#E5267B', backgroundColor:'rgba(229, 38, 123,.1)', tension:.4, fill:true, pointRadius:4, pointHoverRadius:6 },
+                { label:'Closed', data:closed, borderColor:'#16A36A', backgroundColor:'rgba(22, 163, 106,.08)', tension:.4, fill:false, pointRadius:3 },
+                { label:'Open',  data:open,   borderColor:'#F7931E', backgroundColor:'rgba(247, 147, 30,.08)', tension:.4, fill:false, pointRadius:3, borderDash:[4,4] },
             ]
         },
         options: {
             responsive:true, maintainAspectRatio:false,
             interaction: { mode:'index', intersect:false },
-            plugins: { legend:{ labels:{ color:'#8b949e', boxWidth:12, font:{ size:11 } } } },
+            plugins: { legend:{ labels:{ color:'#5A6482', boxWidth:12, font:{ size:11 } } } },
             scales: {
-                x: { grid:{ color:'rgba(255,255,255,.04)' }, ticks:{ color:'#8b949e', font:{ size:10 } } },
-                y: { grid:{ color:'rgba(255,255,255,.05)' }, ticks:{ color:'#8b949e' }, beginAtZero:true, precision:0 }
+                x: { grid:{ color:'rgba(19, 34, 79, .04)' }, ticks:{ color:'#5A6482', font:{ size:10 } } },
+                y: { grid:{ color:'rgba(19, 34, 79, .05)' }, ticks:{ color:'#5A6482' }, beginAtZero:true, precision:0 }
             }
         }
     });
@@ -638,17 +634,17 @@ function buildTechnicianChart() {
         data: {
             labels,
             datasets: [
-                { label:'Total',  data:totals,   backgroundColor:'rgba(88,166,255,.4)',  borderColor:'#58a6ff', borderWidth:1, borderRadius:4 },
-                { label:'Open',   data:openArr,  backgroundColor:'rgba(247,129,102,.4)', borderColor:'#f78166', borderWidth:1, borderRadius:4 },
-                { label:'Closed', data:closedArr,backgroundColor:'rgba(63,185,80,.4)',   borderColor:'#3fb950', borderWidth:1, borderRadius:4 },
+                { label:'Total',  data:totals,   backgroundColor:'rgba(229, 38, 123,.4)',  borderColor:'#E5267B', borderWidth:1, borderRadius:4 },
+                { label:'Open',   data:openArr,  backgroundColor:'rgba(247, 147, 30,.4)', borderColor:'#F7931E', borderWidth:1, borderRadius:4 },
+                { label:'Closed', data:closedArr,backgroundColor:'rgba(22, 163, 106,.4)',   borderColor:'#16A36A', borderWidth:1, borderRadius:4 },
             ]
         },
         options: {
             responsive:true, maintainAspectRatio:false,
-            plugins: { legend:{ labels:{ color:'#8b949e', boxWidth:12, font:{ size:11 } } } },
+            plugins: { legend:{ labels:{ color:'#5A6482', boxWidth:12, font:{ size:11 } } } },
             scales: {
-                x: { grid:{ display:false }, ticks:{ color:'#8b949e', font:{ size:11 } } },
-                y: { grid:{ color:'rgba(255,255,255,.05)' }, ticks:{ color:'#8b949e' }, beginAtZero:true, precision:0 }
+                x: { grid:{ display:false }, ticks:{ color:'#5A6482', font:{ size:11 } } },
+                y: { grid:{ color:'rgba(19, 34, 79, .05)' }, ticks:{ color:'#5A6482' }, beginAtZero:true, precision:0 }
             }
         }
     });
@@ -669,8 +665,8 @@ function updateAreaChart(data) {
             responsive:true, maintainAspectRatio:false,
             plugins:{ legend:{ display:false } },
             scales:{
-                x:{ grid:{ color:'rgba(255,255,255,.04)' }, ticks:{ color:'#8b949e', font:{ size:10 } }, beginAtZero:true, precision:0 },
-                y:{ grid:{ display:false }, ticks:{ color:'#e6edf3', font:{ size:10 } } }
+                x:{ grid:{ color:'rgba(19, 34, 79, .04)' }, ticks:{ color:'#5A6482', font:{ size:10 } }, beginAtZero:true, precision:0 },
+                y:{ grid:{ display:false }, ticks:{ color:'#0F1B3D', font:{ size:10 } } }
             }
         }
     });

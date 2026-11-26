@@ -4,7 +4,7 @@
 @endsection
 @section('content')
 <section class="section">
-    <div class="section-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="section-header d-flex justify-content-between align-items-center flex-wrap gap-2 cv-band">
         <h1 class="page-title-heading">
             <span class="page-title-icon"><i class="fas fa-coins"></i></span>
             Hotspot Collections

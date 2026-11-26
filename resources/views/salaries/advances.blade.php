@@ -29,7 +29,7 @@
             <span class="db-kpi-value">৳{{ $m($kpi['open']) }}</span>
             <span class="db-kpi-sub">{{ $openCount }} open advance{{ $openCount === 1 ? '' : 's' }}</span>
         </div>
-        <div class="db-kpi" style="--db-kpi:#2563eb;cursor:default">
+        <div class="db-kpi" style="--db-kpi:#E5267B;cursor:default">
             <span class="db-kpi-label"><i class="fas fa-calendar"></i> Given in {{ $kpi['monthLabel'] }}</span>
             <span class="db-kpi-value">৳{{ $m($kpi['month']) }}</span>
             <span class="db-kpi-sub">&nbsp;</span>

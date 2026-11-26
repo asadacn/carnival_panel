@@ -73,8 +73,8 @@
     }
 
     .payment-badge.cash {
-        background-color: #dbeafe;
-        color: #1e40af;
+        background-color: #FDECF4;
+        color: #C21766;
     }
 
     .payment-badge.bkash {
@@ -99,7 +99,7 @@
 
     .notes-section {
         background-color: #f9fafb;
-        border-left: 4px solid #3b82f6;
+        border-left: 4px solid #F0478F;
         border-radius: 8px;
         padding: 1rem;
         margin-top: 1.5rem;
@@ -136,13 +136,13 @@
         border-radius: 8px;
         padding: 1rem;
         margin-top: 1rem;
-        border: 1px solid #bfdbfe;
+        border: 1px solid #F8C6DD;
     }
 
     .transaction-id {
         font-family: 'Courier New', monospace;
         font-weight: 600;
-        color: #1e40af;
+        color: #C21766;
     }
 
     @media (max-width: 768px) {
@@ -221,7 +221,7 @@
             <a href="{{ route('due-bill-payments.index') }}" class="back-button" style="margin-top:0;">
                 <i class="fas fa-arrow-left"></i> Back to Payments
             </a>
-            <a href="{{ route('due-bills.invoice', $payment->due_bill_id) }}" class="back-button" style="margin-top:0; background-color:#2563eb; color:white;">
+            <a href="{{ route('due-bills.invoice', $payment->due_bill_id) }}" class="back-button" style="margin-top:0; background-color:#E5267B; color:white;">
                 <i class="fas fa-print"></i> View / Print Invoice
             </a>
             <button type="button" onclick="window.open('{{ route('due-bills.invoice', $payment->due_bill_id) }}', '_blank')" class="back-button" style="margin-top:0; background-color:#16a34a; color:white;">

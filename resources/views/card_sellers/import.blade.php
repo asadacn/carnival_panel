@@ -15,14 +15,14 @@
         cursor: pointer;
     }
     .cs-dropzone:hover, .cs-dropzone.dragover {
-        border-color: #6777ef;
-        background: rgba(103, 119, 239, .06);
+        border-color: #E5267B;
+        background: rgba(229, 38, 123, .06);
     }
     .cs-dropzone .dz-icon {
         width: 60px; height: 60px; margin: 0 auto 12px;
-        border-radius: 50%; background: rgba(103,119,239,.12);
+        border-radius: 50%; background: rgba(229, 38, 123,.12);
         display: flex; align-items: center; justify-content: center;
-        font-size: 1.4rem; color: #6777ef;
+        font-size: 1.4rem; color: #E5267B;
     }
     .cs-dropzone input[type="file"] { display: none; }
 </style>
@@ -30,7 +30,7 @@
 
 @section('content')
     <section class="section">
-        <div class="section-header">
+        <div class="section-header cv-band">
             <h3 class="page__heading m-0">@lang('crud.import') @lang('models/cardSellers.singular')</h3>
             <div class="filter-container section-header-breadcrumb row justify-content-md-end">
                 <a href="{{ route('cardSellers.index') }}" class="btn btn-primary">@lang('crud.back')</a>

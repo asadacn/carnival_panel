@@ -54,9 +54,9 @@
     }
 
     .form-control:focus, .form-select:focus {
-        border-color: #3b82f6;
+        border-color: #F0478F;
         background-color: #fff;
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        box-shadow: 0 0 0 3px rgba(229, 38, 123, 0.1);
     }
 
     .form-control::placeholder {

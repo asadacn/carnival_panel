@@ -15,7 +15,7 @@
     .dbc-fig.is-due { background:#fef2f2; border-color:#fecaca; }
     .dbc-fig.is-due strong { color:#b91c1c; }
     .dbc-note { font-size:.82rem; border-radius:10px; padding:8px 10px; margin-bottom:12px; display:flex; gap:8px; align-items:flex-start; }
-    .dbc-note.is-info { background:#eff6ff; color:#1e40af; }
+    .dbc-note.is-info { background:#FEF4F9; color:#C21766; }
     .dbc-note.is-warn { background:#fffbeb; color:#92400e; border:1px solid #fde68a; }
     .dbc-label { font-size:.8rem; font-weight:700; color:#334155; margin-bottom:6px; display:block; }
     .dbc-amount { position:relative; }

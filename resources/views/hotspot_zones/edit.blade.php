@@ -4,7 +4,7 @@
 @section('page_css')
 <style>
     :root {
-        --hz-primary:   #6777ef; /* Stisla primary */
+        --hz-primary:   #E5267B; /* Stisla primary */
         --hz-primary-d: #5a67d8;
         --hz-accent:    #3abaf4; /* Stisla info */
         --hz-success:   #47c363; /* Stisla success */
@@ -48,19 +48,19 @@
 
     .hz-badge-id {
         display:inline-flex; align-items:center; gap:6px;
-        background:rgba(103,119,239,.08); color:var(--hz-primary);
+        background:rgba(229, 38, 123,.08); color:var(--hz-primary);
         padding:4px 12px; border-radius:20px; font-size:.82rem; font-weight:700; font-family:monospace;
-        border:1px solid rgba(103,119,239,.15);
+        border:1px solid rgba(229, 38, 123,.15);
     }
 
     .hz-back-btn {
         display:inline-flex; align-items:center; gap:7px;
         padding:9px 18px; border-radius:8px;
-        background:rgba(103,119,239,.08); border:1px solid rgba(103,119,239,.15);
+        background:rgba(229, 38, 123,.08); border:1px solid rgba(229, 38, 123,.15);
         color:var(--hz-primary); font-size:.85rem; font-weight:600;
         text-decoration:none; transition:all .18s;
     }
-    .hz-back-btn:hover { background:rgba(103,119,239,.16); color:var(--hz-primary-d); text-decoration: none; }
+    .hz-back-btn:hover { background:rgba(229, 38, 123,.16); color:var(--hz-primary-d); text-decoration: none; }
 
     .hz-form-card {
         background:var(--hz-surface);
@@ -74,7 +74,7 @@
         display:flex; align-items:center; gap:10px;
         padding:16px 28px;
         border-bottom:1px solid var(--hz-border);
-        background:rgba(103,119,239,.03);
+        background:rgba(229, 38, 123,.03);
     }
     .hz-section-dot {
         width:10px; height:10px; border-radius:50%;
@@ -118,8 +118,8 @@
     .hz-input:focus, .hz-select:focus {
         outline:none;
         border-color:var(--hz-primary);
-        box-shadow:0 0 0 3px rgba(103,119,239,.15);
-        background:rgba(103,119,239,.02);
+        box-shadow:0 0 0 3px rgba(229, 38, 123,.15);
+        background:rgba(229, 38, 123,.02);
     }
     .hz-input::placeholder { color:var(--hz-muted); }
     .hz-select { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='%237a828a' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; background-size:12px; padding-right:34px; cursor:pointer; }

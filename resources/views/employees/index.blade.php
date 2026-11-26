@@ -28,7 +28,7 @@
     </div>
 
     <div class="db-kpis">
-        <a href="{{ route('employees.index', ['status' => 'active']) }}" class="db-kpi" style="--db-kpi:#2563eb">
+        <a href="{{ route('employees.index', ['status' => 'active']) }}" class="db-kpi" style="--db-kpi:#E5267B">
             <span class="db-kpi-label"><i class="fas fa-users"></i> Active staff</span>
             <span class="db-kpi-value">{{ $kpi['active'] }}</span>
             <span class="db-kpi-sub">{{ $counts['inactive'] }} inactive</span>

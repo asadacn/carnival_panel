@@ -675,7 +675,7 @@
             icon: 'question',
             showCancelButton: true,
             confirmButtonText: isReturn ? 'Mark as returned' : 'Yes, restore',
-            confirmButtonColor: isReturn ? '#2563eb' : '#059669',
+            confirmButtonColor: isReturn ? '#E5267B' : '#059669',
             reverseButtons: true,
             preConfirm: function () {
                 return isReturn

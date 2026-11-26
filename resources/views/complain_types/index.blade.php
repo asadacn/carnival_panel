@@ -2,7 +2,7 @@
 
 @section('content')
 <div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 cv-band">
         <div>
             <h3 class="mb-1">Complaint Categories</h3>
             <small class="text-muted">Manage ticket complaint types</small>

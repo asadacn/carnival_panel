@@ -221,6 +221,10 @@ class OfficeExpenseController extends Controller
                 return '<a href="' . route('office-expenses.receipt', $expense) . '" class="expense-receipt-link" target="_blank" rel="noopener"><i class="fas fa-paperclip"></i> Receipt</a>';
             })
             ->addColumn('action', function ($expense) {
+                // office staff may only add expenses (config/roles.php): no view / edit / delete buttons for them
+                if (!\Illuminate\Support\Facades\Gate::allows('expenses.manage')) {
+                    return '<span class="text-muted">-</span>';
+                }
                 return '<div class="expense-actions">' .
                     '<a href="' . route('office-expenses.show', $expense) . '" class="expense-action expense-action-view" title="View"><i class="fas fa-eye"></i></a>' .
                     '<a href="' . route('office-expenses.edit', $expense) . '" class="expense-action expense-action-edit" title="Edit"><i class="fas fa-edit"></i></a>' .

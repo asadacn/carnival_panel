@@ -1,8 +1,8 @@
 <style>
         :root {
             --crm-navy:   #1e293b;
-            --crm-blue:   #2563eb;
-            --crm-indigo: #4f46e5;
+            --crm-blue:   #E5267B;
+            --crm-indigo: #C21766;
             --crm-success:#10b981;
             --crm-warning:#f59e0b;
             --crm-danger: #ef4444;
@@ -30,10 +30,10 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);
+            background: linear-gradient(135deg, #C21766 0%, #E5267B 100%);
             color: #fff;
             font-size: 1rem;
-            box-shadow: 0 4px 12px rgba(79,70,229,.25);
+            box-shadow: 0 4px 12px rgba(194, 23, 102,.25);
         }
         .page-subtitle {
             color: var(--crm-muted);
@@ -82,7 +82,7 @@
             gap: 14px;
             position: relative;
         }
-        .pro-modal-header-info    { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); }
+        .pro-modal-header-info    { background: linear-gradient(135deg, #F0478F 0%, #E5267B 100%); }
         .pro-modal-header-warning { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
         .pro-modal-icon {
             width: 42px; height: 42px;
@@ -139,7 +139,7 @@
         }
         .pro-form-control:focus {
             border-color: var(--crm-blue);
-            box-shadow: 0 0 0 3px rgba(37,99,235,.12);
+            box-shadow: 0 0 0 3px rgba(229, 38, 123,.12);
             outline: none;
         }
         .pro-form-control[readonly] {
@@ -175,7 +175,7 @@
             font-weight: 600;
             transition: all .15s ease;
         }
-        .btn-pro-info    { background: linear-gradient(135deg,#3b82f6,#2563eb); box-shadow: 0 4px 10px rgba(37,99,235,.25); }
+        .btn-pro-info    { background: linear-gradient(135deg,#F0478F,#E5267B); box-shadow: 0 4px 10px rgba(229, 38, 123,.25); }
         .btn-pro-warning { background: linear-gradient(135deg,#f59e0b,#d97706); box-shadow: 0 4px 10px rgba(245,158,11,.25); }
         .btn-pro-info:hover, .btn-pro-warning:hover { transform: translateY(-1px); }
 
@@ -245,7 +245,7 @@
             transition: filter .12s;
         }
         .cx-pill:hover { filter: brightness(.96); }
-        .cx-pill:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+        .cx-pill:focus-visible { outline: 2px solid #E5267B; outline-offset: 2px; }
         .cx-pill-pen { font-size: .6rem; opacity: .35; margin-left: 1px; }
         .cx-pill:hover .cx-pill-pen { opacity: .8; }
         .cx-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -279,7 +279,7 @@
             transition: background .12s, color .12s, border-color .12s;
         }
         .cx-btn:hover { background: #f1f5f9; color: #0f172a; }
-        .cx-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+        .cx-btn:focus-visible { outline: 2px solid #E5267B; outline-offset: 2px; }
         .cx-btn-ok    { color: #047857; border-color: #a7f3d0; background: #ecfdf5; }
         .cx-btn-ok:hover { background: #d1fae5; color: #065f46; }
         .cx-btn-undo  { color: #b45309; border-color: #fde68a; background: #fffbeb; }
@@ -301,7 +301,7 @@
         .cl-actions .cx-restore:hover { background: #d1fae5; color: #065f46; }
 
         /* floating bar buttons */
-        .cx-selbtn-cable   { background: linear-gradient(135deg, #2563eb, #3b82f6); }
+        .cx-selbtn-cable   { background: linear-gradient(135deg, #E5267B, #F0478F); }
         .cx-selbtn-onu     { background: linear-gradient(135deg, #7c3aed, #8b5cf6); }
         .cx-selbtn-restore { background: linear-gradient(135deg, #059669, #10b981); }
         .cx-short { display: none; }

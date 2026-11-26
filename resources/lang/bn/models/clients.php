@@ -11,6 +11,7 @@ return array (
     'secondary_contact' => 'দ্বিতীয় যোগাযোগ',
     'address' => 'ঠিকানা',
     'package' => 'প্যাকেজ',
+    'isp' => 'আইএসপি',
     'expiration' => 'বৈধতা',
     'username' => 'গ্রাহক আইডি',
     'password' => 'পাসওয়ার্ড',

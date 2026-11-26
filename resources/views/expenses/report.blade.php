@@ -44,7 +44,7 @@
     }
 
     .btn-create {
-        background: linear-gradient(135deg, #6366f1, #4f46e5);
+        background: linear-gradient(135deg, #E5267B, #C21766);
         color: #fff;
         padding: 0.55rem 1.1rem;
         border-radius: 10px;
@@ -52,7 +52,7 @@
         font-weight: 600;
         font-size: 0.85rem;
         transition: all 0.3s ease;
-        box-shadow: 0 4px 12px -4px rgba(99, 102, 241, 0.35);
+        box-shadow: 0 4px 12px -4px rgba(229, 38, 123, 0.35);
         display: flex;
         align-items: center;
         gap: 0.4rem;
@@ -61,7 +61,7 @@
 
     .btn-create:hover {
         transform: translateY(-2px);
-        box-shadow: 0 8px 20px -4px rgba(99, 102, 241, 0.45);
+        box-shadow: 0 8px 20px -4px rgba(229, 38, 123, 0.45);
         color: #fff;
     }
 
@@ -137,7 +137,7 @@
     }
 
     .card-title i {
-        color: #6366f1;
+        color: #E5267B;
         font-size: 1rem;
     }
 
@@ -203,7 +203,7 @@
         white-space: nowrap;
     }
 
-    .kpi-accent-1 .kpi-icon { background: rgba(99, 102, 241, 0.12); color: #6366f1; }
+    .kpi-accent-1 .kpi-icon { background: rgba(229, 38, 123, 0.12); color: #E5267B; }
     .kpi-accent-2 .kpi-icon { background: rgba(16, 185, 129, 0.12); color: #10b981; }
     .kpi-accent-3 .kpi-icon { background: rgba(245, 158, 11, 0.12); color: #f59e0b; }
     .kpi-accent-4 .kpi-icon { background: rgba(139, 92, 246, 0.12); color: #8b5cf6; }
@@ -220,8 +220,8 @@
 
     .filter-form .form-control:focus,
     .filter-form .form-select:focus {
-        border-color: #6366f1;
-        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+        border-color: #E5267B;
+        box-shadow: 0 0 0 3px rgba(229, 38, 123, 0.12);
     }
 
     .filter-form label {
@@ -232,7 +232,7 @@
     }
 
     .btn-filter {
-        background: linear-gradient(135deg, #6366f1, #4f46e5);
+        background: linear-gradient(135deg, #E5267B, #C21766);
         color: #fff;
         border: none;
         border-radius: 8px;
@@ -240,12 +240,12 @@
         font-weight: 600;
         font-size: 0.8rem;
         transition: all 0.3s ease;
-        box-shadow: 0 4px 10px -3px rgba(99, 102, 241, 0.3);
+        box-shadow: 0 4px 10px -3px rgba(229, 38, 123, 0.3);
     }
 
     .btn-filter:hover {
         transform: translateY(-1px);
-        box-shadow: 0 6px 14px -3px rgba(99, 102, 241, 0.4);
+        box-shadow: 0 6px 14px -3px rgba(229, 38, 123, 0.4);
         color: #fff;
     }
 
@@ -312,23 +312,23 @@
         white-space: nowrap;
     }
 
-    .category-office_rent { background: rgba(99, 102, 241, 0.1); color: #4338ca; }
+    .category-office_rent { background: rgba(229, 38, 123, 0.1); color: #A3125A; }
     .category-electricity { background: rgba(245, 158, 11, 0.1); color: #92400e; }
-    .category-internet { background: rgba(59, 130, 246, 0.1); color: #1e40af; }
+    .category-internet { background: rgba(229, 38, 123, 0.1); color: #C21766; }
     .category-salary { background: rgba(16, 185, 129, 0.1); color: #166534; }
     .category-equipment { background: rgba(244, 63, 94, 0.1); color: #9d174d; }
     .category-maintenance { background: rgba(245, 158, 11, 0.1); color: #b45309; }
-    .category-transport { background: rgba(99, 102, 241, 0.1); color: #3730a3; }
+    .category-transport { background: rgba(229, 38, 123, 0.1); color: #A3125A; }
     .category-food { background: rgba(245, 158, 11, 0.1); color: #b45309; }
     .category-marketing { background: rgba(139, 92, 246, 0.1); color: #6b21a8; }
-    .category-software { background: rgba(59, 130, 246, 0.1); color: #1e40af; }
+    .category-software { background: rgba(229, 38, 123, 0.1); color: #C21766; }
     .category-bank_charge { background: rgba(239, 68, 68, 0.1); color: #991b1b; }
     .category-other { background: rgba(100, 116, 139, 0.1); color: #475569; }
 
     .method-cash { background: rgba(245, 158, 11, 0.1); color: #92400e; }
     .method-bkash { background: rgba(16, 185, 129, 0.1); color: #166534; }
     .method-nagad { background: rgba(239, 68, 68, 0.1); color: #991b1b; }
-    .method-bank { background: rgba(59, 130, 246, 0.1); color: #1e40af; }
+    .method-bank { background: rgba(229, 38, 123, 0.1); color: #C21766; }
     .method-card { background: rgba(139, 92, 246, 0.1); color: #6b21a8; }
     .method-other { background: rgba(100, 116, 139, 0.1); color: #475569; }
 
@@ -367,7 +367,7 @@
     }
 
     .buttons-excel { background: #10b981 !important; color: white !important; }
-    .buttons-csv { background: #3b82f6 !important; color: white !important; }
+    .buttons-csv { background: #F0478F !important; color: white !important; }
     .buttons-pdf { background: #f43f5e !important; color: white !important; }
     .buttons-print { background: #64748b !important; color: white !important; }
 
@@ -438,9 +438,9 @@
     <div class="container-fluid">
 
         {{-- Header --}}
-        <div class="report-header">
+        <div class="report-header cv-band">
             <div>
-                <h1><i data-lucide="bar-chart-3" style="width:26px;height:26px;color:#6366f1;"></i> Expense Report</h1>
+                <h1><i data-lucide="bar-chart-3" style="width:26px;height:26px;color:#E5267B;"></i> Expense Report</h1>
                 <p>Manage, analyze and export daily office expenses with visual insights.</p>
             </div>
             <div class="header-actions">
@@ -491,7 +491,7 @@
             <div class="card-header">
                 <h5 class="card-title"><i data-lucide="trending-up"></i> Monthly Expense Trend ({{ now()->year }})</h5>
                 <span class="db-stat-pill">
-                    <i data-lucide="trending-up" style="width:14px;height:14px;color:#6366f1;"></i>
+                    <i data-lucide="trending-up" style="width:14px;height:14px;color:#E5267B;"></i>
                     Total: {{ isp_setting('currency_symbol', '৳') }} {{ number_format($stats['month'], 2) }}
                 </span>
             </div>
@@ -619,8 +619,8 @@ $(document).ready(function() {
         var monthlyData = @json($monthlyExpenses->pluck('total'));
         var ctx = monthlyCtx.getContext('2d');
         var gradient = ctx.createLinearGradient(0, 0, 0, 300);
-        gradient.addColorStop(0, 'rgba(99, 102, 241, 0.30)');
-        gradient.addColorStop(1, 'rgba(99, 102, 241, 0.00)');
+        gradient.addColorStop(0, 'rgba(229, 38, 123, 0.30)');
+        gradient.addColorStop(1, 'rgba(229, 38, 123, 0.00)');
 
         new Chart(ctx, {
             type: 'line',
@@ -629,12 +629,12 @@ $(document).ready(function() {
                 datasets: [{
                     label: 'Expense (৳)',
                     data: monthlyData,
-                    borderColor: '#6366f1',
+                    borderColor: '#E5267B',
                     backgroundColor: gradient,
                     borderWidth: 2.5,
                     tension: 0.4,
                     fill: true,
-                    pointBackgroundColor: '#6366f1',
+                    pointBackgroundColor: '#E5267B',
                     pointBorderColor: '#fff',
                     pointBorderWidth: 2,
                     pointRadius: 5,
@@ -683,7 +683,7 @@ $(document).ready(function() {
     if (pieCtx) {
         var catLabels = @json($categoryBreakdown->pluck('category')->map(function($c) { return \App\Models\OfficeExpense::CATEGORIES[$c] ?? $c; }));
         var catData = @json($categoryBreakdown->pluck('total'));
-        var catColors = ['#6366f1', '#3b82f6', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#64748b', '#94a3b8'];
+        var catColors = ['#E5267B', '#F0478F', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#64748b', '#94a3b8'];
 
         new Chart(pieCtx, {
             type: 'doughnut',
@@ -732,7 +732,7 @@ $(document).ready(function() {
     if (payCtx) {
         var payLabels = @json($paymentBreakdown->pluck('payment_method')->map(function($m) { return \App\Models\OfficeExpense::PAYMENT_METHODS[$m] ?? $m; }));
         var payData = @json($paymentBreakdown->pluck('total'));
-        var payColors = ['#f59e0b', '#10b981', '#ef4444', '#3b82f6', '#8b5cf6', '#64748b'];
+        var payColors = ['#f59e0b', '#10b981', '#ef4444', '#F0478F', '#8b5cf6', '#64748b'];
 
         new Chart(payCtx, {
             type: 'doughnut',

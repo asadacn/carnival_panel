@@ -58,30 +58,43 @@
                 <div class="dropdown-menu dropdown-menu-end border-0 navbar-dropdown quick-actions-menu">
                     <div class="dropdown-header fw-bold text-muted small text-uppercase">{{ __('messages.quick_actions') }}</div>
                     <div class="quick-actions-grid">
+                        {{-- only what the user's role may open (config/roles.php) --}}
+                        @can('clients.manage')
                         <a class="dropdown-item" href="{{ route('clients.create') }}">
-                            <span class="qa-icon" style="background:rgba(99,102,241,.12);color:#4f46e5"><i class="fas fa-user-plus"></i></span>
+                            <span class="qa-icon" style="background:rgba(229,38,123,.12);color:#C21766"><i class="fas fa-user-plus"></i></span>
                             {{ __('messages.qa_new_client') }}
                         </a>
+                        @endcan
+                        @can('billing.collect')
                         <a class="dropdown-item" href="{{ route('due-bills.index') }}">
                             <span class="qa-icon" style="background:rgba(16,185,129,.12);color:#059669"><i class="fas fa-hand-holding-usd"></i></span>
                             {{ __('messages.qa_collect_bill') }}
                         </a>
+                        @endcan
+                        @can('billing.manage')
                         <a class="dropdown-item" href="{{ route('due-bills.generate') }}">
                             <span class="qa-icon" style="background:rgba(245,158,11,.14);color:#b45309"><i class="fas fa-file-invoice-dollar"></i></span>
                             {{ __('messages.qa_monthly_bills') }}
                         </a>
+                        @endcan
+                        @can('tickets.handle')
                         <a class="dropdown-item" href="{{ route('tickets.live') }}">
                             <span class="qa-icon" style="background:rgba(239,68,68,.12);color:#dc2626"><i class="fas fa-ticket-alt"></i></span>
                             {{ __('messages.qa_tickets') }}
                         </a>
+                        @endcan
+                        @can('sms.bulk')
                         <a class="dropdown-item" href="{{ route('create_bulk_sms') }}">
-                            <span class="qa-icon" style="background:rgba(59,130,246,.12);color:#2563eb"><i class="fas fa-sms"></i></span>
+                            <span class="qa-icon" style="background:rgba(30,111,217,.12);color:#1E6FD9"><i class="fas fa-sms"></i></span>
                             {{ __('messages.qa_send_sms') }}
                         </a>
+                        @endcan
+                        @can('expenses.add')
                         <a class="dropdown-item" href="{{ route('office-expenses.index') }}">
-                            <span class="qa-icon" style="background:rgba(139,92,246,.12);color:#7c3aed"><i class="fas fa-receipt"></i></span>
+                            <span class="qa-icon" style="background:rgba(19,34,79,.10);color:#13224F"><i class="fas fa-receipt"></i></span>
                             {{ __('messages.qa_expenses') }}
                         </a>
+                        @endcan
                     </div>
                 </div>
             </div>
@@ -134,11 +147,10 @@
                         </div>
                     </div>
 
-                    <a class="dropdown-item has-icon edit-profile" href="#" data-id="{{ $authUser->id }}">
+                    <a class="dropdown-item has-icon" href="{{ route('profile.show') }}">
                         <i class="fa fa-user text-muted"></i> {{ __('messages.edit_profile') }}
                     </a>
-                    <a class="dropdown-item has-icon" data-toggle="modal"
-                        data-target="#changePasswordModal" href="#" data-id="{{ $authUser->id }}">
+                    <a class="dropdown-item has-icon" href="{{ route('profile.show') }}#password">
                         <i class="fa fa-lock text-muted"></i> {{ __('messages.change_password') }}
                     </a>
                     <div class="dropdown-divider my-2"></div>

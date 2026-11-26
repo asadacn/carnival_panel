@@ -11,7 +11,7 @@
     .rp-ranges { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
     .rp-range-inputs { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
     .rp-range-inputs input { height:40px; border-radius:10px; border:1.5px solid #cbd5e1; padding:0 10px; font-size:.86rem; background:#fff; }
-    .rp-range-inputs input:focus { border-color:var(--db-blue); box-shadow:0 0 0 4px rgba(37,99,235,.14); outline:none; }
+    .rp-range-inputs input:focus { border-color:var(--db-blue); box-shadow:0 0 0 4px rgba(229, 38, 123,.14); outline:none; }
     .rp-range-inputs span { color:var(--db-muted); font-size:.85rem; }
     @media (max-width: 575px) { .rp-range-inputs { width:100%; flex-wrap:nowrap; } .rp-range-inputs input { flex:1 1 0; min-width:0; } }
     .rp-row { display:flex; gap:10px 16px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
@@ -35,7 +35,7 @@
     table.rp-months td { padding:9px 12px; border-top:1px solid #f1f5f9; text-align:right; white-space:nowrap; }
     table.rp-months tbody tr { cursor:pointer; }
     table.rp-months tbody tr:hover td { background:#f8fbff; }
-    table.rp-months tbody tr.is-on td { background:#eff6ff; }
+    table.rp-months tbody tr.is-on td { background:#FEF4F9; }
     table.rp-months tfoot td { font-weight:800; background:var(--db-soft); border-top:2px solid var(--db-line); }
     .rp-month { font-weight:700; color:var(--db-ink); }
     .rp-due { color:var(--db-red); font-weight:700; }
@@ -73,8 +73,8 @@
     .rp-isp b { display:block; font-size:.9rem; color:var(--db-ink); text-transform:capitalize; }
     .rp-isp span { display:block; font-size:.76rem; color:var(--db-muted); }
 
-    .rp-token { display:inline-flex; align-items:center; gap:6px; background:#eef2ff; color:#3730a3; border-radius:99px; padding:3px 6px 3px 10px; font-size:.8rem; font-weight:600; }
-    .rp-page .rp-token button { border:0; background:rgba(55,48,163,.12); color:#3730a3; width:18px; height:18px; border-radius:50%; font-size:.65rem; display:inline-flex; align-items:center; justify-content:center; padding:0; transform:none; }
+    .rp-token { display:inline-flex; align-items:center; gap:6px; background:#FEF4F9; color:#A3125A; border-radius:99px; padding:3px 6px 3px 10px; font-size:.8rem; font-weight:600; }
+    .rp-page .rp-token button { border:0; background:rgba(55,48,163,.12); color:#A3125A; width:18px; height:18px; border-radius:50%; font-size:.65rem; display:inline-flex; align-items:center; justify-content:center; padding:0; transform:none; }
     .rp-empty { padding:24px 16px; text-align:center; color:var(--db-muted); font-size:.88rem; }
     .rp-col-due { width:110px; }
     /* cards: the report table has no checkbox column */
@@ -148,7 +148,7 @@
         </div>
         <div class="db-chips" id="db-chips" aria-label="Bill status">
             <button type="button" class="db-chip" data-status="all">All bills <span class="db-chip-n" data-count="all">·</span></button>
-            <button type="button" class="db-chip" data-status="open"><span class="db-chip-dot" style="background:#2563eb"></span> To collect <span class="db-chip-n" data-count="open">·</span></button>
+            <button type="button" class="db-chip" data-status="open"><span class="db-chip-dot" style="background:#E5267B"></span> To collect <span class="db-chip-n" data-count="open">·</span></button>
             <button type="button" class="db-chip" data-status="overdue"><span class="db-chip-dot" style="background:#dc2626"></span> Overdue <span class="db-chip-n" data-count="overdue">·</span></button>
             <button type="button" class="db-chip" data-status="unpaid"><span class="db-chip-dot" style="background:#f87171"></span> Nothing paid <span class="db-chip-n" data-count="unpaid">·</span></button>
             <button type="button" class="db-chip" data-status="partial"><span class="db-chip-dot" style="background:#f59e0b"></span> Partly paid <span class="db-chip-n" data-count="partial">·</span></button>
@@ -162,7 +162,7 @@
     </div>
 
     <div class="db-kpis">
-        <div class="db-kpi" style="--db-kpi:#2563eb; cursor:default">
+        <div class="db-kpi" style="--db-kpi:#E5267B; cursor:default">
             <span class="db-kpi-label"><i class="fas fa-file-invoice"></i> Billed</span>
             <span class="db-kpi-value" id="kpi-billed">—</span>
             <span class="db-kpi-sub" id="kpi-billed-sub">&nbsp;</span>

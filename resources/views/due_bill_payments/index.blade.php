@@ -22,8 +22,8 @@
     .amount { font-weight: 600; color: #10b981; }
     .method-badge { display: inline-block; padding: 0.4rem 0.9rem; border-radius: 6px; font-size: 0.8rem; font-weight: 500; }
     .action-btn { padding: 0.5rem 0.9rem; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem; transition: all 0.2s ease; font-weight: 500; text-decoration: none; }
-    .btn-view { background: #dbeafe; color: #1e40af; }
-    .btn-view:hover { background: #bfdbfe; }
+    .btn-view { background: #FDECF4; color: #C21766; }
+    .btn-view:hover { background: #F8C6DD; }
     .btn-delete { background: #fee2e2; color: #991b1b; }
     .btn-delete:hover { background: #fecaca; }
     .status-badge { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
@@ -39,12 +39,12 @@
     .client-name { font-weight: 600; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .client-meta { font-size: 12px; color: #6b7280; margin-top: 2px; }
     .metric-card { background: #ffffff; border: 1px solid #e9ecef; border-radius: 14px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; min-height: 108px; color: #1f2937; transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease; position: relative; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
-    .metric-card:hover { transform: translateY(-3px); box-shadow: 0 14px 26px -8px rgba(0,0,0,.14); border-color: var(--metric-accent, #6366f1); }
-    .metric-card::after { content: ''; position: absolute; top: -30%; right: -20%; width: 120px; height: 120px; border-radius: 50%; background: var(--metric-soft, rgba(99,102,241,.06)); filter: blur(12px); pointer-events: none; }
+    .metric-card:hover { transform: translateY(-3px); box-shadow: 0 14px 26px -8px rgba(0,0,0,.14); border-color: var(--metric-accent, #E5267B); }
+    .metric-card::after { content: ''; position: absolute; top: -30%; right: -20%; width: 120px; height: 120px; border-radius: 50%; background: var(--metric-soft, rgba(229, 38, 123,.06)); filter: blur(12px); pointer-events: none; }
     .metric-content { flex: 1; min-width: 0; position: relative; z-index: 1; }
     .metric-content h6 { font-weight: 700; font-size: 0.73rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.96; margin-bottom: 0.45rem; }
     .metric-content h3 { font-weight: 800; font-size: 1.45rem; line-height: 1.2; margin: 0; color: #111827; white-space: nowrap; }
-    .metric-icon { width: 44px; height: 44px; border-radius: 12px; background: var(--metric-soft, rgba(99,102,241,.08)); display: flex; align-items: center; justify-content: center; color: var(--metric-accent, #6366f1); position: relative; z-index: 1; flex-shrink: 0; }
+    .metric-icon { width: 44px; height: 44px; border-radius: 12px; background: var(--metric-soft, rgba(229, 38, 123,.08)); display: flex; align-items: center; justify-content: center; color: var(--metric-accent, #E5267B); position: relative; z-index: 1; flex-shrink: 0; }
     .filter-card { background: white; border-radius: 1rem; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
     .dt-action-btns { display: flex; gap: 0.4rem; flex-wrap: wrap; }
     .transaction-id { font-family: 'Courier New', monospace; font-weight: 600; font-size: 0.85rem; color: #4b5563; }
@@ -56,12 +56,14 @@
 @section('content')
 <div class="payments-container">
     <div class="container-lg">
-        <div class="payments-header">
+        <div class="payments-header cv-band">
             <h1><i data-lucide="wallet" style="width:24px;height:24px;color:#10b981;"></i> Payments</h1>
             <div class="header-actions">
+                @can('reports.view')
                 <a href="{{ route('due-bill-payments.report') }}" class="btn btn-outline-primary d-flex align-items-center gap-2" style="border-radius: 8px; font-weight: 600; text-decoration: none; padding: 0.45rem 0.9rem;">
                     <i data-lucide="bar-chart-3" style="width:16px;height:16px;"></i> Report
                 </a>
+                @endcan
                 <a href="{{ route('due-bill-payments.create') }}" class="btn-create">
                     <i data-lucide="plus" style="width:16px;height:16px;"></i> Add
                 </a>
@@ -81,7 +83,7 @@
                 </div>
             </div>
             <div class="col-sm-6 col-xl-3">
-                <div class="metric-card" style="--metric-accent:#3b82f6; --metric-soft:rgba(59,130,246,.10);">
+                <div class="metric-card" style="--metric-accent:#F0478F; --metric-soft:rgba(229, 38, 123,.10);">
                     <div class="metric-content">
                         <h6>This Month</h6>
                         <h3>৳ {{ number_format($monthCollections ?? 0, 0) }}</h3>
@@ -218,7 +220,7 @@
                 { data: 'client_name', name: 'client_name', render: function(data, type, row) {
                     return `
                         <div class="client-cell">
-                            <div class="client-avatar" style="background: #dbeafe; color: #1e40af;">
+                            <div class="client-avatar" style="background: #FDECF4; color: #C21766;">
                                 ${data ? data.charAt(0).toUpperCase() : '?'}
                             </div>
                             <div class="client-info">
@@ -246,7 +248,7 @@
                     return `
                         <div class="dt-action-btns">
                             <a href="/due-bill-payments/${row.id}" class="action-btn btn-view" title="View Details"><i data-lucide="eye" style="width:16px;height:16px;"></i></a>
-                            <a href="/due-bill-payments/${row.id}/invoice" class="action-btn" title="Print Invoice" style="background:#eff6ff;color:#2563eb;"><i data-lucide="printer" style="width:16px;height:16px;"></i></a>
+                            <a href="/due-bill-payments/${row.id}/invoice" class="action-btn" title="Print Invoice" style="background:#FEF4F9;color:#E5267B;"><i data-lucide="printer" style="width:16px;height:16px;"></i></a>
                             <button class="action-btn btn-edit" onclick="editPayment(${row.id})" title="Edit"><i data-lucide="edit-2" style="width:16px;height:16px;"></i></button>
                             <button class="action-btn btn-delete" onclick="deletePayment(${row.id})" title="Delete"><i data-lucide="trash-2" style="width:16px;height:16px;"></i></button>
                         </div>

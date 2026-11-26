@@ -2,8 +2,8 @@
 @php
     $latest = $client->latestComment;
     $types  = [
-        'note'    => ['bg' => '#e0e7ff', 'color' => '#3730a3', 'icon' => '📝'],
-        'info'    => ['bg' => '#dbeafe', 'color' => '#1d4ed8', 'icon' => 'ℹ️'],
+        'note'    => ['bg' => '#FDECF4', 'color' => '#A3125A', 'icon' => '📝'],
+        'info'    => ['bg' => '#FDECF4', 'color' => '#C21766', 'icon' => 'ℹ️'],
         'success' => ['bg' => '#d1fae5', 'color' => '#065f46', 'icon' => '✅'],
         'alert'   => ['bg' => '#fee2e2', 'color' => '#991b1b', 'icon' => '⚠️'],
     ];

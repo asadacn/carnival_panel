@@ -93,9 +93,9 @@
     }
 
     .form-control:focus, .form-select:focus {
-        border-color: #3b82f6;
+        border-color: #F0478F;
         background-color: #fff;
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        box-shadow: 0 0 0 3px rgba(229, 38, 123, 0.1);
         outline: none;
     }
 
@@ -192,14 +192,14 @@
     }
 
     .form-actions .btn-primary {
-        background: linear-gradient(135deg, #3b82f6, #2563eb);
+        background: linear-gradient(135deg, #F0478F, #E5267B);
         color: white;
-        box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.3);
+        box-shadow: 0 4px 6px -1px rgba(229, 38, 123, 0.3);
     }
 
     .form-actions .btn-primary:hover {
         transform: translateY(-2px);
-        box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.4);
+        box-shadow: 0 10px 15px -3px rgba(229, 38, 123, 0.4);
         color: white;
     }
 
@@ -247,8 +247,8 @@
 @section('content')
 <div class="expense-form-container">
     <div class="expense-form-wrapper">
-        <div class="expense-form-header">
-            <h1><i class="fas fa-file-invoice-dollar" style="color: #3b82f6;"></i> Add Daily Expense</h1>
+        <div class="expense-form-header cv-band">
+            <h1><i class="fas fa-file-invoice-dollar" style="color: #F0478F;"></i> Add Daily Expense</h1>
             <a href="{{ route('office-expenses.index') }}" class="btn btn-secondary">
                 <i class="fas fa-arrow-left"></i> Back
             </a>

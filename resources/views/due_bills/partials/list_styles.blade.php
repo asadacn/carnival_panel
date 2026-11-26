@@ -2,7 +2,7 @@
      global .btn rules and style.css's ".table-responsive table {min-width:800px}" would otherwise win. --}}
 <style>
     .db-page { --db-ink:#0f172a; --db-muted:#64748b; --db-line:#e2e8f0; --db-soft:#f8fafc;
-               --db-blue:#2563eb; --db-green:#059669; --db-red:#dc2626; --db-amber:#b45309; }
+               --db-blue:#E5267B; --db-green:#059669; --db-red:#dc2626; --db-amber:#b45309; }
 
     /* Header */
     .db-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px 16px; flex-wrap:wrap; margin-bottom:18px; }
@@ -16,8 +16,8 @@
         background:#fff; color:#334155; transition:background .15s, border-color .15s, box-shadow .15s; transform:none;
     }
     .db-page a.db-hbtn:hover { background:var(--db-soft); border-color:#cbd5e1; color:var(--db-ink); }
-    .db-page a.db-hbtn.is-primary { background:var(--db-blue); border-color:var(--db-blue); color:#fff; box-shadow:0 4px 10px -4px rgba(37,99,235,.6); }
-    .db-page a.db-hbtn.is-primary:hover { background:#1d4ed8; }
+    .db-page a.db-hbtn.is-primary { background:var(--db-blue); border-color:var(--db-blue); color:#fff; box-shadow:0 4px 10px -4px rgba(229, 38, 123,.6); }
+    .db-page a.db-hbtn.is-primary:hover { background:#C21766; }
     .db-page a.db-hbtn.is-accent { background:#ecfdf5; border-color:#a7f3d0; color:#047857; }
     .db-page a.db-hbtn.is-accent:hover { background:#d1fae5; }
 
@@ -30,7 +30,7 @@
               display:flex; flex-direction:column; gap:4px; cursor:pointer; position:relative; transition:border-color .15s, box-shadow .15s;
               color:inherit; text-decoration:none; }
     .db-kpi:hover { border-color:#cbd5e1; box-shadow:0 8px 20px -12px rgba(15,23,42,.35); color:inherit; }
-    .db-kpi.is-active { border-color:var(--db-kpi, var(--db-blue)); box-shadow:0 0 0 3px color-mix(in srgb, var(--db-kpi, #2563eb) 18%, transparent); }
+    .db-kpi.is-active { border-color:var(--db-kpi, var(--db-blue)); box-shadow:0 0 0 3px color-mix(in srgb, var(--db-kpi, #E5267B) 18%, transparent); }
     .db-kpi-label { font-size:.72rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--db-muted); display:flex; align-items:center; gap:7px; }
     .db-kpi-label i { color:var(--db-kpi, var(--db-blue)); }
     .db-kpi-value { font-size:1.5rem; font-weight:800; color:var(--db-ink); line-height:1.2; font-variant-numeric:tabular-nums; }
@@ -44,15 +44,15 @@
     .db-search { position:relative; flex:1 1 300px; min-width:0; }
     .db-search input { height:44px; width:100%; border-radius:12px; border:1.5px solid #cbd5e1; background:var(--db-soft);
                        padding:0 40px 0 42px; font-size:.92rem; outline:none; transition:border-color .15s, box-shadow .15s, background .15s; }
-    .db-search input:focus { background:#fff; border-color:var(--db-blue); box-shadow:0 0 0 4px rgba(37,99,235,.14); }
+    .db-search input:focus { background:#fff; border-color:var(--db-blue); box-shadow:0 0 0 4px rgba(229, 38, 123,.14); }
     .db-search > i { position:absolute; left:15px; top:50%; transform:translateY(-50%); color:var(--db-blue); pointer-events:none; }
     .db-search-clear { position:absolute; right:8px; top:50%; transform:translateY(-50%); border:0; background:transparent; color:#94a3b8; padding:6px; border-radius:50%; line-height:1; }
     .db-search-clear:hover { color:#475569; }
     .db-select { position:relative; flex:0 0 auto; }
     .db-select > i { position:absolute; left:13px; top:50%; transform:translateY(-50%); color:var(--db-muted); pointer-events:none; font-size:.85rem; }
     .db-select select { height:44px; border-radius:12px; border:1.5px solid #cbd5e1; padding:0 34px 0 36px; font-size:.88rem; background-color:#fff; min-width:170px; }
-    .db-select select:focus { border-color:var(--db-blue); box-shadow:0 0 0 4px rgba(37,99,235,.14); outline:none; }
-    .db-select select.is-set { border-color:var(--db-blue); background-color:#eff6ff; color:#1e40af; font-weight:600; }
+    .db-select select:focus { border-color:var(--db-blue); box-shadow:0 0 0 4px rgba(229, 38, 123,.14); outline:none; }
+    .db-select select.is-set { border-color:var(--db-blue); background-color:#FEF4F9; color:#C21766; font-weight:600; }
     @media (max-width: 767px) { .db-select { flex:1 1 45%; } .db-select select { width:100%; min-width:0; } }
 
     .db-chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:12px; }
@@ -80,7 +80,7 @@
     table.db-table thead th::before, table.db-table thead th::after { display:none !important; }
     table.db-table tbody td { padding:12px !important; border-top:1px solid #f1f5f9; vertical-align:middle; color:#334155; font-size:.9rem; box-sizing:border-box; }
     table.db-table tbody tr:hover td { background:#fbfdff; }
-    table.db-table tbody tr.is-selected td { background:#eff6ff; }
+    table.db-table tbody tr.is-selected td { background:#FEF4F9; }
     table.db-table tbody tr.is-flash td { animation:dbFlash 1.6s ease-out; }
     @keyframes dbFlash { from { background:#dcfce7; } to { background:transparent; } }
     table.db-table th, table.db-table td { box-sizing:border-box; }
@@ -92,7 +92,7 @@
 
     .db-client { display:flex; gap:10px; align-items:center; min-width:0; }
     .db-avatar { width:36px; height:36px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center;
-                 font-weight:700; font-size:.9rem; background:#e0e7ff; color:#3730a3; }
+                 font-weight:700; font-size:.9rem; background:#FDECF4; color:#A3125A; }
     .db-avatar.is-inactive { background:#fee2e2; color:#991b1b; }
     .db-client-body { min-width:0; }
     .db-client-name { font-weight:700; color:var(--db-ink); text-decoration:none; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

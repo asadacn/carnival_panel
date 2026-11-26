@@ -4,7 +4,7 @@
 @endsection
 @section('content')
     <section class="section">
-        <div class="modern-section-header mb-4 mt-2 shadow-sm">
+        <div class="modern-section-header mb-4 mt-2 shadow-sm cv-band">
             <div class="header-content">
                 <div class="header-icon bg-gradient-info">
                     <i class="fas fa-eye"></i>

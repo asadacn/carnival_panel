@@ -61,15 +61,18 @@ class HomeController extends Controller
         $tomorrow = Carbon::tomorrow('Asia/Dhaka');
 
         // Check for manual refresh request
+        $selectedIspCode = $request->input('isp_code');
+        // one cache entry per ISP filter (a single shared key used to show the
+        // unfiltered numbers for every filter)
+        $cacheKey = 'dashboard_data' . ($selectedIspCode ? ':' . strtolower($selectedIspCode) : '');
+
         if ($request->has('refresh')) {
-            \Illuminate\Support\Facades\Cache::forget('dashboard_data');
+            \Illuminate\Support\Facades\Cache::forget($cacheKey);
             \Illuminate\Support\Facades\Cache::forget('sms_balance');
-            return redirect()->route('dashboard');
+            return redirect()->route('dashboard', array_filter(['isp_code' => $selectedIspCode]));
         }
 
-        $selectedIspCode = $request->input('isp_code');
-
-        $dashboardData = \Illuminate\Support\Facades\Cache::remember('dashboard_data', 600, function () use ($today, $tomorrow, $selectedIspCode) {
+        $dashboardData = \Illuminate\Support\Facades\Cache::remember($cacheKey, 600, function () use ($today, $tomorrow, $selectedIspCode) {
             $clientQuery = Client::query();
             if ($selectedIspCode) {
                 $clientQuery->where('isp_code', $selectedIspCode);

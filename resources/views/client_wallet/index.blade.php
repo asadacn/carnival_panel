@@ -19,7 +19,7 @@
 
 @section('content')
 <section class="section">
-    <div class="section-header">
+    <div class="section-header cv-band">
         <div>
             <h1 class="mb-0"><i class="fas fa-piggy-bank me-2 text-info"></i>Advance &amp; Security Deposit</h1>
             <p class="text-muted small mb-0">অগ্রিম ও জামানত — money held for clients. It is not income until it pays a bill (advance) or is deducted (deposit).</p>

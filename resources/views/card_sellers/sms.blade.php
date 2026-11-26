@@ -6,8 +6,8 @@
 @section('page_css')
 <style>
     :root {
-        --cs-primary: #6777ef;
-        --cs-accent: #3abaf4;
+        --cs-primary: #E5267B;
+        --cs-accent: #1E6FD9;
         --cs-success: #47c363;
         --cs-danger: #fc544b;
         --cs-warning: #ffa426;
@@ -28,7 +28,7 @@
         margin-bottom: 20px;
         display: flex; align-items: center; justify-content: space-between;
         flex-wrap: wrap; gap: 14px;
-        box-shadow: 0 6px 22px rgba(103, 119, 239, 0.25);
+        box-shadow: 0 6px 22px rgba(229, 38, 123, 0.25);
         position: relative; overflow: hidden;
     }
     .cs-hero::before {
@@ -45,7 +45,7 @@
     .cs-btn-outline:hover { background: rgba(255,255,255,.28); color: #fff; }
 
     .cs-card { background: #fff; border: 1px solid var(--cs-border); border-radius: var(--cs-radius); box-shadow: var(--cs-shadow); overflow: hidden; }
-    .cs-card-header { padding: 16px 22px; border-bottom: 1px solid var(--cs-border); background: rgba(103,119,239,.03); }
+    .cs-card-header { padding: 16px 22px; border-bottom: 1px solid var(--cs-border); background: rgba(229, 38, 123,.03); }
     .cs-card-title { font-size: 1rem; font-weight: 700; color: var(--cs-text); margin: 0; }
 
     .cs-mode { display: flex; gap: 12px; }
@@ -54,22 +54,22 @@
         padding: 16px 18px; cursor: pointer; transition: all .2s; background: #fff;
         display: flex; align-items: center; gap: 14px;
     }
-    .cs-mode-card:hover { border-color: rgba(103,119,239,.4); }
-    .cs-mode-card.active { border-color: var(--cs-primary); background: rgba(103,119,239,.05); box-shadow: 0 0 0 3px rgba(103,119,239,.12); }
+    .cs-mode-card:hover { border-color: rgba(229, 38, 123,.4); }
+    .cs-mode-card.active { border-color: var(--cs-primary); background: rgba(229, 38, 123,.05); box-shadow: 0 0 0 3px rgba(229, 38, 123,.12); }
     .cs-mode-radio { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #c3cbe2; flex-shrink: 0; position: relative; transition: border-color .2s; }
     .cs-mode-card.active .cs-mode-radio { border-color: var(--cs-primary); }
     .cs-mode-card.active .cs-mode-radio::after {
         content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--cs-primary);
     }
     .cs-mode-icon { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
-    .cs-mode-icon.indigo { background: rgba(103,119,239,.1); color: var(--cs-primary); }
-    .cs-mode-icon.cyan { background: rgba(58,186,244,.1); color: var(--cs-accent); }
+    .cs-mode-icon.indigo { background: rgba(229, 38, 123,.1); color: var(--cs-primary); }
+    .cs-mode-icon.cyan { background: rgba(30, 111, 217,.1); color: var(--cs-accent); }
     .cs-mode-title { font-weight: 700; color: var(--cs-text); font-size: .95rem; }
     .cs-mode-sub { font-size: .8rem; color: var(--cs-muted); margin-top: 2px; }
 
     .cs-stat-chip {
         display: inline-flex; align-items: center; gap: 8px;
-        background: rgba(103,119,239,.07); border: 1px solid rgba(103,119,239,.18);
+        background: rgba(229, 38, 123,.07); border: 1px solid rgba(229, 38, 123,.18);
         border-radius: 30px; padding: 7px 16px; font-size: .85rem; font-weight: 600; color: var(--cs-primary);
     }
 
@@ -78,7 +78,7 @@
         padding: 14px 16px; font-size: .95rem; width: 100%;
         transition: border-color .2s, box-shadow .2s; resize: vertical;
     }
-    .cs-textarea:focus { border-color: var(--cs-primary); box-shadow: 0 0 0 3px rgba(103,119,239,.15); outline: none; }
+    .cs-textarea:focus { border-color: var(--cs-primary); box-shadow: 0 0 0 3px rgba(229, 38, 123,.15); outline: none; }
 
     .cs-counter-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .cs-badge {
@@ -86,7 +86,7 @@
     }
     .cs-badge.ok { background: rgba(71,195,99,.12); color: var(--cs-success); }
     .cs-badge.warn { background: rgba(255,164,38,.14); color: var(--cs-warning); }
-    .cs-badge.info { background: rgba(58,186,244,.12); color: var(--cs-accent); }
+    .cs-badge.info { background: rgba(30, 111, 217,.12); color: var(--cs-accent); }
 
     .cs-selected-list { max-height: 180px; overflow-y: auto; }
     .cs-selected-item {
@@ -106,7 +106,7 @@
 @section('content')
 <div class="cs-page">
 
-    <div class="cs-hero">
+    <div class="cs-hero cv-band">
         <div class="cs-hero-text">
             <h1><i class="fas fa-paper-plane me-2"></i>@lang('models/cardSellers.singular') SMS</h1>
             <p>Send announcements & offers to card seller contacts</p>
@@ -316,7 +316,7 @@ $(function () {
             html: 'Send <strong>' + stats.messages + ' SMS</strong> (' + stats.encoding + ') to <strong>' + count + ' card seller' + (count > 1 ? 's' : '') + '</strong>?<br><small class="text-muted">' + stats.chars + ' characters · ' + (count * stats.messages) + ' total messages</small>',
             icon: 'question',
             showCancelButton: true,
-            confirmButtonColor: '#6777ef',
+            confirmButtonColor: '#E5267B',
             cancelButtonColor: '#94a3b8',
             confirmButtonText: 'Yes, send it'
         }).then(function (result) {

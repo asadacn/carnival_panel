@@ -8,25 +8,11 @@
 @endsection
 @section('content')
     <section class="section">
-        <div class="section-header">
-            <div class="d-flex align-items-center justify-content-between flex-wrap w-100">
-                <div>
-                    <h1 class="page-title-heading">
-                        <span class="page-title-icon"><i class="fas fa-network-wired"></i></span>
-                        Cable Return Management
-                    </h1>
-                    <p class="page-subtitle">Closed accounts: what still has to come back, what money is held, and who to chase.</p>
-                </div>
-                <div class="section-header-breadcrumb d-flex align-items-center gap-2">
-                    <a href="{{ route('clients.index') }}" class="btn btn-back">
-                        <i class="fas fa-arrow-left"></i><span>Back to Clients</span>
-                    </a>
-                    <button type="button" class="btn btn-refresh" id="btn-refresh-page" title="Refresh">
-                        <i class="fas fa-sync-alt"></i>
-                    </button>
-                </div>
-            </div>
-        </div>
+        <x-cv-hero title="Closed clients" bn="বন্ধ সংযোগ" icon="fa-user-slash"
+                   subtitle="Closed accounts: what still has to come back, what money is held, and who to chase.">
+            <a href="{{ route('clients.index') }}" class="cv-hbtn"><i class="fas fa-arrow-left"></i><span>All clients</span></a>
+            <button type="button" class="cv-hbtn" id="btn-refresh-page" title="Refresh"><i class="fas fa-sync-alt"></i> Refresh</button>
+        </x-cv-hero>
 
         @include('stisla-templates::common.errors')
 
@@ -43,7 +29,7 @@
 
             {{-- The cards are live (they follow every change on this page) and each one is a filter: click it. --}}
             <div class="kpi-band" id="closed-kpis">
-                <div class="db-kpi-card" data-kpi-focus="" style="--kpi-accent:#4f46e5; --kpi-soft:rgba(79,70,229,.12);" title="Show everyone on the closed list">
+                <div class="db-kpi-card" data-kpi-focus="" style="--kpi-accent:#C21766; --kpi-soft:rgba(194, 23, 102,.12);" title="Show everyone on the closed list">
                     <div class="db-kpi-icon" style="background: var(--kpi-soft); color: var(--kpi-accent);"><i class="fas fa-user-slash"></i></div>
                     <div class="db-kpi-body">
                         <span class="db-kpi-label">Closed accounts</span>
@@ -52,7 +38,7 @@
                     </div>
                 </div>
 
-                <div class="db-kpi-card" data-kpi-focus="cable_pending" style="--kpi-accent:#2563eb; --kpi-soft:rgba(37,99,235,.12);" title="Show clients whose cable is still out">
+                <div class="db-kpi-card" data-kpi-focus="cable_pending" style="--kpi-accent:#E5267B; --kpi-soft:rgba(229, 38, 123,.12);" title="Show clients whose cable is still out">
                     <div class="db-kpi-icon" style="background: var(--kpi-soft); color: var(--kpi-accent);"><i class="fas fa-plug"></i></div>
                     <div class="db-kpi-body">
                         <span class="db-kpi-label">Cable collected</span>

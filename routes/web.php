@@ -57,6 +57,11 @@ Auth::routes(['register' => false]);
 
 // role.access checks every route below against config/roles.php
 Route::middleware(['auth', 'role.access'])->group(function () {
+// My profile (every signed-in user)
+Route::get('profile', [App\Http\Controllers\ProfileController::class, 'show'])->name('profile.show');
+Route::put('profile', [App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
+Route::put('profile/password', [App\Http\Controllers\ProfileController::class, 'password'])->name('profile.password');
+
 // Panel users & roles (admin only, see config/roles.php)
 Route::get('users', [App\Http\Controllers\UserController::class, 'index'])->name('users.index');
 Route::post('users', [App\Http\Controllers\UserController::class, 'store'])->name('users.store');
@@ -252,7 +257,7 @@ Route::post('isp-settings/{id}', [App\Http\Controllers\IspSettingController::cla
 Route::post('isp-settings/{id}/default', [App\Http\Controllers\IspSettingController::class, 'setDefault'])->name('isp-settings.default');
 Route::delete('isp-settings/{id}', [App\Http\Controllers\IspSettingController::class, 'destroy'])->name('isp-settings.destroy');
 
-Route::post('/api/check-master-password', [HomeController::class, 'checkMasterPassword'])->middleware('throttle:5,1');
+Route::post('/api/check-master-password', [HomeController::class, 'checkMasterPassword'])->middleware('throttle:5,1')->name('dashboard.commission');
 
 Route::post('/locale', function (Request $request) {
     $locale = $request->input('locale', 'en');

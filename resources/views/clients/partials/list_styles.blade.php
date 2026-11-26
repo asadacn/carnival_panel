@@ -30,15 +30,15 @@
     }
     .cl-search .form-control:focus {
         background: #ffffff;
-        border-color: #2563eb;
-        box-shadow: 0 0 0 4px rgba(37, 99, 235, .14);
+        border-color: #E5267B;
+        box-shadow: 0 0 0 4px rgba(229, 38, 123, .14);
     }
     .cl-search-icon {
         position: absolute;
         left: 15px;
         top: 50%;
         transform: translateY(-50%);
-        color: #2563eb;
+        color: #E5267B;
         pointer-events: none;
     }
     .cl-search-clear {
@@ -94,8 +94,8 @@
         box-shadow: none;
     }
     .cl-sort .form-select:focus {
-        border-color: #2563eb;
-        box-shadow: 0 0 0 4px rgba(37, 99, 235, .14);
+        border-color: #E5267B;
+        box-shadow: 0 0 0 4px rgba(229, 38, 123, .14);
     }
 
     /* Chips, grouped by what they filter */
@@ -141,12 +141,12 @@
         color: #0f172a;
         border-color: #cbd5e1;
     }
-    .chip-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+    .chip-btn:focus-visible { outline: 2px solid #E5267B; outline-offset: 2px; }
     .chip-btn.active {
-        background: #2563eb;
+        background: #E5267B;
         color: #ffffff;
-        border-color: #2563eb;
-        box-shadow: 0 3px 10px rgba(37, 99, 235, .28);
+        border-color: #E5267B;
+        box-shadow: 0 3px 10px rgba(229, 38, 123, .28);
     }
     .chip-btn.active i { color: #ffffff !important; }
     .chip-btn-all.active { background: #0f172a; border-color: #0f172a; box-shadow: 0 3px 10px rgba(15, 23, 42, .25); }
@@ -172,11 +172,11 @@
         gap: 6px;
         padding: 3px 6px 3px 10px;
         border-radius: 999px;
-        background: #eff6ff;
-        color: #1d4ed8;
+        background: #FEF4F9;
+        color: #C21766;
         font-weight: 600;
         font-size: .76rem;
-        border: 1px solid #bfdbfe;
+        border: 1px solid #F8C6DD;
     }
     .cl-token button {
         border: 0;
@@ -227,7 +227,7 @@
         position: absolute;
         top: 0; bottom: 0; left: -40%;
         width: 40%;
-        background: linear-gradient(90deg, transparent, #2563eb, transparent);
+        background: linear-gradient(90deg, transparent, #E5267B, transparent);
         animation: cl-load 1s ease-in-out infinite;
     }
     @keyframes cl-load { to { left: 100%; } }
@@ -257,7 +257,7 @@
         white-space: nowrap;
     }
     table.cl-table > thead > tr > th.sorting_asc,
-    table.cl-table > thead > tr > th.sorting_desc { color: #2563eb; }
+    table.cl-table > thead > tr > th.sorting_desc { color: #E5267B; }
     table.cl-table > tbody > tr > td {
         padding: 11px 12px;
         vertical-align: middle;
@@ -322,7 +322,7 @@
         text-decoration: none;
         overflow-wrap: anywhere;
     }
-    .cl-name:hover { color: #2563eb; text-decoration: underline; }
+    .cl-name:hover { color: #E5267B; text-decoration: underline; }
     .cl-tag {
         font-size: .64rem;
         font-weight: 700;
@@ -343,7 +343,7 @@
         font-size: .78rem;
         color: #64748b;
     }
-    .cl-username { color: #2563eb; text-decoration: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .cl-username { color: #E5267B; text-decoration: none; font-weight: 600; font-variant-numeric: tabular-nums; }
     .cl-username:hover { text-decoration: underline; }
     /* the ID opens the client in the ISP panel (ISP Settings > Client panel link) */
     .cl-username.is-panel-link i { font-size: .58rem; margin-left: 4px; opacity: .5; vertical-align: 1px; transition: opacity .15s ease; }
@@ -358,7 +358,7 @@
         font-size: .78rem;
         transition: color .12s, background .12s;
     }
-    .cl-copy:hover { color: #2563eb; background: #eff6ff; }
+    .cl-copy:hover { color: #E5267B; background: #FEF4F9; }
     .cl-copy.is-done { color: #16a34a; }
     .cl-isp {
         font-size: .64rem;
@@ -370,7 +370,7 @@
         background: #f1f5f9;
         color: #475569;
     }
-    .cl-isp-carnival { background: #dbeafe; color: #1d4ed8; }
+    .cl-isp-carnival { background: #FDECF4; color: #C21766; }
     .cl-isp-bijoy { background: #cffafe; color: #0e7490; }
     .cl-pkg-inline { display: none; color: #94a3b8; font-weight: 500; }
 
@@ -379,7 +379,7 @@
     .cl-phone-row { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
     .cl-phone { color: #1e293b; text-decoration: none; font-weight: 600; font-variant-numeric: tabular-nums; font-size: .86rem; }
     .cl-phone i { color: #16a34a; font-size: .68rem; margin-right: 6px; }
-    .cl-phone:hover { color: #2563eb; text-decoration: underline; }
+    .cl-phone:hover { color: #E5267B; text-decoration: underline; }
     .cl-phone-second { font-weight: 500; font-size: .76rem; color: #64748b; }
     .cl-address {
         margin-top: 2px;
@@ -424,7 +424,7 @@
     }
     .cl-st-active { background: #dcfce7; color: #15803d; }
     .cl-st-expired { background: #fee2e2; color: #b91c1c; }
-    .cl-st-registered { background: #dbeafe; color: #1d4ed8; }
+    .cl-st-registered { background: #FDECF4; color: #C21766; }
     .cl-st-closed { background: #e2e8f0; color: #334155; margin-top: 3px; }
     td.c-status .cl-status + .cl-status { margin-left: 4px; }
 
@@ -483,7 +483,7 @@
         height: 17px;
         padding: 0 5px;
         border-radius: 999px;
-        background: #2563eb;
+        background: #E5267B;
         color: #ffffff;
         font-size: .66rem;
         font-weight: 700;
@@ -546,7 +546,7 @@
         font-size: .84rem;
         padding: 6px 12px;
     }
-    .cl-pager .page-item.active .page-link { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+    .cl-pager .page-item.active .page-link { background: #E5267B; border-color: #E5267B; color: #ffffff; }
     .cl-pager .page-item.disabled .page-link { color: #cbd5e1; background: #f8fafc; }
 
     /* Empty state */
@@ -619,7 +619,7 @@
         border: 1px solid #e2e8f0;
         font-size: .86rem;
     }
-    .cl-sms-to i { color: #6366f1; margin-top: 3px; }
+    .cl-sms-to i { color: #E5267B; margin-top: 3px; }
     .cl-sms-to-list { color: #64748b; font-size: .78rem; margin-top: 2px; }
 
     /* ───────────── Layout follows the width of the table card ─────────────

@@ -117,7 +117,7 @@
             overflow: hidden;
         }
         #createTicketModal .modal-header {
-            background: linear-gradient(135deg,#0d6efd,#3b82f6);
+            background: linear-gradient(135deg,#0d6efd,#F0478F);
             color: #fff;
             border: none;
             padding: 1.25rem 1.5rem;
@@ -204,7 +204,7 @@
                 <div class="d-flex align-items-center mb-3">
                     <span style="font-size:1.4rem; margin-right:.5rem;">📊</span>
                     <h6 class="mb-0 fw-bold" style="color:#e2e8f0; letter-spacing:.03em;">Tickets by Category</h6>
-                    <span class="ms-auto badge rounded-pill" style="background:#3b82f6; font-size:.7rem;">Complain Types</span>
+                    <span class="ms-auto badge rounded-pill" style="background:#F0478F; font-size:.7rem;">Complain Types</span>
                 </div>
                 <div style="position:relative; height:260px;">
                     <canvas id="categoryChart"></canvas>
@@ -581,7 +581,7 @@
     <script>
     (function () {
         const CAT_COLORS = [
-            '#3b82f6','#8b5cf6','#10b981','#f59e0b','#ef4444',
+            '#F0478F','#8b5cf6','#10b981','#f59e0b','#ef4444',
             '#06b6d4','#ec4899','#a3e635','#f97316','#14b8a6',
         ];
 
@@ -717,7 +717,7 @@
                                 </div>
                             </div>
                             <div style="display:flex;flex-direction:column;gap:8px;">
-                                <button onclick="ticketCopyDetails()" class="btn btn-primary w-100" style="display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;padding:10px;border-radius:8px;background-color:#3b82f6;border-color:#3b82f6;color:white;">
+                                <button onclick="ticketCopyDetails()" class="btn btn-primary w-100" style="display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;padding:10px;border-radius:8px;background-color:#F0478F;border-color:#F0478F;color:white;">
                                     <i class="fas fa-copy"></i> Copy Ticket Details
                                 </button>
                                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">

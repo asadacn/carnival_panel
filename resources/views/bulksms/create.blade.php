@@ -229,7 +229,7 @@
 
 @section('content')
     <section class="section">
-        <div class="section-header d-flex justify-content-between align-items-center mb-4">
+        <div class="section-header d-flex justify-content-between align-items-center mb-4 cv-band">
             <div>
                 <h3 class="page__heading m-0 text-dark fw-bold">Bulk Communications</h3>
                 <small class="text-muted">Broadcast SMS and Voice Campaign Portal</small>

@@ -153,12 +153,12 @@
     }
 
     .metric-card.metric-info .metric-value {
-        color: #3b82f6;
+        color: #F0478F;
     }
 
     .notes-section {
         background-color: #f9fafb;
-        border-left: 4px solid #3b82f6;
+        border-left: 4px solid #F0478F;
         border-radius: 8px;
         padding: 1rem;
         margin-top: 1.5rem;
@@ -224,15 +224,15 @@
     }
 
     .action-button.btn-primary {
-        background-color: #3b82f6;
+        background-color: #F0478F;
         color: white;
-        box-shadow: 0 2px 8px rgba(59, 130, 246, 0.2);
+        box-shadow: 0 2px 8px rgba(229, 38, 123, 0.2);
     }
 
     .action-button.btn-primary:hover {
-        background-color: #2563eb;
+        background-color: #E5267B;
         transform: translateY(-2px);
-        box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        box-shadow: 0 4px 12px rgba(229, 38, 123, 0.3);
     }
 
     .action-button.btn-danger {
@@ -313,8 +313,8 @@
     }
 
     .payment-badge.cash {
-        background-color: #dbeafe;
-        color: #1e40af;
+        background-color: #FDECF4;
+        color: #C21766;
     }
 
     .payment-badge.bkash {
@@ -421,7 +421,7 @@
             <div class="bill-detail-header">
                 <h1><i class="fas fa-receipt"></i> Bill Details</h1>
                 <div class="bill-header-actions">
-                    <a href="{{ route('due-bills.invoice', $bill->id) }}" class="btn btn-primary" style="background:#2563eb; color:white;">
+                    <a href="{{ route('due-bills.invoice', $bill->id) }}" class="btn btn-primary" style="background:#E5267B; color:white;">
                         <i class="fas fa-print"></i> Print Invoice
                     </a>
                     <a href="{{ route('due-bills.edit', $bill->id) }}" class="btn btn-warning">
@@ -573,7 +573,7 @@
                         <i class="fas fa-hand-holding-usd"></i> Collect payment
                     </button>
                     @endif
-                    <a href="{{ route('due-bills.invoice', $bill->id) }}" class="action-button btn-primary" style="background:#2563eb;">
+                    <a href="{{ route('due-bills.invoice', $bill->id) }}" class="action-button btn-primary" style="background:#E5267B;">
                         <i class="fas fa-file-invoice"></i> View / Print Invoice
                     </a>
                     @if($bill->status !== 'paid')
@@ -602,7 +602,7 @@
             Swal.fire({
                 icon: 'success', title: 'Payment saved', text: data.message + (data.sms_sent ? ' SMS sent.' : ''),
                 showDenyButton: true, denyButtonText: '<i class="fas fa-print me-1"></i> Print receipt', denyButtonColor: '#059669',
-                confirmButtonText: 'OK', confirmButtonColor: '#2563eb'
+                confirmButtonText: 'OK', confirmButtonColor: '#E5267B'
             }).then(function (r) {
                 if (r.isDenied) { window.open(data.invoice_url, '_blank'); }
                 window.location.reload();

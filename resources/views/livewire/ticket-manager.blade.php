@@ -18,7 +18,7 @@
     @endphp
 
     {{-- Title and the things you do most --}}
-    <div class="tk-topbar">
+    <div class="tk-topbar cv-band">
         <div class="tk-title">
             <span class="tk-title-icon"><i class="fas fa-ticket-alt"></i></span>
             <div>

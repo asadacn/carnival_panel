@@ -10,7 +10,7 @@
         .bar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 14px; }
         h1 { font-size: 18px; margin: 0 0 4px; }
         .muted { color: #64748b; }
-        .tools button { font: inherit; font-weight: 700; padding: 8px 14px; border-radius: 8px; border: 0; background: #2563eb; color: #fff; cursor: pointer; }
+        .tools button { font: inherit; font-weight: 700; padding: 8px 14px; border-radius: 8px; border: 0; background: #E5267B; color: #fff; cursor: pointer; }
         .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
         .kpi { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; }
         .kpi span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #64748b; font-weight: 700; }

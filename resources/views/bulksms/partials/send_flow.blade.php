@@ -38,7 +38,7 @@
     .bc-preview .bc-big span:last-child { font-size: 1.2rem; }
     .bc-sample { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: #f8fafc; font-size: .82rem; color: #475569; }
     .bc-sample div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
-    .bc-msg { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #eff6ff; color: #1e3a8a; font-size: .86rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow: auto; }
+    .bc-msg { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #FEF4F9; color: #13224F; font-size: .86rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow: auto; }
     .bc-warn { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: .84rem; }
 
     /* progress */

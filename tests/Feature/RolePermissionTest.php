@@ -55,7 +55,16 @@ class RolePermissionTest extends LocalDatabaseTestCase
         $this->assertFalse(Roles::roleHas('manager', 'users.manage'));
         $this->assertTrue(Roles::roleHas('manager', 'billing.void'));
         $this->assertFalse(Roles::roleHas('staff', 'billing.void'));
-        $this->assertTrue(Roles::roleHas('staff', 'billing.collect'));
+        // office staff: clients and tickets only
+        foreach (['clients.view', 'clients.manage', 'tickets.handle'] as $p) {
+            $this->assertTrue(Roles::roleHas('staff', $p), "staff should have $p");
+        }
+        foreach (array_keys(config('roles.permissions')) as $p) {
+            if (!in_array($p, ['clients.view', 'clients.manage', 'tickets.handle'], true)) {
+                $this->assertFalse(Roles::roleHas('staff', $p), "staff should not have $p");
+            }
+        }
+        $this->assertTrue(Roles::roleHas('manager', 'billing.collect'));
         $this->assertSame('billing.void', Roles::permissionForRoute('due-bills.destroy'));
         $this->assertSame('billing.collect', Roles::permissionForRoute('due-bills.collect'));
         $this->assertSame('reports.view', Roles::permissionForRoute('due-bills.report.export'));
@@ -73,6 +82,37 @@ class RolePermissionTest extends LocalDatabaseTestCase
         $this->get(route('due-bills.generate'))->assertStatus(403);
         $this->deleteJson(route('due-bills.destroy', 1))->assertStatus(403)->assertJson(['success' => false]);
         $this->postJson(route('mikrotik.token'))->assertStatus(403);
+
+        // clients and tickets only: billing, SMS, hotspot and expenses are closed to staff
+        $this->get(route('due-bills.index'))->assertStatus(403);
+        $this->get(route('client-wallet.index'))->assertStatus(403);
+        $this->get(route('sms_log'))->assertStatus(403);
+        $this->get(route('hotspot.hub'))->assertStatus(403);
+        $this->get(route('office-expenses.index'))->assertStatus(403);
+        $this->postJson(route('solo_sms'))->assertStatus(403);
+    }
+
+    public function test_staff_client_rows_offer_no_billing_sms_or_delete_actions()
+    {
+        $html = view('clients.partials.row.actions', ['client' => (object) [
+            'id' => 5, 'name' => 'Rahim', 'contact' => '0170', 'address' => 'Bazar', 'comments_count' => 0, 'closed_at' => null,
+        ]]);
+
+        $this->actingAs($this->user('staff'));
+        $staff = (string) $html->render();
+        $this->assertStringNotContainsString('data-row-action="pay"', $staff);
+        $this->assertStringNotContainsString('data-row-action="quick-bill"', $staff);
+        $this->assertStringNotContainsString('data-row-action="sms"', $staff);
+        $this->assertStringNotContainsString('data-row-action="delete"', $staff);
+        $this->assertStringContainsString('Edit Client', $staff);
+        $this->assertStringContainsString('Open Ticket', $staff);
+
+        $this->actingAs($this->user('admin'));
+        $admin = (string) view('clients.partials.row.actions', ['client' => (object) [
+            'id' => 5, 'name' => 'Rahim', 'contact' => '0170', 'address' => 'Bazar', 'comments_count' => 0, 'closed_at' => null,
+        ]])->render();
+        $this->assertStringContainsString('data-row-action="pay"', $admin);
+        $this->assertStringContainsString('data-row-action="delete"', $admin);
     }
 
     public function test_manager_gets_operations_but_not_users_or_settings()

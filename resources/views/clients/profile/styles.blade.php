@@ -15,7 +15,7 @@
     .cp-back:hover { background:#eef2f7; color:var(--cp-ink); }
     .cp-avatar {
         width:52px; height:52px; flex-shrink:0; border-radius:16px; display:flex; align-items:center; justify-content:center;
-        font-size:1.35rem; font-weight:800; color:#fff; background:linear-gradient(135deg,#6366f1,#4f46e5);
+        font-size:1.35rem; font-weight:800; color:#fff; background:linear-gradient(135deg,#E5267B,#C21766);
     }
     .cp-avatar.st-active     { background:linear-gradient(135deg,#10b981,#059669); }
     .cp-avatar.st-expired    { background:linear-gradient(135deg,#f59e0b,#d97706); }
@@ -27,27 +27,27 @@
     .cp-state.st-active     { background:#dcfce7; color:#047857; }
     .cp-state.st-expired    { background:#fee2e2; color:#b91c1c; }
     .cp-state.st-closed     { background:#e2e8f0; color:#475569; }
-    .cp-state.st-registered { background:#dbeafe; color:#1d4ed8; }
+    .cp-state.st-registered { background:#FDECF4; color:#C21766; }
     .cp-isp { background:#f1f5f9; color:#475569; border-radius:6px; }
-    .cp-isp-carnival { background:#dbeafe; color:#1d4ed8; }
+    .cp-isp-carnival { background:#FDECF4; color:#C21766; }
     .cp-isp-bijoy    { background:#cffafe; color:#0e7490; }
     .cp-facts { display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:8px; font-size:.86rem; color:#334155; }
     .cp-fact { display:inline-flex; align-items:center; gap:6px; }
     .cp-fact > i { color:#94a3b8; font-size:.8rem; }
     .cp-fact a { color:inherit; font-weight:600; }
-    .cp-fact a:hover { color:#4f46e5; }
+    .cp-fact a:hover { color:#C21766; }
     .cp-fact.is-bad { color:#b91c1c; font-weight:600; } .cp-fact.is-bad > i { color:#ef4444; }
     .cp-fact.is-warn { color:#b45309; font-weight:600; } .cp-fact.is-warn > i { color:#f59e0b; }
     .cp-fact-sub { font-weight:500; opacity:.85; }
     .cp-mono { font-family:'SFMono-Regular',Consolas,monospace; font-weight:700; }
-    .cp-fact a.cp-panel-link { color:#4f46e5; text-decoration:none; }
+    .cp-fact a.cp-panel-link { color:#C21766; text-decoration:none; }
     .cp-fact a.cp-panel-link i { font-size:.6rem; opacity:.6; vertical-align:1px; }
     .cp-fact a.cp-panel-link:hover { text-decoration:underline; }
     .cp-copy {
         width:24px; height:24px; border:0; border-radius:6px; background:transparent; color:#94a3b8;
         display:inline-flex; align-items:center; justify-content:center; font-size:.75rem; padding:0; transform:none !important;
     }
-    .cp-copy:hover { background:#eef2ff; color:#4f46e5; }
+    .cp-copy:hover { background:#FEF4F9; color:#C21766; }
     .cp-copy.is-done { background:#dcfce7; color:#16a34a; }
     .cp-address { margin-top:6px; font-size:.84rem; color:var(--cp-muted); }
     .cp-address i { color:#94a3b8; margin-right:4px; }
@@ -75,8 +75,8 @@
         background:#fff; border:1px solid var(--cp-border); border-radius:14px; padding:14px;
         transition:border-color .15s ease, box-shadow .15s ease; cursor:pointer; transform:none !important;
     }
-    .cp-tile:hover { border-color:#c7d2fe; box-shadow:0 6px 18px rgba(15,23,42,.06); }
-    .cp-tile:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(99,102,241,.25); }
+    .cp-tile:hover { border-color:#F8C6DD; box-shadow:0 6px 18px rgba(15,23,42,.06); }
+    .cp-tile:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(229, 38, 123,.25); }
     .cp-tile-ico { width:40px; height:40px; flex-shrink:0; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:1rem; }
     .cp-tile-body { min-width:0; display:flex; flex-direction:column; }
     .cp-tile-label { font-size:.7rem; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#94a3b8; }
@@ -88,7 +88,7 @@
     .cp-tile.is-due    { border-color:#fecaca; background:linear-gradient(180deg,#fff, #fff7f7); }
     .cp-tile.is-clear  .cp-tile-ico { background:#dcfce7; color:#16a34a; }
     .cp-tile.is-clear  .cp-tile-value { color:#047857; }
-    .cp-tile.is-month  .cp-tile-ico { background:#e0e7ff; color:#4f46e5; }
+    .cp-tile.is-month  .cp-tile-ico { background:#FDECF4; color:#C21766; }
     .cp-tile.is-paid   .cp-tile-ico { background:#dcfce7; color:#059669; }
     .cp-tile.is-wallet .cp-tile-ico { background:#e0f2fe; color:#0284c7; }
     @media (max-width: 575.98px) {
@@ -109,12 +109,12 @@
     }
     .cp-tabs .nav-link i { font-size:.85rem; opacity:.8; }
     .cp-tabs .nav-link:hover { color:var(--cp-ink); }
-    .cp-tabs .nav-link.active { color:#4f46e5; border-bottom-color:#4f46e5; }
+    .cp-tabs .nav-link.active { color:#C21766; border-bottom-color:#C21766; }
     .cp-badge {
         min-width:20px; height:20px; padding:0 6px; border-radius:999px; font-size:.7rem; font-weight:800;
         display:inline-flex; align-items:center; justify-content:center; background:#eef2f7; color:#475569;
     }
-    .cp-tabs .nav-link.active .cp-badge { background:#e0e7ff; color:#4338ca; }
+    .cp-tabs .nav-link.active .cp-badge { background:#FDECF4; color:#A3125A; }
     .cp-badge.is-alert { background:#fee2e2 !important; color:#b91c1c !important; }
     .cp-pane { padding:16px 18px; }
     @media (max-width: 575.98px) { .cp-pane { padding:12px; } }
@@ -139,7 +139,7 @@
     .cp-chip-btn.is-on span { background:rgba(255,255,255,.2); }
 
     .cp-notice {
-        display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af;
+        display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#FEF4F9; border:1px solid #F8C6DD; color:#C21766;
         padding:9px 12px; border-radius:12px; font-size:.85rem; margin-bottom:12px;
     }
 
@@ -157,25 +157,25 @@
     .cp-table tfoot td { background:#f8fafc; border-top:1px solid var(--cp-border); padding:10px 12px; }
     .cp-num { font-variant-numeric:tabular-nums; white-space:nowrap; }
     .cp-bill-period { font-weight:800; color:var(--cp-ink); }
-    .cp-bill-period:hover { color:#4f46e5; }
+    .cp-bill-period:hover { color:#C21766; }
     .cp-row-actions { white-space:nowrap; }
     .cp-row-actions .btn-xs { padding:4px 10px; font-size:.75rem; border-radius:8px; }
     .cp-icon-btn {
         width:30px; height:30px; border-radius:8px; border:1px solid var(--cp-border); background:#fff; color:#64748b;
         display:inline-flex; align-items:center; justify-content:center; font-size:.78rem; vertical-align:middle;
     }
-    .cp-icon-btn:hover { background:#eef2ff; color:#4f46e5; border-color:#c7d2fe; }
+    .cp-icon-btn:hover { background:#FEF4F9; color:#C21766; border-color:#F8C6DD; }
     .cp-icon-btn:disabled { opacity:.5; }
     .cp-status { font-size:.72rem; font-weight:800; padding:3px 9px; border-radius:999px; white-space:nowrap; display:inline-flex; gap:5px; align-items:center; }
     .cp-status.st-paid    { background:#dcfce7; color:#047857; }
     .cp-status.st-partial { background:#fef3c7; color:#b45309; }
-    .cp-status.st-unpaid  { background:#e0e7ff; color:#4338ca; }
+    .cp-status.st-unpaid  { background:#FDECF4; color:#A3125A; }
     .cp-status.st-overdue { background:#fee2e2; color:#b91c1c; }
     .cp-method { font-size:.72rem; font-weight:800; padding:3px 9px; border-radius:6px; background:#f1f5f9; color:#475569; }
     .cp-method.m-cash   { background:#fef3c7; color:#92400e; }
     .cp-method.m-bkash  { background:#fce7f3; color:#be185d; }
     .cp-method.m-nagad  { background:#ffedd5; color:#c2410c; }
-    .cp-method.m-bank   { background:#dbeafe; color:#1d4ed8; }
+    .cp-method.m-bank   { background:#FDECF4; color:#C21766; }
     .cp-method.m-wallet { background:#e0f2fe; color:#0369a1; }
     .cp-note-cell { max-width:260px; }
 
@@ -205,7 +205,7 @@
     .cp-feed-day:first-child { padding-top:0; }
     .cp-feed-item { display:flex; align-items:flex-start; gap:12px; padding:8px 0; border-bottom:1px dashed #eef2f7; }
     .cp-feed-ico { width:32px; height:32px; flex-shrink:0; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:.8rem; background:#f1f5f9; color:#475569; }
-    .cp-feed-ico.tone-primary { background:#e0e7ff; color:#4f46e5; }
+    .cp-feed-ico.tone-primary { background:#FDECF4; color:#C21766; }
     .cp-feed-ico.tone-info    { background:#e0f2fe; color:#0284c7; }
     .cp-feed-ico.tone-success { background:#dcfce7; color:#059669; }
     .cp-feed-ico.tone-warning { background:#fef3c7; color:#b45309; }
@@ -244,3 +244,53 @@
         .cp-avatar { width:44px; height:44px; font-size:1.1rem; border-radius:13px; }
         .cp-back { display:none; }
     }
+
+    /* ─── Carnival brand header (navy band like the dashboard). Later rules win over the ones above. ── */
+    .client-detail-page .cp-hero {
+        position:relative; overflow:visible; background:#13224F; border:0; border-radius:20px; color:#fff;
+        padding:20px 22px; box-shadow:0 20px 44px -28px rgba(15,27,61,.75);
+        background-image:radial-gradient(420px 240px at 0% 0%, rgba(229,38,123,.38), transparent 70%),
+                         radial-gradient(360px 220px at 78% 140%, rgba(247,147,30,.30), transparent 70%);
+        animation:cpUp .45s cubic-bezier(.2,.7,.2,1) both;
+    }
+    @keyframes cpUp { from { opacity:.001; transform:translateY(8px); } to { opacity:1; transform:none; } }
+    @media (prefers-reduced-motion:reduce) { .client-detail-page .cp-hero { animation:none; } }
+    .client-detail-page .cp-name { color:#fff; font-family:"Outfit","Hind Siliguri",system-ui,sans-serif; letter-spacing:-.01em; }
+    .client-detail-page .cp-back { background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.2); color:#fff; }
+    .client-detail-page .cp-back:hover { background:rgba(255,255,255,.2); color:#fff; }
+    .client-detail-page .cp-avatar { box-shadow:0 0 0 3px rgba(255,255,255,.16); }
+    .client-detail-page .cp-facts { color:#DCE1F2; }
+    .client-detail-page .cp-fact > i, .client-detail-page .cp-address i { color:#8C96BD; }
+    .client-detail-page .cp-fact a { color:#fff; }
+    .client-detail-page .cp-fact a:hover, .client-detail-page .cp-fact a.cp-panel-link { color:#FF8CC0; }
+    .client-detail-page .cp-fact .text-muted { color:#AEB6D3 !important; }
+    .client-detail-page .cp-fact.is-bad { color:#FFB4AE; } .client-detail-page .cp-fact.is-bad > i { color:#FF8A80; }
+    .client-detail-page .cp-fact.is-warn { color:#FFD88A; } .client-detail-page .cp-fact.is-warn > i { color:#FFC93C; }
+    .client-detail-page .cp-address { color:#C9D0E8; }
+    .client-detail-page .cp-address a { color:#FF8CC0; }
+    .client-detail-page .cp-copy { color:#AEB6D3; }
+    .client-detail-page .cp-copy:hover { background:rgba(255,255,255,.12); color:#fff; }
+    .client-detail-page .cp-isp { background:rgba(255,255,255,.12); color:#fff; }
+    .client-detail-page .cp-actions .btn-light {
+        background:rgba(255,255,255,.1) !important; border:1px solid rgba(255,255,255,.2) !important; color:#fff !important; box-shadow:none !important;
+    }
+    .client-detail-page .cp-actions .btn-light:hover { background:rgba(255,255,255,.2) !important; }
+    .client-detail-page .cp-actions .btn-success { background:#16A36A !important; border-color:#16A36A !important; box-shadow:0 12px 24px -12px rgba(22,163,106,.9) !important; }
+
+    /* tiles and tabs in brand tones */
+    .client-detail-page .cp-tile { border-radius:16px; transition:transform .3s cubic-bezier(.2,.7,.2,1), box-shadow .3s, border-color .3s; }
+    .client-detail-page .cp-tile:hover { transform:translateY(-3px) !important; border-color:transparent; box-shadow:0 16px 32px -20px rgba(15,27,61,.35); }
+    .client-detail-page .cp-tile-value { font-family:"Outfit",system-ui,sans-serif; }
+    .client-detail-page .cp-card { border-radius:18px; }
+
+    /* Roles without billing / SMS rights (e.g. office staff): the profile shows bills and payments read-only.
+       The routes behind these buttons answer 403 for them anyway; this keeps the page from offering them. */
+    .cp-no-billing [data-collect], .cp-no-billing [data-action="new-bill"], .cp-no-billing [data-remind],
+    .cp-no-billing [onclick*="walletReceive"], .cp-no-billing [onclick*="walletRefund"], .cp-no-billing [onclick*="walletSettle"],
+    .cp-no-billing [onclick*="walletApply"], .cp-no-billing [onclick*="voidWalletTx"],
+    .cp-no-billing a[href*="statement-pdf"], .cp-no-billing a[href*="/invoice"], .cp-no-billing a[href*="/edit"][href*="due-bills"],
+    .cp-no-billing a[href*="payment-history"], .cp-no-billing a[href*="/receipt"],
+    .cp-no-billing .cp-alert .btn,
+    .cp-no-sms [onclick*="setSmsId"] { display:none !important; }
+    .cp-no-billing a[href*="/due-bills/"], .cp-no-billing a[href*="/due-bill-payments/"] { pointer-events:none; color:inherit !important; text-decoration:none !important; }
+    .cp-no-billing .cp-tile { cursor:default; }

@@ -8,11 +8,13 @@
     $who = 'data-id="' . e($id) . '" data-name="' . e($client->name) . '" data-contact="' . e($client->contact) . '" data-address="' . e($client->address) . '"';
 @endphp
 <div class="cl-actions btn-group btn-group-sm" role="group">
+    @can('billing.collect')
     {{-- Opens the shared Collect payment dialog (due_bills/partials/collect_modal); the href is the no-JS fallback. --}}
     <a href="{{ route('due-bill-payments.create', ['client_id' => $id]) }}" class="btn cl-btn cl-btn-pay" title="Collect a payment from this client"
        data-row-action="pay" {!! $who !!}>
         <i class="fas fa-money-bill-wave"></i><span class="cl-btn-text">Pay</span>
     </a>
+    @endcan
     <a href="{{ route('clients.edit', $id) }}" class="btn cl-btn cl-btn-edit" title="Edit client"><i class="fa fa-edit"></i><span class="cl-btn-text">Edit</span></a>
     <button type="button" class="btn cl-btn cl-btn-note" title="Notes" data-row-action="notes" {!! $who !!}>
         <i class="fa fa-comment"></i>@if($commentCount > 0)<span class="cl-badge">{{ $commentCount }}</span>@endif
@@ -23,6 +25,7 @@
         <span class="visually-hidden">More options</span>
     </button>
     <ul class="dropdown-menu dropdown-menu-end cl-menu shadow-lg border-0">
+        @can('billing.collect')
         <li><button type="button" class="dropdown-item" data-row-action="quick-bill" {!! $who !!}>
             <i class="fas fa-receipt text-warning"></i> Quick Bill</button></li>
         <li><a class="dropdown-item" href="{{ route('due-bill-payments.create', ['client_id' => $id]) }}" data-row-action="pay" {!! $who !!}>
@@ -33,10 +36,13 @@
             <i class="fas fa-shield-alt text-warning"></i> Receive Deposit</button></li>
         <li><a class="dropdown-item" href="{{ route('clients.due-bills', $id) }}">
             <i class="fas fa-file-invoice text-info"></i> View Due Bills</a></li>
-
         <li><hr class="dropdown-divider"></li>
+        @endcan
+
+        @can('sms.send')
         <li><button type="button" class="dropdown-item" data-row-action="sms" {!! $who !!}>
-            <i class="fa fa-paper-plane" style="color:#6366f1;"></i> Send SMS</button></li>
+            <i class="fa fa-paper-plane" style="color:#E5267B;"></i> Send SMS</button></li>
+        @endcan
         <li><button type="button" class="dropdown-item" data-row-action="copy-details" {!! $who !!}>
             <i class="fa fa-copy" style="color:#0891b2;"></i> Copy Details</button></li>
         <li><button type="button" class="dropdown-item" data-row-action="qr" {!! $who !!}>
@@ -61,8 +67,10 @@
                 <i class="fas fa-user-slash"></i> Add to Closed List</button></li>
         @endif
 
+        @can('clients.delete')
         <li><hr class="dropdown-divider"></li>
         <li><button type="button" class="dropdown-item text-danger fw-semibold" data-row-action="delete" {!! $who !!}>
             <i class="fa fa-trash"></i> Delete Client</button></li>
+        @endcan
     </ul>
 </div>

@@ -46,7 +46,7 @@
     .summary-card:hover {
         transform: translateY(-3px);
         box-shadow: 0 14px 26px -8px rgba(0,0,0,.14);
-        border-color: var(--metric-accent, #6366f1);
+        border-color: var(--metric-accent, #E5267B);
     }
 
     .summary-card::after {
@@ -57,7 +57,7 @@
         width: 120px;
         height: 120px;
         border-radius: 50%;
-        background: var(--metric-soft, rgba(99,102,241,.06));
+        background: var(--metric-soft, rgba(229, 38, 123,.06));
         filter: blur(12px);
         pointer-events: none;
     }
@@ -92,11 +92,11 @@
         width: 44px;
         height: 44px;
         border-radius: 12px;
-        background: var(--metric-soft, rgba(99,102,241,.08));
+        background: var(--metric-soft, rgba(229, 38, 123,.08));
         display: flex;
         align-items: center;
         justify-content: center;
-        color: var(--metric-accent, #6366f1);
+        color: var(--metric-accent, #E5267B);
         position: relative;
         z-index: 1;
         flex-shrink: 0;
@@ -109,7 +109,7 @@
     <div class="report-container">
         <div class="page-header">
             <h1 class="page-title">
-                <i data-lucide="bar-chart-3" style="width:24px; height:24px; color:#3b82f6;"></i>
+                <i data-lucide="bar-chart-3" style="width:24px; height:24px; color:#F0478F;"></i>
                 <div>
                     Payments Report
                     <div id="report-subtitle" style="font-size: 0.82rem; font-weight: 500; color: #64748b; margin-top: 2px;">
@@ -126,7 +126,7 @@
 
         <div class="row g-4 mb-4">
             <div class="col-md-3">
-                <div class="summary-card" style="--metric-accent:#3b82f6; --metric-soft:rgba(59,130,246,.10);">
+                <div class="summary-card" style="--metric-accent:#F0478F; --metric-soft:rgba(229, 38, 123,.10);">
                     <div class="summary-content">
                         <h6>Total Amount</h6>
                         <h3>৳ {{ number_format($totalAmount, 0) }}</h3>

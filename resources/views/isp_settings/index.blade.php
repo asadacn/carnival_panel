@@ -62,9 +62,9 @@
     }
 
     .isp-card-item.active {
-        border-color: #2563eb;
-        background: #eff6ff;
-        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+        border-color: #E5267B;
+        background: #FEF4F9;
+        box-shadow: 0 4px 12px rgba(229, 38, 123, 0.15);
     }
 
     .isp-thumb-box {
@@ -112,8 +112,8 @@
     }
 
     .isp-card-item.active .isp-card-code {
-        background: #bfdbfe;
-        color: #1e40af;
+        background: #F8C6DD;
+        color: #C21766;
     }
 
     .settings-card {
@@ -207,8 +207,8 @@
     }
 
     .form-control:focus, .form-select:focus {
-        border-color: #3b82f6;
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        border-color: #F0478F;
+        box-shadow: 0 0 0 3px rgba(229, 38, 123, 0.15);
     }
 
     .input-group-text {
@@ -225,13 +225,13 @@
     }
 
     .btn-save-settings {
-        background: linear-gradient(135deg, #2563eb, #1d4ed8);
+        background: linear-gradient(135deg, #E5267B, #C21766);
         color: #ffffff;
         font-weight: 600;
         padding: 0.75rem 2rem;
         border-radius: 8px;
         border: none;
-        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+        box-shadow: 0 4px 12px rgba(229, 38, 123, 0.25);
         transition: all 0.2s ease;
         display: inline-flex;
         align-items: center;
@@ -241,9 +241,9 @@
     }
 
     .btn-save-settings:hover {
-        background: linear-gradient(135deg, #1d4ed8, #1e40af);
+        background: linear-gradient(135deg, #C21766, #C21766);
         transform: translateY(-2px);
-        box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+        box-shadow: 0 6px 16px rgba(229, 38, 123, 0.35);
         color: #ffffff;
     }
 
@@ -269,9 +269,9 @@
     }
 
     .nav-tabs-settings .nav-link.active {
-        color: #2563eb;
-        border-bottom-color: #2563eb;
-        background: rgba(37, 99, 235, 0.05);
+        color: #E5267B;
+        border-bottom-color: #E5267B;
+        background: rgba(229, 38, 123, 0.05);
     }
 </style>
 @endsection
@@ -281,7 +281,7 @@
     <div class="settings-container">
 
         <!-- Page Header -->
-        <div class="settings-header">
+        <div class="settings-header cv-band">
             <div>
                 <h1 class="settings-title">
                     <i class="fas fa-sliders-h text-primary"></i>

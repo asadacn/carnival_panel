@@ -54,7 +54,7 @@
 </div>
 
 <style>
-    .us-kpi { background:#f8fafc; border-radius:.9rem; padding:.8rem 1rem; display:flex; flex-direction:column; border-left:4px solid #6366f1; }
+    .us-kpi { background:#f8fafc; border-radius:.9rem; padding:.8rem 1rem; display:flex; flex-direction:column; border-left:4px solid #E5267B; }
     .us-kpi.us-live { border-left-color:#10b981; }
     .us-kpi span { font-size:.75rem; color:#64748b; font-weight:600; }
     .us-kpi b { font-size:1.35rem; color:#0f172a; }
@@ -85,8 +85,8 @@
         data: {
             labels: daily.map(function (d) { var p = d.date.split('-'); return p[2] + '/' + p[1]; }),
             datasets: [
-                { label: 'Download', data: daily.map(function (d) { return d.down / GB; }), backgroundColor: '#6366f1', stack: 's' },
-                { label: 'Upload', data: daily.map(function (d) { return d.up / GB; }), backgroundColor: '#a5b4fc', stack: 's' }
+                { label: 'Download', data: daily.map(function (d) { return d.down / GB; }), backgroundColor: '#E5267B', stack: 's' },
+                { label: 'Upload', data: daily.map(function (d) { return d.up / GB; }), backgroundColor: '#F49BC4', stack: 's' }
             ]
         },
         options: {
@@ -105,7 +105,7 @@
             labels: Array(points).fill(''),
             datasets: [
                 { label: 'Download', data: Array(points).fill(null), borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,.12)', fill: true, tension: .3, pointRadius: 0 },
-                { label: 'Upload', data: Array(points).fill(null), borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,.08)', fill: true, tension: .3, pointRadius: 0 }
+                { label: 'Upload', data: Array(points).fill(null), borderColor: '#E5267B', backgroundColor: 'rgba(229, 38, 123,.08)', fill: true, tension: .3, pointRadius: 0 }
             ]
         },
         options: {

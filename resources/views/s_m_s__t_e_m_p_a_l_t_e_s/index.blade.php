@@ -26,7 +26,7 @@
         align-items: center;
         gap: 7px;
         margin-bottom: 7px;
-        color: #2563eb;
+        color: #E5267B;
         font-size: 0.72rem;
         font-weight: 800;
         letter-spacing: 0.08em;
@@ -56,18 +56,18 @@
         padding: 11px 16px;
         border-radius: 10px;
         color: #ffffff;
-        background: #2563eb;
+        background: #E5267B;
         font-size: 0.86rem;
         font-weight: 750;
-        box-shadow: 0 6px 14px rgba(37, 99, 235, 0.24);
+        box-shadow: 0 6px 14px rgba(229, 38, 123, 0.24);
         text-decoration: none;
         white-space: nowrap;
         transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
     }
 
     .sms-template-create-btn:hover {
-        background: #1d4ed8;
-        box-shadow: 0 9px 18px rgba(37, 99, 235, 0.3);
+        background: #C21766;
+        box-shadow: 0 9px 18px rgba(229, 38, 123, 0.3);
         transform: translateY(-2px);
         text-decoration: none;
     }
@@ -169,8 +169,8 @@
     }
 
     .sms-template-active-count {
-        color: #2563eb;
-        background: #eff6ff;
+        color: #E5267B;
+        background: #FEF4F9;
     }
 
     .sms-template-filter-body {
@@ -197,8 +197,8 @@
 
     .sms-template-filter-input:focus,
     .sms-template-filter-select:focus {
-        border-color: #2563eb;
-        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        border-color: #E5267B;
+        box-shadow: 0 0 0 3px rgba(229, 38, 123, 0.1);
         outline: none;
     }
 
@@ -249,8 +249,8 @@
         width: 44px;
         height: 44px;
         border-radius: 11px;
-        color: #2563eb;
-        background: #eff6ff;
+        color: #E5267B;
+        background: #FEF4F9;
         font-size: 0.9rem;
         font-weight: 800;
         flex-shrink: 0;
@@ -279,7 +279,7 @@
     }
 
     .sms-template-title:hover {
-        color: #2563eb;
+        color: #E5267B;
     }
 
     .sms-template-id {
@@ -370,8 +370,8 @@
 
     .sms-template-action-btn:hover {
         border-color: #cbd5e1;
-        color: #2563eb;
-        background: #eff6ff;
+        color: #E5267B;
+        background: #FEF4F9;
         transform: translateY(-1px);
         text-decoration: none;
     }
@@ -451,9 +451,9 @@
     }
 
     .sms-template-pagination .page-item.active .page-link {
-        border-color: #2563eb;
+        border-color: #E5267B;
         color: #ffffff;
-        background: #2563eb;
+        background: #E5267B;
     }
 
     @media (max-width: 991.98px) {
@@ -543,7 +543,7 @@
 @section('content')
 <section class="section sms-template-page">
     <div class="container-fluid">
-        <div class="sms-template-hero mb-4">
+        <div class="sms-template-hero mb-4 cv-band">
             <div>
                 <div class="sms-template-kicker">
                     <i class="fas fa-file-alt"></i> Messaging library
@@ -559,7 +559,7 @@
         <div class="row g-3 mb-4">
             <div class="col-sm-6 col-xl-4">
                 <div class="sms-template-kpi">
-                    <div class="sms-template-kpi-icon" style="color:#2563eb;background:#eff6ff;">
+                    <div class="sms-template-kpi-icon" style="color:#E5267B;background:#FEF4F9;">
                         <i class="fas fa-layer-group"></i>
                     </div>
                     <div>

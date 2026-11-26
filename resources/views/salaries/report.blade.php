@@ -46,7 +46,7 @@
     </div>
 
     <div class="db-kpis">
-        <div class="db-kpi" style="--db-kpi:#2563eb;cursor:default">
+        <div class="db-kpi" style="--db-kpi:#E5267B;cursor:default">
             <span class="db-kpi-label"><i class="fas fa-wallet"></i> Total payroll (net)</span>
             <span class="db-kpi-value">৳{{ $m($summary['net']) }}</span>
             <span class="db-kpi-sub">Gross ৳{{ $m($summary['gross']) }} · {{ $summary['employees'] }} staff</span>

@@ -58,7 +58,7 @@
     .tk-card:hover { border-color: #c7d7f0; box-shadow: 0 6px 18px rgba(15, 23, 42, .07); }
     .tk-card::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: #94a3b8; }
     .tk-card.s-pending::before { background: #f59e0b; }
-    .tk-card.s-progress::before { background: #6366f1; }
+    .tk-card.s-progress::before { background: #E5267B; }
     .tk-card.s-closed::before { background: #10b981; }
     .tk-card.overdue { border-color: #fecaca; background: #fffafa; }
     .tk-card.overdue::before { background: #dc3545; }
@@ -73,14 +73,14 @@
     .tk-badges { margin-left: auto; display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
     .tk-badges .badge { font-weight: 700; padding: .38em .6em; border-radius: .5rem; }
     .tk-st-pending { background: #fef3c7; color: #92400e; }
-    .tk-st-progress { background: #e0e7ff; color: #3730a3; }
+    .tk-st-progress { background: #FDECF4; color: #A3125A; }
     .tk-st-closed { background: #d1fae5; color: #065f46; }
 
     .tk-meta { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .35rem; font-size: .84rem; color: #64748b; align-items: center; }
     .tk-meta a { color: #475569; text-decoration: none; font-weight: 600; }
     .tk-meta a:hover { color: #0d6efd; }
     .tk-meta i { width: 14px; text-align: center; margin-right: .2rem; color: #94a3b8; }
-    .tk-type { background: #eef4ff; color: #1d4ed8; border-radius: 999px; padding: .1rem .65rem; font-weight: 700; font-size: .78rem; }
+    .tk-type { background: #eef4ff; color: #C21766; border-radius: 999px; padding: .1rem .65rem; font-weight: 700; font-size: .78rem; }
     .tk-type i { color: #60a5fa; }
     .tk-desc { margin-top: .45rem; font-size: .88rem; color: #475569; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
 

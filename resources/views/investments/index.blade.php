@@ -5,7 +5,7 @@
 @section('content')
     <section class="section">
         <!-- Modern Section Header -->
-        <div class="modern-section-header mb-4 mt-2 shadow-sm">
+        <div class="modern-section-header mb-4 mt-2 shadow-sm cv-band">
             <div class="header-content">
                 <div class="header-icon">
                     <i class="fas fa-chart-line"></i>
@@ -27,8 +27,8 @@
             <!-- Top Stats Row -->
             <div class="row g-4 mb-4">
                 <div class="col-lg-4 col-md-6">
-                    <div class="db-kpi-card" style="--kpi-accent:#1d4ed8; --kpi-soft:rgba(59,130,246,.10);">
-                        <div class="db-kpi-icon" style="background: var(--kpi-soft, rgba(59,130,246,.10)); color: var(--kpi-accent, #1d4ed8);">
+                    <div class="db-kpi-card" style="--kpi-accent:#C21766; --kpi-soft:rgba(229, 38, 123,.10);">
+                        <div class="db-kpi-icon" style="background: var(--kpi-soft, rgba(229, 38, 123,.10)); color: var(--kpi-accent, #C21766);">
                             <i class="fas fa-money-bill-wave"></i>
                         </div>
                         <div class="db-kpi-body">
@@ -78,7 +78,7 @@
                             @if(count($investmentsByType) > 0)
                                 @php
                                     // Colors for types
-                                    $colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899'];
+                                    $colors = ['#F0478F', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899'];
                                 @endphp
                                 @foreach($investmentsByType as $index => $typeData)
                                     @php
@@ -184,14 +184,14 @@
         .header-icon {
             width: 56px;
             height: 56px;
-            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            background: linear-gradient(135deg, #F0478F 0%, #E5267B 100%);
             border-radius: 12px;
             display: flex;
             align-items: center;
             justify-content: center;
             font-size: 24px;
             color: white;
-            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+            box-shadow: 0 4px 12px rgba(229, 38, 123, 0.2);
         }
 
         .header-text h3.header-title {
@@ -229,8 +229,8 @@
             font-size: 24px;
         }
 
-        .bg-primary-light { background-color: #eff6ff; }
-        .text-primary { color: #3b82f6 !important; }
+        .bg-primary-light { background-color: #FEF4F9; }
+        .text-primary { color: #F0478F !important; }
 
         .bg-success-light { background-color: #ecfdf5; }
         .text-success { color: #10b981 !important; }

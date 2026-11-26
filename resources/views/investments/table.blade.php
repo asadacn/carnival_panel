@@ -14,7 +14,7 @@
         @foreach($investments as $investment)
             <tr>
                 <td class="px-4">
-                    <span class="badge" style="background-color: #e0e7ff; color: #4338ca; border-radius: 6px; padding: 6px 12px; font-weight: 600;">
+                    <span class="badge" style="background-color: #FDECF4; color: #A3125A; border-radius: 6px; padding: 6px 12px; font-weight: 600;">
                         {{ $investment->type ?: 'General' }}
                     </span>
                 </td>
@@ -85,18 +85,18 @@
         background: #f1f5f9;
         transform: translateY(-2px);
     }
-    .action-buttons .btn-light.text-primary:hover { background: #eff6ff; }
+    .action-buttons .btn-light.text-primary:hover { background: #FEF4F9; }
     .action-buttons .btn-light.text-warning:hover { background: #fffbeb; }
     .action-buttons .btn-light.text-danger:hover { background: #fef2f2; }
     
     /* DataTables Pagination & Search Styling Tweaks */
     .dataTables_wrapper .dataTables_paginate .paginate_button.current, 
     .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
-        background: #3b82f6 !important;
+        background: #F0478F !important;
         color: white !important;
         border: none !important;
         border-radius: 6px;
-        box-shadow: 0 4px 6px rgba(59, 130, 246, 0.2);
+        box-shadow: 0 4px 6px rgba(229, 38, 123, 0.2);
     }
     .dataTables_wrapper .dataTables_paginate .paginate_button {
         border-radius: 6px;

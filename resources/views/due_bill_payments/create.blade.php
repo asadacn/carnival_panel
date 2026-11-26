@@ -111,9 +111,9 @@
     }
 
     .form-control:focus, .form-select:focus {
-        border-color: #3b82f6;
+        border-color: #F0478F;
         background-color: #fff;
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        box-shadow: 0 0 0 3px rgba(229, 38, 123, 0.1);
     }
 
     .form-control::placeholder {
@@ -121,14 +121,14 @@
     }
 
     .bill-info-alert {
-        background: linear-gradient(135deg, #dbeafe 0%, #e0e7ff 100%);
+        background: linear-gradient(135deg, #FDECF4 0%, #FDECF4 100%);
         border: 1px solid #93c5fd;
         border-radius: 10px;
         padding: 1rem;
         margin-bottom: 1.5rem;
         display: none;
         font-size: 0.9rem;
-        color: #1e40af;
+        color: #C21766;
     }
 
     .bill-info-alert.show {
@@ -142,7 +142,7 @@
 
     .bill-info-label {
         font-weight: 600;
-        color: #1e3a8a;
+        color: #13224F;
     }
 
     .form-section-divider {

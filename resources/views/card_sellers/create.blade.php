@@ -4,7 +4,7 @@
 @endsection
 @section('content')
     <section class="section">
-        <div class="section-header">
+        <div class="section-header cv-band">
             <h3 class="page__heading m-0">@lang('crud.add_new') @lang('models/cardSellers.singular')</h3>
             <div class="filter-container section-header-breadcrumb row justify-content-md-end">
                 <a href="{{ route('cardSellers.index') }}" class="btn btn-primary">@lang('crud.back')</a>

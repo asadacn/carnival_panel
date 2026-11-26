@@ -15,6 +15,10 @@
 
     <!-- Ionicons -->
     <link href="//fonts.googleapis.com/css?family=Lato&display=swap" rel="stylesheet">
+    {{-- Carnival brand type (same as the public site): Outfit headings, Plus Jakarta Sans text, Hind Siliguri for Bangla --}}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Hind+Siliguri:wght@500;600;700&display=swap" rel="stylesheet">
     <link href="{{ asset('assets/css/@fortawesome/fontawesome-free/css/all.css') }}" rel="stylesheet" type="text/css">
     <link rel="stylesheet" href="{{ asset('assets/css/iziToast.min.css') }}">
     <link href="{{ asset('assets/css/sweetalert.css') }}" rel="stylesheet" type="text/css"/>
@@ -734,6 +738,8 @@
         }
 
         @include('layouts.table_loader_styles')
+
+        @include('layouts.brand_theme')
     </style>
 
 </head>
@@ -770,8 +776,7 @@
     </div>
 </div>
 
-@include('profile.change_password')
-@include('profile.edit_profile')
+{{-- Profile editing lives on its own page now (/profile); the old modals posted to nowhere. --}}
 
 </body>
 <script src="{{ asset('assets/js/jquery.min.js') }}"></script>

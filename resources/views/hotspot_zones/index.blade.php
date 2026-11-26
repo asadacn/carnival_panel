@@ -4,7 +4,7 @@
 @section('page_css')
 <style>
     :root {
-        --hz-primary:    #6777ef; /* Stisla primary */
+        --hz-primary:    #E5267B; /* Stisla primary */
         --hz-primary-d:  #5a67d8;
         --hz-accent:     #3abaf4; /* Stisla info */
         --hz-success:    #47c363; /* Stisla success */
@@ -36,7 +36,7 @@
         display: flex; align-items: center; justify-content: space-between;
         flex-wrap: wrap; gap: 16px;
         position: relative; overflow: hidden;
-        box-shadow: 0 6px 22px rgba(103, 119, 239, 0.25);
+        box-shadow: 0 6px 22px rgba(229, 38, 123, 0.25);
     }
     .hz-hero::before {
         content: '';
@@ -103,7 +103,7 @@
         display: flex; align-items: center; justify-content: center;
         font-size: 18px; flex-shrink:0;
     }
-    .hz-stat-icon.indigo { background:rgba(103,119,239,.1); color:var(--hz-primary); }
+    .hz-stat-icon.indigo { background:rgba(229, 38, 123,.1); color:var(--hz-primary); }
     .hz-stat-icon.cyan   { background:rgba(58,186,244,.1);  color:var(--hz-accent); }
     .hz-stat-icon.green  { background:rgba(71,195,99,.1); color:var(--hz-success); }
     .hz-stat-icon.red    { background:rgba(252,84,75,.1);  color:var(--hz-danger); }
@@ -123,7 +123,7 @@
         border-bottom: 1px solid var(--hz-border);
         display: flex; align-items: center; justify-content: space-between;
         flex-wrap: wrap; gap: 12px;
-        background: rgba(103,119,239,.03);
+        background: rgba(229, 38, 123,.03);
     }
     .hz-card-title { font-size:1rem; font-weight:700; color:var(--hz-text); margin:0; }
     .hz-card-body { padding: 24px; }
@@ -146,7 +146,7 @@
     .hz-search-input:focus {
         outline: none;
         border-color: var(--hz-primary);
-        box-shadow: 0 0 0 3px rgba(103,119,239,.15);
+        box-shadow: 0 0 0 3px rgba(229, 38, 123,.15);
     }
     .hz-search-input::placeholder { color:var(--hz-muted); }
 
@@ -170,14 +170,14 @@
         border-bottom: 1px solid var(--hz-border);
         transition: background .18s;
     }
-    #hotspotZonesTable tbody tr:hover { background: rgba(103,119,239,.03); }
+    #hotspotZonesTable tbody tr:hover { background: rgba(229, 38, 123,.03); }
     #hotspotZonesTable td {
         padding:13px 16px; font-size:.86rem;
         color:var(--hz-text); vertical-align:middle;
     }
     .hz-zone-id {
         display:inline-flex; align-items:center;
-        background: rgba(103,119,239,.08);
+        background: rgba(229, 38, 123,.08);
         color: var(--hz-primary);
         padding: 3px 10px; border-radius: 6px;
         font-weight: 700; font-size:.82rem; font-family:monospace;
@@ -226,7 +226,7 @@
         opacity: 1;
     }
     .hz-table-copy-btn:hover {
-        background: rgba(103, 119, 239, 0.1);
+        background: rgba(229, 38, 123, 0.1);
         color: var(--hz-primary-d);
     }
 
@@ -326,7 +326,7 @@
 @section('content')
 <div class="hz-page">
 
-    <div class="d-flex justify-content-between align-items-center gap-3 flex-wrap mb-4">
+    <div class="d-flex justify-content-between align-items-center gap-3 flex-wrap mb-4 cv-band">
         <h1 class="page-title-heading">
             <span class="page-title-icon"><i class="fas fa-wifi"></i></span>
             Hotspot Zones
@@ -352,8 +352,8 @@
 
     <div class="row g-4 mb-4" id="hz-stats-row">
         <div class="col-lg-3 col-md-6">
-            <div class="db-kpi-card" style="--kpi-accent:#4f46e5; --kpi-soft:rgba(79,70,229,.10);">
-                <div class="db-kpi-icon" style="background: var(--kpi-soft, rgba(79,70,229,.10)); color: var(--kpi-accent, #4f46e5);">
+            <div class="db-kpi-card" style="--kpi-accent:#C21766; --kpi-soft:rgba(194, 23, 102,.10);">
+                <div class="db-kpi-icon" style="background: var(--kpi-soft, rgba(194, 23, 102,.10)); color: var(--kpi-accent, #C21766);">
                     <i class="fas fa-layer-group"></i>
                 </div>
                 <div class="db-kpi-body">

@@ -9,7 +9,7 @@
     .nb-page { --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --soft:#f8fafc; max-width:1100px; }
     .nb-head { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
     .nb-head h1 { font-size:1.45rem; font-weight:800; color:var(--ink); margin:0; display:flex; gap:10px; align-items:center; }
-    .nb-head h1 i { color:#2563eb; }
+    .nb-head h1 i { color:#E5267B; }
     .nb-head p { margin:4px 0 0; color:var(--muted); font-size:.9rem; }
     .nb-page a.nb-link { display:inline-flex; gap:8px; align-items:center; height:40px; padding:0 14px; border-radius:10px; border:1px solid var(--line); background:#fff; color:#334155; font-weight:600; text-decoration:none; font-size:.88rem; }
     .nb-page a.nb-link:hover { background:var(--soft); }
@@ -32,8 +32,8 @@
     .nb-page .select2-container .select2-selection__arrow { height:42px !important; }
     .nb-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:6px; }
     .nb-page button.nb-btn { height:44px; border-radius:10px; padding:0 18px; font-weight:700; border:1px solid var(--line); background:#fff; color:#334155; transform:none; }
-    .nb-page button.nb-btn.is-primary { background:#2563eb; border-color:#2563eb; color:#fff; }
-    .nb-page button.nb-btn.is-primary:hover { background:#1d4ed8; }
+    .nb-page button.nb-btn.is-primary { background:#E5267B; border-color:#E5267B; color:#fff; }
+    .nb-page button.nb-btn.is-primary:hover { background:#C21766; }
     .nb-page button.nb-btn:disabled { opacity:.5; }
 
     .nb-side-empty { color:var(--muted); font-size:.88rem; text-align:center; padding:26px 8px; }

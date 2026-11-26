@@ -28,7 +28,7 @@
     .client-metric-card:hover {
         transform: translateY(-3px);
         box-shadow: 0 14px 26px -8px rgba(0,0,0,.14);
-        border-color: var(--metric-accent, #6366f1);
+        border-color: var(--metric-accent, #E5267B);
     }
 
     .client-metric-card::after {
@@ -39,7 +39,7 @@
         width: 120px;
         height: 120px;
         border-radius: 50%;
-        background: var(--metric-soft, rgba(99,102,241,.06));
+        background: var(--metric-soft, rgba(229, 38, 123,.06));
         filter: blur(12px);
         pointer-events: none;
     }
@@ -48,11 +48,11 @@
         width: 44px;
         height: 44px;
         border-radius: 12px;
-        background: var(--metric-soft, rgba(99,102,241,.08));
+        background: var(--metric-soft, rgba(229, 38, 123,.08));
         display: flex;
         align-items: center;
         justify-content: center;
-        color: var(--metric-accent, #6366f1);
+        color: var(--metric-accent, #E5267B);
         position: relative;
         z-index: 1;
         flex-shrink: 0;
@@ -92,58 +92,43 @@
 @endsection
 @section('content')
     <section class="section">
-        <!-- Top Workspace Header -->
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 pb-2 border-bottom" style="border-bottom-color: rgba(0,0,0,0.05) !important;">
-            <div>
-                <h4 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2">
-                    <i class="fas fa-users text-primary"></i> Client Workspace
-                </h4>
-                <div class="d-flex align-items-center gap-2 flex-wrap section-header-badges">
-                    <span class="badge font-weight-bold" style="background:#e0edff; color:#1e40af; font-size:0.78rem; padding:5px 12px; border-radius:20px;">
-                        <i class="fas fa-user-check me-1"></i> {{ $ActiveClientsCount }} Active
-                    </span>
-                     <span class="badge font-weight-bold" style="background:#fde8e8; color:#991b1b; font-size:0.78rem; padding:5px 12px; border-radius:20px;">
-                         <i class="fas fa-user-clock me-1"></i> {{ $expiredClientsCount }} Expired
-                     </span>
-                     <span class="badge font-weight-bold" style="background:#e0f2fe; color:#0c4a6d; font-size:0.78rem; padding:5px 12px; border-radius:20px;">
-                         <i class="fas fa-user-slash me-1"></i> {{ $closedClientsCount }} Closed
-                     </span>
-                    @if($unpaidBillsCount > 0)
-                        <span class="badge font-weight-bold" style="background:#fff3cd; color:#856404; font-size:0.78rem; padding:5px 12px; border-radius:20px;">
-                            <i class="fas fa-exclamation-circle me-1"></i> {{ $unpaidBillsCount }} Unpaid Bills (৳{{ number_format($totalDueAmount, 0) }})
-                        </span>
-                    @endif
-                </div>
-            </div>
-
-            <!-- Action Buttons -->
-            <div class="d-flex align-items-center gap-2 flex-wrap section-header-actions">
-                <a href="{{ route('clients.create') }}" class="btn font-weight-bold shadow-sm d-inline-flex align-items-center gap-2 btn-cta-primary">
-                    <i class="fas fa-plus-circle"></i> <span>Add New Client</span>
-                </a>
-
+        <!-- Top Workspace Header (brand band, see components/cv-hero) -->
+        @php
+            $heroChips = [
+                ['icon' => 'fa-user-check', 'text' => number_format($ActiveClientsCount) . ' active', 'tone' => 'green'],
+                ['icon' => 'fa-user-clock', 'text' => number_format($expiredClientsCount) . ' expired', 'tone' => 'red'],
+                ['icon' => 'fa-user-slash', 'text' => number_format($closedClientsCount) . ' closed', 'tone' => 'sky', 'href' => route('clients.closed')],
+            ];
+            if ($unpaidBillsCount > 0) {
+                $heroChips[] = ['icon' => 'fa-exclamation-circle', 'text' => $unpaidBillsCount . ' unpaid bills · ৳' . number_format($totalDueAmount, 0), 'tone' => 'amber', 'href' => Gate::allows('billing.collect') ? route('due-bills.index') : null];
+            }
+        @endphp
+        <x-cv-hero title="Clients" bn="ক্লায়েন্ট" icon="fa-users" subtitle="Find a client, collect a bill or send a reminder from one place." :chips="$heroChips">
+            @can('clients.manage')
+                <a href="{{ route('clients.create') }}" class="cv-hbtn is-primary"><i class="fas fa-plus-circle"></i> <span>Add client</span></a>
+            @endcan
+            @can('data.transfer')
                 <div class="btn-group">
-                    <button type="button" class="btn btn-outline-secondary dropdown-toggle font-weight-bold d-inline-flex align-items-center gap-1 btn-cta-secondary" data-bs-toggle="dropdown" aria-expanded="false">
-                        <i class="fas fa-cog me-1"></i> Tools
+                    <button type="button" class="cv-hbtn dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fas fa-cog"></i> Tools
                     </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0" style="border-radius:10px;">
+                    <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0" style="border-radius:12px;">
                         <li><a class="dropdown-item py-2" href="{{ route('clients.export') }}"><i class="fas fa-file-export text-primary me-2"></i> @lang('crud.export')</a></li>
                         <li><a class="dropdown-item py-2" href="{{ route('clients.import.create') }}"><i class="fas fa-file-import text-success me-2"></i> @lang('crud.import')</a></li>
                     </ul>
                 </div>
-
-                <button type="button" class="btn font-weight-bold d-inline-flex align-items-center gap-2 btn-cta-toggle" data-bs-toggle="collapse" data-bs-target="#dashboard-section" aria-expanded="false" aria-controls="dashboard-section">
-                    <i class="fas fa-chart-pie"></i> <span id="stats-toggle-label">Overview Stats</span>
-                </button>
-            </div>
-        </div>
+            @endcan
+            <button type="button" class="cv-hbtn" data-bs-toggle="collapse" data-bs-target="#dashboard-section" aria-expanded="false" aria-controls="dashboard-section">
+                <i class="fas fa-chart-pie"></i> <span id="stats-toggle-label">Overview Stats</span>
+            </button>
+        </x-cv-hero>
 
         <!-- Collapsible Dashboard Section -->
         <div id="dashboard-section" class="collapse dashboard-section mb-3">
             <!-- All Stats in one compact row -->
             <div class="row client-metric-row g-3 mb-2">
                 <div class="col-lg-2 col-md-4 col-sm-6">
-                    <div class="client-metric-card" data-toggle="tooltip" title="Total number of active clients" style="--metric-accent:#3b82f6; --metric-soft:rgba(59,130,246,.10);">
+                    <div class="client-metric-card" data-toggle="tooltip" title="Total number of active clients" style="--metric-accent:#F0478F; --metric-soft:rgba(229, 38, 123,.10);">
                         <div class="client-metric-icon"><i class="fas fa-user-check"></i></div>
                         <div class="client-metric-content">
                             <h6>Active Clients</h6>
@@ -212,7 +197,7 @@
             @php
                 $totalActive = $ispWiseActiveClients->sum();
                 $ispConfig = [
-                    'carnival' => ['icon' => 'fa-router', 'gradientStart' => '#1e3a8a', 'gradientEnd' => '#3b82f6', 'accentColor' => '#175ddc', 'lightBg' => '#eff6ff'],
+                    'carnival' => ['icon' => 'fa-router', 'gradientStart' => '#13224F', 'gradientEnd' => '#F0478F', 'accentColor' => '#E5267B', 'lightBg' => '#FEF4F9'],
                     'bijoy'    => ['icon' => 'fa-broadcast-tower', 'gradientStart' => '#0891b2', 'gradientEnd' => '#06b6d4', 'accentColor' => '#0dcaf0', 'lightBg' => '#ecf9ff'],
                 ];
             @endphp
@@ -225,7 +210,7 @@
                 @foreach($ispWiseActiveClients as $ispCode => $count)
                 @php
                     $percentage = $totalActive > 0 ? round(($count / $totalActive) * 100, 1) : 0;
-                    $config = $ispConfig[strtolower($ispCode)] ?? ['icon' => 'fa-network-wired', 'gradientStart' => '#6366f1', 'gradientEnd' => '#8b5cf6', 'accentColor' => '#7c3aed', 'lightBg' => '#f3e8ff'];
+                    $config = $ispConfig[strtolower($ispCode)] ?? ['icon' => 'fa-network-wired', 'gradientStart' => '#E5267B', 'gradientEnd' => '#8b5cf6', 'accentColor' => '#7c3aed', 'lightBg' => '#f3e8ff'];
                 @endphp
                 <div class="col-lg-2 col-md-3 col-sm-6 mb-2">
                     <div class="card mini-stat-card shadow-sm" style="border-top: 3px solid {{ $config['accentColor'] }};">
@@ -325,16 +310,16 @@
             }
 
             .btn-cta-toggle {
-                background: #eff6ff;
-                color: #2563eb !important;
-                border: 1.5px solid #bfdbfe;
+                background: #FEF4F9;
+                color: #E5267B !important;
+                border: 1.5px solid #F8C6DD;
                 border-radius: 10px;
                 padding: 8px 16px;
                 transition: all 0.2s ease;
             }
             .btn-cta-toggle:hover {
-                background: #dbeafe;
-                color: #1d4ed8 !important;
+                background: #FDECF4;
+                color: #C21766 !important;
             }
 
             @media (max-width: 767px) {
@@ -421,7 +406,7 @@
                 background: linear-gradient(135deg, #f5f7fa 0%, #e8eef5 100%);
                 border-radius: 12px;
                 padding: 32px 28px;
-                border-left: 5px solid #175ddc;
+                border-left: 5px solid #E5267B;
             }
 
             .header-content {
@@ -433,7 +418,7 @@
             .header-icon {
                 width: 64px;
                 height: 64px;
-                background: linear-gradient(135deg, #175ddc 0%, #3b82f6 100%);
+                background: linear-gradient(135deg, #E5267B 0%, #F0478F 100%);
                 border-radius: 12px;
                 display: flex;
                 align-items: center;
@@ -483,7 +468,7 @@
                 left: 0;
                 right: 0;
                 height: 4px;
-                background: linear-gradient(90deg, #175ddc 0%, #3b82f6 100%);
+                background: linear-gradient(90deg, #E5267B 0%, #F0478F 100%);
                 opacity: 0;
                 transition: opacity 0.3s ease;
             }
@@ -661,12 +646,12 @@
 
             .action-btn:hover {
                 background: #e8eef5;
-                color: #175ddc;
+                color: #E5267B;
                 transform: translateX(2px);
             }
 
             .filter-btn:hover {
-                background: linear-gradient(135deg, #175ddc 0%, #3b82f6 100%);
+                background: linear-gradient(135deg, #E5267B 0%, #F0478F 100%);
                 color: white;
             }
 
@@ -801,12 +786,16 @@
         <div class="cl-selbar" id="cl-selection-bar" role="region" aria-label="Selected clients" aria-hidden="true">
             <div class="cl-selbar-count"><i class="fas fa-check-circle"></i><span id="cl-sel-count">0</span> <span class="cl-sel-word">selected</span></div>
             <div class="cl-selbar-actions">
+                @can('sms.bulk')
                 <button type="button" id="cl-bulk-sms" class="cl-selbtn cl-selbtn-sms" title="Send one SMS to the selected clients" tabindex="-1">
                     <i class="fas fa-paper-plane"></i> <span>Bulk SMS</span>
                 </button>
+                @endcan
+                @can('billing.collect')
                 <button type="button" id="quick-bill-btn" class="cl-selbtn cl-selbtn-bill" title="Create a bill for the selected clients" tabindex="-1">
                     <i class="fas fa-receipt"></i> <span>Quick Bill</span>
                 </button>
+                @endcan
                 <button type="button" id="cl-sel-clear" class="cl-selbar-clear" tabindex="-1">Clear</button>
             </div>
         </div>
@@ -936,8 +925,8 @@
             font-weight: 700;
             padding: 0.15rem 0.5rem;
             border-radius: 999px;
-            background: #e0e7ff;
-            color: #4338ca;
+            background: #FDECF4;
+            color: #A3125A;
             white-space: nowrap;
         }
 
@@ -1191,7 +1180,7 @@
     }
     /* Header */
     .comment-modal-header {
-        background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+        background: linear-gradient(135deg, #13224F 0%, #E5267B 100%);
         padding: 18px 20px;
         display: flex;
         align-items: center;
@@ -1299,8 +1288,8 @@
         color: #fff;
         flex-shrink: 0;
         text-transform: uppercase;
-        background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-        box-shadow: 0 2px 8px rgba(59,130,246,0.25);
+        background: linear-gradient(135deg, #F0478F, #C21766);
+        box-shadow: 0 2px 8px rgba(229, 38, 123,0.25);
     }
     .comment-bubble {
         flex: 1;
@@ -1313,8 +1302,8 @@
     }
     .comment-bubble.mine {
         border-radius: 14px 14px 4px 14px;
-        background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
-        border-color: #bfdbfe;
+        background: linear-gradient(135deg, #FEF4F9 0%, #FDECF4 100%);
+        border-color: #F8C6DD;
     }
     .comment-bubble-top {
         display: flex;
@@ -1325,7 +1314,7 @@
     .comment-author {
         font-weight: 700;
         font-size: 0.82rem;
-        color: #1e3a5f;
+        color: #13224F;
     }
     .comment-type-badge {
         font-size: 0.65rem;
@@ -1335,8 +1324,8 @@
         text-transform: uppercase;
         letter-spacing: 0.4px;
     }
-    .badge-note    { background: #e0e7ff; color: #3730a3; }
-    .badge-info    { background: #dbeafe; color: #1d4ed8; }
+    .badge-note    { background: #FDECF4; color: #A3125A; }
+    .badge-info    { background: #FDECF4; color: #C21766; }
     .badge-success { background: #d1fae5; color: #065f46; }
     .badge-alert   { background: #fee2e2; color: #991b1b; }
     .comment-time {
@@ -1403,9 +1392,9 @@
         white-space: nowrap;
     }
     .ctype-btn.active, .ctype-btn:hover {
-        border-color: #2563eb;
-        background: #dbeafe;
-        color: #1d4ed8;
+        border-color: #E5267B;
+        background: #FDECF4;
+        color: #C21766;
     }
     .ctype-btn[data-type="success"].active, .ctype-btn[data-type="success"]:hover {
         border-color: #10b981; background: #d1fae5; color: #065f46;
@@ -1425,7 +1414,7 @@
         width: 36px;
         height: 36px;
         border-radius: 50%;
-        background: linear-gradient(135deg, #6366f1, #4f46e5);
+        background: linear-gradient(135deg, #E5267B, #C21766);
         color: #fff;
         font-size: 0.7rem;
         font-weight: 700;
@@ -1434,7 +1423,7 @@
         justify-content: center;
         flex-shrink: 0;
         text-transform: uppercase;
-        box-shadow: 0 2px 6px rgba(99,102,241,0.3);
+        box-shadow: 0 2px 6px rgba(229, 38, 123,0.3);
     }
     .comment-input-wrap {
         flex: 1;
@@ -1445,8 +1434,8 @@
         overflow: hidden;
     }
     .comment-input-wrap:focus-within {
-        border-color: #2563eb;
-        box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+        border-color: #E5267B;
+        box-shadow: 0 0 0 3px rgba(229, 38, 123,0.1);
         background: #fff;
     }
     .comment-textarea {
@@ -1473,7 +1462,7 @@
         color: #94a3b8;
     }
     .comment-send-btn {
-        background: linear-gradient(135deg, #2563eb, #1d4ed8);
+        background: linear-gradient(135deg, #E5267B, #C21766);
         color: #fff;
         border: none;
         border-radius: 10px;
@@ -1485,12 +1474,12 @@
         display: flex;
         align-items: center;
         gap: 6px;
-        box-shadow: 0 2px 8px rgba(37,99,235,0.25);
+        box-shadow: 0 2px 8px rgba(229, 38, 123,0.25);
     }
     .comment-send-btn:hover {
-        background: linear-gradient(135deg, #1d4ed8, #1e3a8a);
+        background: linear-gradient(135deg, #C21766, #13224F);
         transform: translateY(-1px);
-        box-shadow: 0 4px 14px rgba(37,99,235,0.35);
+        box-shadow: 0 4px 14px rgba(229, 38, 123,0.35);
     }
     .comment-send-btn:disabled {
         opacity: 0.5;
@@ -1910,7 +1899,7 @@
                 success: function(data) {
                     // Get ISP colors
                     const ispColors = {
-                        'carnival': { bg: '#eff6ff', accent: '#175ddc', light: '#e0ecff' },
+                        'carnival': { bg: '#FEF4F9', accent: '#E5267B', light: '#e0ecff' },
                         'bijoy': { bg: '#ecf9ff', accent: '#0dcaf0', light: '#b3f0ff' }
                     };
                     const colors = ispColors[ispCode] || { bg: '#f3e8ff', accent: '#7c3aed', light: '#ede9fe' };
@@ -2382,7 +2371,7 @@
                             </div>
 
                             <div style="display: flex; flex-direction: column; gap: 8px;">
-                                <button onclick="qbCopyDetails()" class="btn btn-primary w-100" style="display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; padding: 10px; border-radius: 8px; background-color: #3b82f6; border-color: #3b82f6; color: white;">
+                                <button onclick="qbCopyDetails()" class="btn btn-primary w-100" style="display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; padding: 10px; border-radius: 8px; background-color: #F0478F; border-color: #F0478F; color: white;">
                                     <i class="fas fa-copy"></i> Copy Bill Details
                                 </button>
                                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
@@ -2934,7 +2923,7 @@
 
         // Colour seeds for avatar gradients per username
         const _avatarGradients = [
-            ['#6366f1','#4f46e5'], ['#ec4899','#be185d'], ['#f59e0b','#b45309'],
+            ['#E5267B','#C21766'], ['#ec4899','#be185d'], ['#f59e0b','#b45309'],
             ['#10b981','#047857'], ['#0ea5e9','#0369a1'], ['#8b5cf6','#6d28d9'],
             ['#ef4444','#b91c1c'], ['#14b8a6','#0f766e'],
         ];

@@ -32,7 +32,7 @@
     </div>
 
     <div class="db-kpis">
-        <div class="db-kpi" style="--db-kpi:#2563eb;cursor:default">
+        <div class="db-kpi" style="--db-kpi:#E5267B;cursor:default">
             <span class="db-kpi-label"><i class="fas fa-wallet"></i> Net payroll</span>
             <span class="db-kpi-value">{{ $money($summary['net']) }}</span>
             <span class="db-kpi-sub">{{ $summary['employees'] }} employee{{ $summary['employees'] === 1 ? '' : 's' }}
@@ -90,7 +90,7 @@
             </div>
         </div>
         <div class="db-chips" aria-label="Payment status">
-            @foreach(['open' => ['To pay', '#2563eb'], 'unpaid' => ['Unpaid', '#f87171'], 'partial' => ['Partly paid', '#f59e0b'], 'paid' => ['Paid', '#10b981'], 'all' => ['All', null]] as $k => [$label, $dot])
+            @foreach(['open' => ['To pay', '#E5267B'], 'unpaid' => ['Unpaid', '#f87171'], 'partial' => ['Partly paid', '#f59e0b'], 'paid' => ['Paid', '#10b981'], 'all' => ['All', null]] as $k => [$label, $dot])
                 <a class="db-chip {{ $filters['status'] === $k ? 'is-active' : '' }}" href="{{ $keep(['status' => $k]) }}">
                     @if($dot)<span class="db-chip-dot" style="background:{{ $dot }}"></span>@endif {{ $label }} <span class="db-chip-n">{{ $counts[$k] }}</span>
                 </a>

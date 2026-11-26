@@ -5,7 +5,7 @@
 @endsection
 
 @section('content')
-    <section class="section client-detail-page">
+    <section class="section client-detail-page {{ Gate::allows('billing.collect') ? '' : 'cp-no-billing' }} {{ Gate::allows('sms.send') ? '' : 'cp-no-sms' }}">
         @include('clients.profile.header')
 
         @include('stisla-templates::common.errors')
@@ -186,7 +186,7 @@
         display: flex; flex-direction: column; max-height: 90vh;
     }
     .comment-modal-header {
-        background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+        background: linear-gradient(135deg, #13224F 0%, #E5267B 100%);
         padding: 18px 20px; display: flex; align-items: center;
         justify-content: space-between; flex-shrink: 0;
     }
@@ -223,7 +223,7 @@
         width: 38px; height: 38px; border-radius: 50%; display: flex;
         align-items: center; justify-content: center; font-weight: 700;
         font-size: 0.75rem; color: #fff; flex-shrink: 0; text-transform: uppercase;
-        box-shadow: 0 2px 8px rgba(59,130,246,0.25);
+        box-shadow: 0 2px 8px rgba(229, 38, 123,0.25);
     }
     .comment-bubble {
         flex: 1; background: #fff; border-radius: 14px 14px 14px 4px;
@@ -232,17 +232,17 @@
     }
     .comment-bubble.mine {
         border-radius: 14px 14px 4px 14px;
-        background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
-        border-color: #bfdbfe;
+        background: linear-gradient(135deg, #FEF4F9 0%, #FDECF4 100%);
+        border-color: #F8C6DD;
     }
     .comment-bubble-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-    .comment-author { font-weight: 700; font-size: 0.82rem; color: #1e3a5f; }
+    .comment-author { font-weight: 700; font-size: 0.82rem; color: #13224F; }
     .comment-type-badge {
         font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 20px;
         text-transform: uppercase; letter-spacing: 0.4px;
     }
-    .badge-note    { background: #e0e7ff; color: #3730a3; }
-    .badge-info    { background: #dbeafe; color: #1d4ed8; }
+    .badge-note    { background: #FDECF4; color: #A3125A; }
+    .badge-info    { background: #FDECF4; color: #C21766; }
     .badge-success { background: #d1fae5; color: #065f46; }
     .badge-alert   { background: #fee2e2; color: #991b1b; }
     .comment-time { font-size: 0.72rem; color: #94a3b8; margin-left: auto; }
@@ -263,25 +263,25 @@
         transition: all 0.2s; display: flex; align-items: center;
         justify-content: center; gap: 4px; white-space: nowrap;
     }
-    .ctype-btn.active, .ctype-btn:hover { border-color: #2563eb; background: #dbeafe; color: #1d4ed8; }
+    .ctype-btn.active, .ctype-btn:hover { border-color: #E5267B; background: #FDECF4; color: #C21766; }
     .ctype-btn[data-type="success"].active, .ctype-btn[data-type="success"]:hover { border-color: #10b981; background: #d1fae5; color: #065f46; }
     .ctype-btn[data-type="alert"].active, .ctype-btn[data-type="alert"]:hover { border-color: #ef4444; background: #fee2e2; color: #991b1b; }
     .ctype-btn[data-type="info"].active, .ctype-btn[data-type="info"]:hover { border-color: #0ea5e9; background: #e0f2fe; color: #0369a1; }
     .comment-input-row { display: flex; gap: 10px; align-items: flex-start; }
     .comment-self-avatar {
         width: 36px; height: 36px; border-radius: 50%;
-        background: linear-gradient(135deg, #6366f1, #4f46e5);
+        background: linear-gradient(135deg, #E5267B, #C21766);
         color: #fff; font-size: 0.7rem; font-weight: 700;
         display: flex; align-items: center; justify-content: center;
         flex-shrink: 0; text-transform: uppercase;
-        box-shadow: 0 2px 6px rgba(99,102,241,0.3);
+        box-shadow: 0 2px 6px rgba(229, 38, 123,0.3);
     }
     .comment-input-wrap {
         flex: 1; background: #f1f5f9; border-radius: 14px;
         border: 1.5px solid #e2e8f0; transition: border-color 0.2s, box-shadow 0.2s;
         overflow: hidden;
     }
-    .comment-input-wrap:focus-within { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.1); background: #fff; }
+    .comment-input-wrap:focus-within { border-color: #E5267B; box-shadow: 0 0 0 3px rgba(229, 38, 123,0.1); background: #fff; }
     .comment-textarea {
         width: 100%; border: none; background: transparent;
         padding: 10px 14px 6px; font-size: 0.88rem; color: #1e293b;
@@ -291,13 +291,13 @@
     .comment-input-footer { display: flex; align-items: center; justify-content: space-between; padding: 4px 10px 8px 14px; }
     .comment-char-count { font-size: 0.7rem; color: #94a3b8; }
     .comment-send-btn {
-        background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff;
+        background: linear-gradient(135deg, #E5267B, #C21766); color: #fff;
         border: none; border-radius: 10px; padding: 6px 16px; font-size: 0.8rem;
         font-weight: 600; cursor: pointer; transition: all 0.2s;
         display: flex; align-items: center; gap: 6px;
-        box-shadow: 0 2px 8px rgba(37,99,235,0.25);
+        box-shadow: 0 2px 8px rgba(229, 38, 123,0.25);
     }
-    .comment-send-btn:hover { background: linear-gradient(135deg, #1d4ed8, #1e3a8a); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(37,99,235,0.35); }
+    .comment-send-btn:hover { background: linear-gradient(135deg, #C21766, #13224F); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(229, 38, 123,0.35); }
     .comment-send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
     @media (max-width: 576px) {
         .comment-type-row { flex-wrap: wrap; }
@@ -319,7 +319,7 @@
     let _commentType       = 'note';
 
     const _avatarGradients = [
-        ['#6366f1','#4f46e5'], ['#ec4899','#be185d'], ['#f59e0b','#b45309'],
+        ['#E5267B','#C21766'], ['#ec4899','#be185d'], ['#f59e0b','#b45309'],
         ['#10b981','#047857'], ['#0ea5e9','#0369a1'], ['#8b5cf6','#6d28d9'],
         ['#ef4444','#b91c1c'], ['#14b8a6','#0f766e'],
     ];

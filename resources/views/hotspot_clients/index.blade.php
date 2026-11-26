@@ -4,7 +4,7 @@
 @endsection
 @section('content')
     <section class="section">
-        <div class="section-header d-flex justify-content-between align-items-center">
+        <div class="section-header d-flex justify-content-between align-items-center cv-band">
             <h1 class="page-title-heading">
                 <span class="page-title-icon"><i class="fas fa-wifi"></i></span>
                 Hotspot Clients
@@ -101,10 +101,10 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);
+            background: linear-gradient(135deg, #C21766 0%, #E5267B 100%);
             color: #fff;
             font-size: 1rem;
-            box-shadow: 0 4px 12px rgba(79,70,229,.25);
+            box-shadow: 0 4px 12px rgba(194, 23, 102,.25);
         }
     </style>
 @endsection
