@@ -15,6 +15,7 @@
         ['route' => 'mikrotik.index',          'icon' => 'fa-shield-alt',  'label' => __('menu.hotspot_autoblock_tab'), 'active' => request()->is('mikrotik') || request()->is('mikrotik/settings*'),
          'badge' => $hsCounts['unknown'], 'tone' => 'red', 'hint' => $hsCounts['unknown'] . ' new device(s) waiting'],
         ['route' => 'hotspotZones.index',      'icon' => 'fa-broadcast-tower', 'label' => __('menu.hotspot_zones_tab'), 'active' => request()->is('hotspotZones*') || request()->is('hotspot/*')],
+        ['route' => 'cardSellers.index',       'icon' => 'fa-id-card',     'label' => __('models/cardSellers.plural'), 'active' => request()->is('cardSellers*')],
     ];
     // only the tabs this user's role may open (config/roles.php)
     $hsTabs = array_values(array_filter($hsTabs, function ($t) {

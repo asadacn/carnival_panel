@@ -253,12 +253,20 @@
                 <div class="hz-field">
                     <label class="hz-label"><i class="fas fa-bolt"></i> Has UPS</label>
                     <div class="hz-select-wrap">
-                        {!! Form::select('has_ups', ['Disable'=>'NO','Enable'=>'YES'], null, ['class'=>'hz-select']) !!}
+                        {!! Form::select('has_ups', [0=>'NO',1=>'YES'], isset($hotspotZone) ? (int) $hotspotZone->hasUps() : 0, ['class'=>'hz-select']) !!}
                     </div>
                 </div>
                 <div class="hz-field">
                     <label class="hz-label"><i class="fas fa-plug"></i> UPS Adapter</label>
                     {!! Form::text('usp_adapter', null, ['class'=>'hz-input','placeholder'=>'Adapter model']) !!}
+                </div>
+                <div class="hz-field">
+                    <label class="hz-label"><i class="fas fa-car-battery"></i> UPS Model</label>
+                    {!! Form::text('usp_model', null, ['class'=>'hz-input','placeholder'=>'e.g. Mini UPS 12V']) !!}
+                </div>
+                <div class="hz-field">
+                    <label class="hz-label"><i class="fas fa-map-marker-alt"></i> GPS Location</label>
+                    @include('partials.gps_field', ['name' => 'gps_location', 'value' => isset($hotspotZone) ? $hotspotZone->gps_location : null, 'inputClass' => 'hz-input'])
                 </div>
             </div>
 

@@ -2,7 +2,7 @@
 
 return array (
   'singular' => 'কার্ড বিক্রেতা',
-  'plural' => 'কার্ড বিক্রেতাদেরা',
+  'plural' => 'কার্ড বিক্রেতা',
   'fields' =>
   array (
     'id' => 'আইডি',

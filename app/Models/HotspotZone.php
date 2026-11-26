@@ -47,6 +47,7 @@ class HotspotZone extends Model
         'card_seller',
         'status',
         'usp_adapter',
+        'usp_model',
         'has_ups',
         'gps_location',
         'gps_updated_at',
@@ -87,8 +88,37 @@ class HotspotZone extends Model
         'card_seller' => 'nullable',
         'status' => 'required',
         'usp_adapter' =>'nullable',
-        'has_ups' => 'nullable'
+        'usp_model' => 'nullable|string|max:255',
+        'has_ups' => 'nullable',
+        'gps_location' => 'nullable|string|max:255',
     ];
 
+    /**
+     * has_ups is a boolean column, but the forms used to send "Enable" / "Disable", which a strict
+     * MySQL refuses for a tinyint. Store 1 / 0 whatever the form or an import sends.
+     */
+    public function setHasUpsAttribute($value): void
+    {
+        $this->attributes['has_ups'] = static::truthy($value) ? 1 : 0;
+    }
 
+    /** The zone has a UPS (1 / "1" / true, and the old "Enable" / "yes" values). */
+    public function hasUps(): bool
+    {
+        return static::truthy($this->attributes['has_ups'] ?? null);
+    }
+
+    public function isEnabled(): bool
+    {
+        return strtolower((string) $this->status) === 'enable';
+    }
+
+    public static function truthy($value): bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+
+        return in_array(strtolower(trim((string) $value)), ['1', 'enable', 'enabled', 'yes', 'true', 'on'], true);
+    }
 }

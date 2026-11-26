@@ -70,6 +70,8 @@ abstract class LocalDatabaseTestCase extends TestCase
         '2026_11_23_000001_create_hotspot_payments_table',
         '2026_11_23_000002_add_speed_to_hotspot_clients_table',
         '2026_11_23_000003_add_fair_usage_and_extensions_to_hotspot_clients',
+        // card sellers (shown on hotspot zones)
+        '2022_09_27_203549_create_card_sellers_table',
         // panel roles (admin / manager / staff)
         '2026_11_25_000002_add_role_to_users_table',
     ];

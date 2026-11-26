@@ -22,6 +22,11 @@
                     {!! Form::label('address', __('models/clients.fields.address').':', ['class' => 'form-label']) !!}
                     {!! Form::text('address', null, ['class' => 'form-control', 'placeholder' => 'Enter client address']) !!}
                 </div>
+                <div class="col-md-12">
+                    {!! Form::label('gps_location', 'GPS location:', ['class' => 'form-label']) !!}
+                    @include('partials.gps_field', ['name' => 'gps_location', 'value' => isset($client) ? $client->gps_location : null, 'inputClass' => 'form-control', 'id' => 'gps_location'])
+                    <small class="text-muted">Standing at the client's house? Tap “Get my location” to fill it.</small>
+                </div>
             </div>
         </div>
     </div>

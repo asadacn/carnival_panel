@@ -32,36 +32,52 @@ class HotspotZoneController extends AppBaseController
     //         ->with('hotspotZones', $hotspotZones);
     // }
 
+    /**
+     * Zone list. Every field of a zone is shown (router, ONU, card seller, UPS, GPS), and the
+     * page filters / searches in the browser, so all zones are sent at once (a few hundred at most).
+     */
     public function index(Request $request)
     {
+        $zones = HotspotZone::query()->orderBy('zone_id')->get();
 
-        if ($request->ajax()) {
+        // card_seller holds the card seller's id
+        $sellerIds = $zones->pluck('card_seller')->filter(fn ($v) => is_numeric($v))->unique()->values();
+        $sellers = $sellerIds->isEmpty()
+            ? collect()
+            : \App\Models\CardSeller::withTrashed()->whereIn('id', $sellerIds)->get(['id', 'name', 'contact', 'store_title'])->keyBy('id');
 
-            $data = HotspotZone::all();
-
-            return DataTables::of($data)->addIndexColumn()
-                ->addColumn('action', function ($zone) {
-                    $viewUrl   = route('hotspotZones.show',    [$zone->id]);
-                    $editUrl   = route('hotspotZones.edit',    [$zone->id]);
-                    $deleteUrl = route('hotspotZones.destroy', [$zone->id]);
-
-                    $btn  = '<div class="btn-group btn-group-toggle">';
-                    $btn .= '<a href="' . $viewUrl   . '" class="btn btn-light action-btn"><i class="fa fa-eye"></i></a>';
-                    $btn .= '<a href="' . $editUrl   . '" class="btn btn-warning action-btn edit-btn"><i class="fa fa-edit"></i></a>';
-                    $btn .= '<a href="' . $deleteUrl . '" data-id="' . $zone->id . '" class="btn btn-danger btn-sm deleteClient"><i class="fa fa-trash"></i></a>';
-                    $btn .= '</div>';
-                    return $btn;
-                })
-                ->addColumn('has_ups', function ($zone) {
-                    return $zone->has_ups;
-                })
-                ->rawColumns(['action'])
-                ->make(true);
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json(['data' => $zones->map(function ($z) use ($sellers) {
+                $row = $z->toArray();
+                $row['has_ups'] = $z->hasUps();
+                $row['card_seller_name'] = optional($sellers->get((int) $z->card_seller))->name;
+                return $row;
+            })]);
         }
 
+        $stats = [
+            'total'    => $zones->count(),
+            'enabled'  => $zones->filter(fn ($z) => $z->isEnabled())->count(),
+            'ups'      => $zones->filter(fn ($z) => $z->hasUps())->count(),
+            'gps'      => $zones->filter(fn ($z) => trim((string) $z->gps_location) !== '')->count(),
+        ];
+        $stats['disabled'] = $stats['total'] - $stats['enabled'];
 
+        return view('hotspot_zones.index', compact('zones', 'sellers', 'stats'));
+    }
 
-        return view('hotspot_zones.index');
+    /** gps_updated_at follows changes of the GPS text typed in the form. */
+    private function stampGps(array $input, ?HotspotZone $zone = null): array
+    {
+        if (array_key_exists('gps_location', $input)) {
+            $new = trim((string) $input['gps_location']);
+            $old = $zone ? trim((string) $zone->gps_location) : '';
+            if ($new !== $old) {
+                $input['gps_updated_at'] = $new === '' ? null : now();
+            }
+        }
+
+        return $input;
     }
 
     /**
@@ -89,7 +105,7 @@ class HotspotZoneController extends AppBaseController
      */
     public function store(CreateHotspotZoneRequest $request)
     {
-        $input = $request->all();
+        $input = $this->stampGps($request->all());
 
         $hotspotZone = $this->hotspotZoneRepository->create($input);
 
@@ -156,7 +172,7 @@ class HotspotZoneController extends AppBaseController
             return redirect(route('hotspotZones.index'));
         }
 
-        $hotspotZone = $this->hotspotZoneRepository->update($request->all(), $id);
+        $hotspotZone = $this->hotspotZoneRepository->update($this->stampGps($request->all(), $hotspotZone), $id);
 
         Flash::success(__('messages.updated', ['model' => __('models/hotspotZones.singular')]));
 

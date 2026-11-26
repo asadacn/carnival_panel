@@ -1,8 +1,8 @@
 <?php
 
 return array (
-  'singular' => 'CardSeller',
-  'plural' => 'CardSellers',
+  'singular' => 'Card seller',
+  'plural' => 'Card sellers',
   'fields' =>
   array (
     'id' => 'Id',

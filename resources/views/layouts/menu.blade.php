@@ -194,7 +194,7 @@
 
         @can('hotspot.use')
         {{-- one entry for the whole hotspot business; its pages share a tab bar (hotspot/_nav) --}}
-        <li class="menu-item-featured {{ Request::is('hotspot', 'hotspot/*', 'hotspotZones*', 'hotspotClients*', 'hotspot-payments*', 'mikrotik', 'mikrotik/*') ? 'active' : '' }}">
+        <li class="menu-item-featured {{ Request::is('hotspot', 'hotspot/*', 'hotspotZones*', 'hotspotClients*', 'hotspot-payments*', 'mikrotik', 'mikrotik/*', 'cardSellers*', 'cardseller/*') ? 'active' : '' }}">
             <a href="{{ route('hotspot.hub') }}"><i class="fa fa-wifi"></i><span>@lang('menu.hotspot')</span></a>
         </li>
         @endcan
@@ -240,12 +240,6 @@
         @can('tickets.handle')
         <li class="menu-item-featured {{ Request::is('technicians*') ? 'active' : '' }}">
             <a href="{{ route('technicians') }}"><i class="fa fa-tools"></i><span>@lang('menu.technicians')</span></a>
-        </li>
-        @endcan
-
-        @can('setup.manage')
-        <li class="menu-item-featured {{ Request::is('cardSellers*') ? 'active' : '' }}">
-            <a href="{{ route('cardSellers.index') }}"><i class="fa fa-credit-card"></i><span>@lang('models/cardSellers.plural')</span></a>
         </li>
         @endcan
 

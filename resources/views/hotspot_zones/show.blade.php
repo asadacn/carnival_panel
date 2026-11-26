@@ -273,7 +273,7 @@
             <div class="hz-field-row">
                 <span class="hz-field-label">Has UPS</span>
                 <span class="hz-field-value">
-                    @if($hotspotZone->has_ups === 'Enable')
+                    @if($hotspotZone->hasUps())
                         <span class="hz-yes-badge"><i class="fas fa-bolt"></i> YES</span>
                     @else
                         <span class="hz-no-badge"><i class="fas fa-times"></i> NO</span>
