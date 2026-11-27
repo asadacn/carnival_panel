@@ -83,8 +83,8 @@
     .us-dialog p.sub{margin:-8px 0 0;color:var(--muted);font-size:.86rem}
     .us-f{display:grid;gap:6px}
     .us-f label{font-weight:700;font-size:.82rem;color:#334155;margin:0}
-    .us-f input{height:44px;border:1.5px solid var(--line);border-radius:11px;padding:0 12px;font-size:.95rem;width:100%;color:var(--ink);background:#fff}
-    .us-f input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 4px rgba(229,38,123,.12)}
+    .us-f input,.us-f select{height:44px;border:1.5px solid var(--line);border-radius:11px;padding:0 12px;font-size:.95rem;width:100%;color:var(--ink);background:#fff}
+    .us-f select:focus,.us-f input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 4px rgba(229,38,123,.12)}
     .us-f .err{color:var(--red);font-size:.8rem}
     .us-f small{color:var(--muted);font-size:.78rem}
     .us-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -165,7 +165,7 @@
                         </div>
                         <div class="us-act">
                             <button type="button" class="us-btn is-sm" data-open="edit" {{ $ready ? '' : 'disabled' }}
-                                    data-user="{{ json_encode(['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'phone' => $u->phone, 'role' => $role]) }}"><i class="fas fa-pen"></i> Edit</button>
+                                    data-user="{{ json_encode(['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'phone' => $u->phone, 'role' => $role, 'technician_id' => $u->technician_id ?? null]) }}"><i class="fas fa-pen"></i> Edit</button>
                             <button type="button" class="us-btn is-sm" data-open="password" data-id="{{ $u->id }}" data-user="{{ json_encode(['id' => $u->id, 'name' => $u->name]) }}"><i class="fas fa-key"></i> Password</button>
                             @unless ($isMe)
                                 <form method="POST" action="{{ route('users.toggle', $u->id) }}" style="margin:0">
@@ -243,6 +243,19 @@
                 </div>
                 @error('role')<span class="err">{{ $message }}</span>@enderror
             </div>
+            @if ($techLinkReady)
+                <div class="us-f" id="u-tech-wrap" {{ old('role') === 'technician' ? '' : 'hidden' }}>
+                    <label for="u-tech">Which technician is this?</label>
+                    <select id="u-tech" name="technician_id">
+                        <option value="">Pick a technician…</option>
+                        @foreach ($technicians as $t)
+                            <option value="{{ $t->id }}" {{ (string) old('technician_id') === (string) $t->id ? 'selected' : '' }}>{{ $t->name }} · {{ $t->phone }}{{ $t->status === 'active' ? '' : ' (inactive)' }}</option>
+                        @endforeach
+                    </select>
+                    <small>On their phone they see only this technician's tickets.</small>
+                    @error('technician_id')<span class="err">{{ $message }}</span>@enderror
+                </div>
+            @endif
             <div class="us-f" id="u-pass-wrap">
                 <label for="u-pass">Password</label>
                 <input id="u-pass" type="text" name="password" minlength="8" maxlength="100" autocomplete="new-password">
@@ -291,6 +304,19 @@
     };
     var dlgUser = document.getElementById('dlg-user'), dlgPass = document.getElementById('dlg-pass');
 
+    // "Which technician" only for the Technician role
+    function syncTech() {
+        var wrap = document.getElementById('u-tech-wrap');
+        if (!wrap) return;
+        var picked = document.querySelector('#user-form input[name="role"]:checked');
+        var on = picked && picked.value === 'technician';
+        wrap.hidden = !on;
+        document.getElementById('u-tech').required = on;
+    }
+    document.getElementById('user-form').addEventListener('change', function (e) {
+        if (e.target.name === 'role') syncTech();
+    });
+
     function openUser(mode, u) {
         var f = document.getElementById('user-form');
         var edit = mode === 'edit';
@@ -307,7 +333,9 @@
             document.getElementById('u-email').value = u.email || '';
             document.getElementById('u-phone').value = u.phone || '';
             var r = document.getElementById('u-role-' + u.role); if (r) r.checked = true;
+            var ts = document.getElementById('u-tech'); if (ts) ts.value = u.technician_id || '';
         }
+        syncTech();
         dlgUser.showModal();
         document.getElementById('u-name').focus();
     }

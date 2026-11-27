@@ -7,6 +7,7 @@ use App\Models\ComplainType;
 use App\Models\Technician;
 use App\Models\Ticket;
 use App\Models\TicketTimeline;
+use App\Services\OutageWatch;
 use App\Services\TicketAi;
 use App\Services\TicketNotifier;
 use Illuminate\Support\Facades\Log;
@@ -331,6 +332,9 @@ class TicketManager extends Component
             }
         }
 
+        // several "no internet" tickets from one area in a short time: likely a line outage
+        $outage = app(OutageWatch::class)->check($ticket, (bool) $this->send_telegram);
+
         $share = $this->sharePayload($ticket);
 
         $this->resetForm();
@@ -342,6 +346,10 @@ class TicketManager extends Component
             "Ticket #{$ticket->id} created" . ($technician ? " and assigned to {$technician->name}" : ''),
             $problems
         );
+        if ($outage) {
+            $this->toast('warning', "Possible line outage in {$outage['label']}: {$outage['clients']} clients without internet in the last "
+                . app(OutageWatch::class)->windowMinutes() . ' minutes.' . (!empty($outage['alerted']) ? ' Telegram alert sent.' : ''));
+        }
         $this->dispatchBrowserEvent('ticket-created', $share);
     }
 
@@ -563,38 +571,11 @@ class TicketManager extends Component
             return;
         }
 
-        $previous = $ticket->status;
-        $ticket->forceFill(['status' => 'closed', 'closed_at' => now()])->save();
-
-        $note = trim((string) $note);
-        $ticket->log('Closed', $note !== '' ? Str::limit($note, 500) : "Status changed from {$previous} to closed.");
-
-        // a closed install ticket switches the client from Pending to Active (once it has its customer ID)
-        $installNote = '';
-        if ($ticket->isNewConnection() && $ticket->client && $ticket->client->isPending()) {
-            if ($ticket->client->activateIfReady()) {
-                $ticket->log('Client activated', 'Installed and customer ID present: client is now Active.');
-                $installNote = ' The client is now Active';
-            } elseif (!$ticket->client->hasCustomerId()) {
-                $installNote = '. The client stays Pending until the customer ID is added';
-            }
-        } elseif ($ticket->isNewConnection() && $ticket->client && $ticket->client->hasCustomerId()
-            && in_array($ticket->client->status, ['Expired', 'Registered'], true) && !$ticket->client->closed_at) {
-            // install finished for a client we already had (e.g. merged after its ID matched): the line is live now
-            $ticket->client->forceFill(['status' => 'Active'])->save();
-            $ticket->log('Client activated', 'New connection installed: client is now Active.');
-            $installNote = ' The client is now Active';
-        }
-
-        $problems = [];
-        if ($ticket->client) {
-            // the dialog may send its own text (edited by staff or written by AI); otherwise the standard one
-            $smsText = trim(preg_replace('/\s+/u', ' ', (string) $smsText));
-            $this->smsClient($ticket->client, $smsText !== '' ? Str::limit($smsText, 300, '') : $this->notifier()->closedSms($ticket), $problems);
-        }
+        // status, timeline, install activation and the client SMS (the dialog may send its own text)
+        $result = app(\App\Services\TicketCloser::class)->close($ticket, (string) $note, $smsText, (bool) $this->send_sms);
 
         $this->highlight = $ticket->id;
-        $this->toastResult("Ticket #{$ticket->id} closed" . $installNote, $problems);
+        $this->toastResult("Ticket #{$ticket->id} closed" . $result['install_note'], $result['problems']);
     }
 
     public function reopenTicket($ticketId)
@@ -942,7 +923,8 @@ class TicketManager extends Component
                             $x->where('name', 'like', $like)
                                 ->orWhere('username', 'like', $like)
                                 ->orWhere('contact', 'like', $like)
-                                ->orWhere('secondary_contact', 'like', $like);
+                                ->orWhere('secondary_contact', 'like', $like)
+                                ->orWhere('address', 'like', $like);
                         });
                     });
             });
@@ -1086,6 +1068,8 @@ class TicketManager extends Component
 
         return view('livewire.ticket-manager', [
             'aiEnabled'           => app(TicketAi::class)->enabled(),
+            'outages'             => app(OutageWatch::class)->current(),
+            'outageWindow'        => app(OutageWatch::class)->windowMinutes(),
             'ncIsps'              => $ncIsps,
             'ncPackages'          => $ncPackages,
             'tickets'             => $tickets,

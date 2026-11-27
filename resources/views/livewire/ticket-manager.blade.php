@@ -47,6 +47,22 @@
         </div>
     </div>
 
+    {{-- Likely line outage: several "no internet" tickets from one area (App\Services\OutageWatch) --}}
+    @foreach($outages as $outage)
+        <div class="tk-outage" role="alert" wire:key="outage-{{ md5($outage['key']) }}">
+            <span class="tk-outage-ic"><i class="fas fa-broadcast-tower"></i></span>
+            <div class="tk-outage-txt">
+                <b>Possible line outage: {{ $outage['label'] }}</b>
+                <span>{{ $outage['clients'] }} clients without internet in the last {{ $outageWindow }} minutes (first at {{ $outage['since']->format('h:i A') }}). Check the line, OLT or splitter before visiting each client.</span>
+            </div>
+            <div class="tk-outage-ids">
+                @foreach($outage['tickets'] as $id)
+                    <button type="button" wire:click="focusTicket({{ $id }})" title="Show ticket #{{ $id }}">#{{ $id }}</button>
+                @endforeach
+            </div>
+        </div>
+    @endforeach
+
     @if($showCreateForm)
         @include('livewire.ticket-manager._create-form')
     @endif

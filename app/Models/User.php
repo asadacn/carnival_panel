@@ -27,6 +27,7 @@ class User extends Authenticatable
         'is_active',
         'phone',
         'last_login_at',
+        'technician_id',
     ];
 
     /**
@@ -59,5 +60,16 @@ class User extends Authenticatable
     public function isPanelAdmin(): bool
     {
         return $this->panelRole() === \App\Support\Roles::ADMIN;
+    }
+
+    /** Technician accounts work on the tickets of this technician (Users page). */
+    public function technician()
+    {
+        return $this->belongsTo(Technician::class);
+    }
+
+    public function isTechnician(): bool
+    {
+        return $this->panelRole() === 'technician';
     }
 }

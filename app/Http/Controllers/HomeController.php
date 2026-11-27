@@ -57,6 +57,11 @@ class HomeController extends Controller
 
     public function index(Request $request)
     {
+        // technicians work from their phone page, not the office dashboard
+        if ($request->user() && method_exists($request->user(), 'isTechnician') && $request->user()->isTechnician()) {
+            return redirect()->route('tech.tickets');
+        }
+
         $today = Carbon::today('Asia/Dhaka');
         $tomorrow = Carbon::tomorrow('Asia/Dhaka');
 

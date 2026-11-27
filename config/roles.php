@@ -39,6 +39,12 @@ return [
             'description' => 'Clients and tickets only: see, add and edit clients, and open and handle tickets.',
             'color' => '#22B573',
         ],
+        'technician' => [
+            'label' => 'Technician',
+            'label_bn' => 'টেকনিশিয়ান',
+            'description' => 'Field technician on a phone: sees only the tickets assigned to them, adds notes and supplies used, and closes them.',
+            'color' => '#0FA3B1',
+        ],
     ],
 
     /*
@@ -56,6 +62,7 @@ return [
         'sms.send'          => ['label' => 'Send a single SMS, see SMS log',               'roles' => ['manager']],
         'sms.bulk'          => ['label' => 'Bulk SMS, voice campaigns, templates',         'roles' => ['manager']],
         'tickets.handle'    => ['label' => 'Open and handle tickets, technicians',         'roles' => ['manager', 'staff']],
+        'tickets.own'       => ['label' => 'My tickets: work on the tickets assigned to me (technician phone page)', 'roles' => ['technician']],
         'hotspot.use'       => ['label' => 'Hotspot clients: add, renew, extend',          'roles' => ['manager']],
         'network.manage'    => ['label' => 'Hotspot zones and settings, router dashboard, device allow / block', 'roles' => ['manager']],
         'network.configure' => ['label' => 'Router API, sync token, backups',              'roles' => []],
@@ -144,6 +151,7 @@ return [
 
         // tickets
         'tickets.analytics'                => 'reports.view',
+        'tech.tickets'                     => 'tickets.own',
         'tickets.*'                        => 'tickets.handle',
         'technicians'                      => 'tickets.handle',
         'complain-types.*'                 => 'setup.manage',

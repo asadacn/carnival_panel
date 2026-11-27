@@ -48,4 +48,5 @@ return [
     'scheduled_tasks' => 'নির্ধারিত কাজ',
     'churn' => 'গ্রাহক হারানো',
     'reminder_tone' => 'রিমাইন্ডারের ভাষা',
+    'my_tickets' => 'আমার টিকেট',
 ];

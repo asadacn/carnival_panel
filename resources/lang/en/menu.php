@@ -48,4 +48,5 @@ return [
     'scheduled_tasks' => 'Scheduled Tasks',
     'churn' => 'Churn Tracker',
     'reminder_tone' => 'Reminder Tone',
+    'my_tickets' => 'My Tickets',
 ];

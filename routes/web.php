@@ -208,6 +208,8 @@ Route::get('/tickets', TicketManager::class)->name('tickets.live');
 Route::post('/tickets/send-telegram', [App\Http\Controllers\TicketController::class, 'sendTelegramToGroup'])->name('tickets.send-telegram');
 
 Route::get('/technicians', TechnicianManager::class)->name('technicians');
+// technician accounts: the tickets assigned to them, on their phone
+Route::get('/my-tickets', App\Http\Livewire\TechTickets::class)->name('tech.tickets');
 
 // Employees & salary
 Route::post('employees/{employee}/toggle-status', [App\Http\Controllers\EmployeeController::class, 'toggleStatus'])->name('employees.toggle-status');

@@ -77,8 +77,12 @@ abstract class LocalDatabaseTestCase extends TestCase
         '2021_12_01_213554_create_investments_table',
         '2026_11_27_000001_create_inventory_tables',
         '2026_11_27_000002_new_connection_tickets',
+        // areas (outage alerts group tickets by the area named in the client's address)
+        '2022_01_06_161411_create_areas_table',
         // panel roles (admin / manager / staff)
         '2026_11_25_000002_add_role_to_users_table',
+        // technician accounts (users.technician_id)
+        '2026_11_28_000001_add_technician_id_to_users_table',
     ];
 
     protected static $schemaReady = false;
@@ -134,7 +138,7 @@ abstract class LocalDatabaseTestCase extends TestCase
         // Start every test from empty billing tables, whatever an earlier run left behind.
         // Rolled back with the transaction, so nothing is lost for good.
         foreach ([
-            'inventory_movements', 'inventory_items', 'salary_payments', 'salary_advances', 'salary_slips', 'employees', 'office_expenses',
+            'areas', 'inventory_movements', 'inventory_items', 'salary_payments', 'salary_advances', 'salary_slips', 'employees', 'office_expenses',
             'ticket_timelines', 'tickets', 'technicians', 'complain_types',
             'hotspot_notifications', 'hotspot_extensions', 'hotspot_payments', 'hotspot_device_usage', 'hotspot_client_devices', 'hotspot_clients', 'client_wallet_transactions', 'due_bill_payments', 'due_bills', 'sms_logs', 'sms_campaigns', 'client_comments', 'clients', 'users',
         ] as $table) {

@@ -15,7 +15,7 @@
         @endif
     </div>
 
-    @if($authUser)
+    @if($authUser && Gate::allows('clients.view'))
         {{-- Quick client search: type a name, customer ID or phone and jump straight to the client --}}
         <div class="navbar-center">
             <div class="nav-search" id="navSearch"
@@ -45,7 +45,8 @@
     @endif
 
     <div class="navbar-right">
-        @if($authUser)
+        {{-- technician accounts have no client search or office quick actions --}}
+        @if($authUser && Gate::allows('clients.view'))
             <button type="button" class="navbar-icon-btn nav-search-open-btn" id="navSearchOpen" title="{{ __('messages.quick_search_placeholder') }}" aria-label="Search clients">
                 <i class="fas fa-search"></i>
             </button>

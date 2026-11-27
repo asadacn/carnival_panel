@@ -82,11 +82,20 @@
          A section header is printed only when the signed-in role can see at least one item under it. --}}
     <ul class="sidebar-menu">
 
+        @if (auth()->user() && auth()->user()->isTechnician())
+        {{-- technician accounts: only their own tickets (phone page) --}}
+        <li class="side-menus menu-item-featured {{ Request::is('my-tickets*') ? 'active' : '' }}">
+            <a class="nav-link" href="{{ route('tech.tickets') }}">
+                <i class="fas fa-clipboard-list"></i><span>@lang('menu.my_tickets')</span>
+            </a>
+        </li>
+        @else
         <li class="side-menus menu-item-featured {{ Request::is('home*', 'dashboard') ? 'active' : '' }}">
             <a class="nav-link" href="{{route('dashboard')}}">
                 <i class="fas fa-chart-line"></i><span>@lang('menu.dashboard')</span>
             </a>
         </li>
+        @endif
 
         {{-- Customers & support --}}
         @if (Gate::any(['clients.view', 'tickets.handle']))

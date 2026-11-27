@@ -33,6 +33,8 @@ class UserController extends Controller
             'matrix' => Roles::matrix(),
             'ready' => $ready,
             'me' => $request->user(),
+            'technicians' => \App\Models\Technician::orderByRaw("status = 'active' desc")->orderBy('name')->get(['id', 'name', 'phone', 'status']),
+            'techLinkReady' => Schema::hasColumn('users', 'technician_id'),
         ]);
     }
 
@@ -45,8 +47,9 @@ class UserController extends Controller
             'email' => 'required|email|max:255|unique:users,email',
             'phone' => 'nullable|string|max:20',
             'role' => ['required', Rule::in(Roles::keys())],
+            'technician_id' => $this->technicianRule(),
             'password' => 'required|string|min:8|max:100',
-        ]);
+        ], $this->technicianMessages());
 
         $user = User::create([
             'name' => trim($data['name']),
@@ -55,7 +58,7 @@ class UserController extends Controller
             'role' => $data['role'],
             'is_active' => true,
             'password' => Hash::make($data['password']),
-        ]);
+        ] + $this->technicianLink($data));
 
         return $this->done($request, $user->name . ' can now sign in as ' . Roles::label($user->role) . '.');
     }
@@ -69,7 +72,8 @@ class UserController extends Controller
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'phone' => 'nullable|string|max:20',
             'role' => ['required', Rule::in(Roles::keys())],
-        ]);
+            'technician_id' => $this->technicianRule(),
+        ], $this->technicianMessages());
 
         if ($user->panelRole() === Roles::ADMIN && $data['role'] !== Roles::ADMIN) {
             if ($user->is($request->user())) {
@@ -85,7 +89,7 @@ class UserController extends Controller
             'email' => strtolower(trim($data['email'])),
             'phone' => $data['phone'] ?? null,
             'role' => $data['role'],
-        ])->save();
+        ] + $this->technicianLink($data))->save();
 
         return $this->done($request, $user->name . ' saved as ' . Roles::label($user->role) . '.');
     }
@@ -132,6 +136,31 @@ class UserController extends Controller
             ->where(fn ($q) => $q->where('role', Roles::ADMIN)->orWhereNull('role'))
             ->where('is_active', true)
             ->count();
+    }
+
+    /** A technician account must say which technician it is (and only one account per technician). */
+    private function technicianRule(): array
+    {
+        if (!Schema::hasColumn('users', 'technician_id')) {
+            return ['nullable'];
+        }
+
+        return ['nullable', 'required_if:role,technician', 'integer', 'exists:technicians,id'];
+    }
+
+    private function technicianMessages(): array
+    {
+        return ['technician_id.required_if' => 'Pick which technician this account is for.'];
+    }
+
+    /** technician_id only for technician accounts; any other role clears it. */
+    private function technicianLink(array $data): array
+    {
+        if (!Schema::hasColumn('users', 'technician_id')) {
+            return [];
+        }
+
+        return ['technician_id' => $data['role'] === 'technician' ? (int) $data['technician_id'] : null];
     }
 
     private function rolesReady(): bool

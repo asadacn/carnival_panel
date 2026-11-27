@@ -160,4 +160,16 @@
     .tk-ai-sms textarea { width: 100%; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; font-size: .92rem; font-family: "Hind Siliguri", inherit; }
     .tk-ai-sms small { color: #64748b; font-size: .76rem; }
     @keyframes tkAiIn { from { opacity: .001; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+    /* Likely line outage banner */
+    .tk-outage { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; margin: 0 0 14px; padding: 14px 16px; border-radius: 16px; background: linear-gradient(90deg, #FFF1F0, #FFF7ED); border: 1px solid #FECACA; box-shadow: 0 12px 26px -22px rgba(224,72,63,.8); animation: tkAiIn .35s ease both; }
+    .tk-outage-ic { width: 42px; height: 42px; flex: none; border-radius: 13px; display: grid; place-items: center; color: #fff; background: #E0483F; box-shadow: 0 0 0 0 rgba(224,72,63,.5); animation: tkPulse 1.8s infinite; }
+    .tk-outage-txt { flex: 1 1 320px; display: grid; gap: 2px; }
+    .tk-outage-txt b { color: #B42318; font-size: .98rem; }
+    .tk-outage-txt span { color: #7A2E0E; font-size: .84rem; }
+    .tk-outage-ids { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tk-outage-ids button { border: 1px solid #FECACA; background: #fff; color: #B42318; border-radius: 999px; padding: 4px 11px; font-size: .8rem; font-weight: 700; }
+    .tk-outage-ids button:hover { background: #FEE4E2; }
+    @keyframes tkPulse { 0% { box-shadow: 0 0 0 0 rgba(224,72,63,.5); } 70% { box-shadow: 0 0 0 12px rgba(224,72,63,0); } 100% { box-shadow: 0 0 0 0 rgba(224,72,63,0); } }
+    @media (prefers-reduced-motion: reduce) { .tk-outage-ic { animation: none; } }
 </style>
