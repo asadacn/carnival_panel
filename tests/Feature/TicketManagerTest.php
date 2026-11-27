@@ -735,6 +735,47 @@ class TicketManagerTest extends LocalDatabaseTestCase
             });
     }
 
+    public function test_technicians_page_counts_overdue_and_closed_this_month_and_filters(): void
+    {
+        $busy = $this->tech('Late Lutfor');
+        $idle = $this->tech('Idle Imran', ['status' => 'inactive']);
+        $this->ticket($this->client(), ['technician_id' => $busy->id, 'status' => 'in_progress', 'priority' => 'high', 'assigned_at' => now()->subHours(3)]);
+        $this->ticket($this->client(), ['technician_id' => $busy->id, 'status' => 'closed', 'closed_at' => now()]);
+        $this->ticket($this->client(), ['technician_id' => $busy->id, 'status' => 'closed', 'closed_at' => now()->subMonthsNoOverflow(2)]);
+
+        Livewire::test(TechnicianManager::class)
+            ->assertViewHas('stats', fn ($s) => $s['active'] === 1 && $s['inactive'] === 1 && $s['overdue'] === 1 && $s['closed'] === 1)
+            ->assertViewHas('technicians', function ($techs) {
+                $t = $techs->firstWhere('name', 'Late Lutfor');
+
+                return (int) $t->overdue_tickets === 1 && (int) $t->closed_this_month === 1 && (int) $t->total_tickets === 3;
+            })
+            ->call('setStatusFilter', 'inactive')
+            ->assertSee('Idle Imran')->assertDontSee('Late Lutfor')
+            ->call('clearFilters')
+            ->set('search', 'lutfor')
+            ->assertSee('Late Lutfor')->assertDontSee('Idle Imran');
+    }
+
+    public function test_technician_form_adds_edits_and_toggles_status(): void
+    {
+        $lw = Livewire::test(TechnicianManager::class)
+            ->call('create')->assertSet('showForm', true)
+            ->call('store')->assertHasErrors(['name' => 'required', 'phone' => 'required'])
+            ->set('name', 'Form Farid')->set('phone', '01700000999')
+            ->call('store')->assertHasNoErrors()->assertSet('showForm', false)->assertSee('Technician added');
+
+        $tech = Technician::where('phone', '01700000999')->firstOrFail();
+        $lw->call('edit', $tech->id)->assertSet('isEdit', true)->assertSet('showForm', true)
+            ->set('telegram_id', '12345')->call('update')->assertHasNoErrors();
+        $this->assertSame('12345', $tech->fresh()->telegram_id);
+
+        $lw->call('toggleStatus', $tech->id);
+        $this->assertSame('inactive', $tech->fresh()->status);
+        $lw->call('toggleStatus', $tech->id);
+        $this->assertSame('active', $tech->fresh()->status);
+    }
+
     public function test_analytics_average_resolution_time_now_works(): void
     {
         $ticket = $this->ticket($this->client(), ['opened_at' => now()->subHours(5)]);

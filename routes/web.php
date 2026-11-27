@@ -123,6 +123,13 @@ Route::resource('office-expenses', OfficeExpenseController::class);
 
 Route::get('/dashboard', [App\Http\Controllers\HomeController::class, 'index'])->name('dashboard');
 
+// AI: questions about the business numbers (dashboard), churn tracker, reminder SMS tone
+Route::post('/dashboard/ask', [App\Http\Controllers\AiInsightsController::class, 'ask'])->name('dashboard.ask');
+Route::get('/reports/churn', [App\Http\Controllers\ChurnController::class, 'index'])->name('reports.churn');
+Route::get('/billing/reminder-tone', [App\Http\Controllers\ReminderToneController::class, 'edit'])->name('reminder-tone.edit');
+Route::post('/billing/reminder-tone', [App\Http\Controllers\ReminderToneController::class, 'update'])->name('reminder-tone.update');
+Route::post('/billing/reminder-tone/ai', [App\Http\Controllers\ReminderToneController::class, 'generate'])->name('reminder-tone.generate');
+
 Route::resource('hotspotZones', App\Http\Controllers\HotspotZoneController::class);
 
 Route::get('cardSellers/export/', [App\Http\Controllers\CardSellerController::class, 'export'])->name('cardseller.export');
@@ -258,6 +265,18 @@ Route::post('clients/{clientId}/wallet/receive', [ClientWalletController::class,
 Route::post('clients/{clientId}/wallet/refund', [ClientWalletController::class, 'refund'])->name('client-wallet.refund');
 Route::post('clients/{clientId}/wallet/settle-deposit', [ClientWalletController::class, 'settleDeposit'])->name('client-wallet.settle');
 Route::post('clients/{clientId}/wallet/apply-advance', [ClientWalletController::class, 'applyAdvance'])->name('client-wallet.apply');
+
+// Inventory: ISP supplies stock (used on tickets from the ticket screen)
+Route::get('inventory', [App\Http\Controllers\InventoryController::class, 'index'])->name('inventory.index');
+Route::post('inventory', [App\Http\Controllers\InventoryController::class, 'store'])->name('inventory.store');
+Route::get('inventory/{item}', [App\Http\Controllers\InventoryController::class, 'show'])->whereNumber('item')->name('inventory.show');
+Route::put('inventory/{item}', [App\Http\Controllers\InventoryController::class, 'update'])->whereNumber('item')->name('inventory.update');
+Route::post('inventory/{item}/stock-in', [App\Http\Controllers\InventoryController::class, 'stockIn'])->whereNumber('item')->name('inventory.stock-in');
+Route::post('inventory/{item}/adjust', [App\Http\Controllers\InventoryController::class, 'adjust'])->whereNumber('item')->name('inventory.adjust');
+Route::post('inventory/{item}/toggle', [App\Http\Controllers\InventoryController::class, 'toggle'])->whereNumber('item')->name('inventory.toggle');
+
+// A pending client (new connection) gets the customer ID the ISP gave
+Route::post('clients/{clientId}/customer-id', [ClientController::class, 'setCustomerId'])->whereNumber('clientId')->name('clients.customer-id');
 
 // Scheduled tasks (Settings): what runs on its own and how to switch the scheduler on
 Route::get('settings/scheduled-tasks', [App\Http\Controllers\ScheduledTaskController::class, 'index'])->name('scheduled-tasks.index');

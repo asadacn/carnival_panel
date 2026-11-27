@@ -955,6 +955,85 @@ class ClientController extends AppBaseController
     }
 
     /**
+     * Give a pending client (new connection) the customer ID the ISP sent (AJAX or form).
+     * Also usable to correct an ID. The client becomes Active when its install ticket is closed.
+     */
+    public function setCustomerId(Request $request, $clientId)
+    {
+        $client = Client::findOrFail($clientId);
+        $id = trim((string) $request->input('username'));
+
+        // The ID already belongs to a client with the same phone: same person, merge the new record into it.
+        $merger = app(\App\Services\ClientMerger::class);
+        $owner = $id !== '' ? $merger->owner($client, $id) : null;
+        if ($owner && $merger->canMerge($client, $owner)) {
+            $owner = $merger->merge($client, $owner);
+            foreach (\App\Models\Ticket::where('client_id', $owner->id)->where('kind', \App\Models\Ticket::KIND_NEW_CONNECTION)->active()->get() as $t) {
+                $t->log('Merged with existing client', "Customer ID {$id} already belonged to {$owner->name} with the same phone, so this new connection was moved to that client.");
+            }
+            $message = "Customer ID {$id} already belonged to {$owner->name} with the same phone number. The new connection was merged into that client.";
+
+            if ($request->expectsJson()) {
+                return response()->json(['success' => true, 'merged' => true, 'message' => $message, 'client_id' => $owner->id,
+                    'redirect' => route('clients.show', $owner->id), 'username' => $id, 'status' => $owner->status]);
+            }
+
+            return redirect()->route('clients.show', $owner->id)->with('customer_id_ok', $message);
+        }
+
+        $validator =\Illuminate\Support\Facades\Validator::make(['username' => $id], [
+            'username' => [
+                'required', 'string', 'max:255',
+                // deleted clients count too: the database key (isp_code, username) includes them
+                \Illuminate\Validation\Rule::unique('clients', 'username')->ignore($client->id)
+                    ->where(fn ($q) => $q->where('isp_code', $client->isp_code)),
+            ],
+        ], ['username.unique' => $this->customerIdTakenMessage($client, $id)]);
+
+        if ($validator->fails()) {
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => $validator->errors()->first('username')], 422);
+            }
+
+            return back()->withErrors($validator, 'customerId')->withInput();
+        }
+
+        $old = $client->username;
+        $client->forceFill(['username' => $id])->save();
+        $activated = $client->activateIfReady();
+
+        foreach (\App\Models\Ticket::where('client_id', $client->id)->where('kind', \App\Models\Ticket::KIND_NEW_CONNECTION)->get() as $t) {
+            $t->log('Customer ID added', ($old ? "Changed from {$old} to {$id}" : "Customer ID {$id}") . ($activated ? '. Client is now Active.' : '.'));
+        }
+
+        $message = "Customer ID {$id} saved for {$client->name}." . ($activated ? ' The client is now Active.' : ($client->isPending() ? ' The client stays Pending until the install ticket is closed.' : ''));
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'message' => $message, 'username' => $id, 'status' => $client->status]);
+        }
+
+        return back()->with('customer_id_ok', $message);
+    }
+
+    /** Why a customer ID cannot be used: who has it, and what to check. */
+    private function customerIdTakenMessage(Client $client, string $id): string
+    {
+        $owner = Client::withTrashed()->where('isp_code', $client->isp_code)->where('username', $id)->where('id', '!=', $client->id)->first();
+        if (!$owner) {
+            return 'Another client of this ISP already has this customer ID.';
+        }
+        if ($owner->trashed()) {
+            return "Customer ID {$id} belongs to the deleted client {$owner->name}. Restore that client instead, or check the ID.";
+        }
+        if (!$client->isPending()) {
+            return "Customer ID {$id} already belongs to {$owner->name}.";
+        }
+
+        return "Customer ID {$id} already belongs to {$owner->name}" . ($owner->contact ? " ({$owner->contact})" : '')
+            . ', but the phone number is different, so it was not merged. Check the ID, or correct the phone number first.';
+    }
+
+    /**
      * Add a client to the closed list (AJAX).
      */
     public function addToClosedList(Request $request, $clientId)

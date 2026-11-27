@@ -78,18 +78,63 @@
     });
 
     // ── confirmations ───────────────────────────────────────────────────────
+    // Close dialog: the technician's note, and (when SMS is on) the text the client gets.
+    // An empty SMS box sends the standard text; "AI" drafts one from the note (Claude, see App\Services\TicketAi).
+    var tkAiOn = {{ $aiEnabled ? 'true' : 'false' }};
+
     window.tkClose = function (id) {
+        var smsBox = document.getElementById('tkSms');
+        var smsOn = !smsBox || smsBox.checked;
+        var html = '<p class="mb-2" style="font-size:.92rem;color:#475569">Add a short note about what was done (optional).</p>'
+            + '<textarea id="tkCloseNote" class="swal2-textarea" style="margin:0;width:100%" maxlength="500" placeholder="e.g. Replaced the patch cord, speed normal"></textarea>';
+        if (smsOn) {
+            html += '<div class="tk-ai-sms"><label for="tkCloseSms"><span>SMS to the client</span>'
+                + (tkAiOn ? '<button type="button" class="tk-ai-btn" id="tkCloseAi"><i class="fas fa-magic"></i> Write with AI</button>' : '')
+                + '</label><textarea id="tkCloseSms" rows="3" maxlength="300" placeholder="Leave empty to send the standard SMS: আপনার টিকেট (#' + id + ') সমাধান সম্পন্ন হয়েছে। ধন্যবাদ!"></textarea>'
+                + '<small id="tkCloseSmsHint">' + (tkAiOn ? 'Write the note first, then let AI turn it into a short Bangla SMS. You can edit it.' : 'Optional.') + '</small></div>';
+        }
+
         Swal.fire({
             title: 'Close ticket #' + id + '?',
-            text: 'Add a short note about what was done (optional). The client gets an SMS if SMS is switched on.',
-            input: 'textarea',
-            inputPlaceholder: 'e.g. Replaced the patch cord, speed normal',
-            inputAttributes: { maxlength: 500 },
+            html: html,
             showCancelButton: true,
             confirmButtonText: 'Close ticket',
-            confirmButtonColor: '#198754'
+            confirmButtonColor: '#198754',
+            focusConfirm: false,
+            didOpen: function () {
+                var note = document.getElementById('tkCloseNote');
+                if (note) { note.focus(); }
+                var ai = document.getElementById('tkCloseAi');
+                if (!ai) { return; }
+                ai.addEventListener('click', function () {
+                    var hint = document.getElementById('tkCloseSmsHint');
+                    var label = ai.innerHTML;
+                    ai.disabled = true;
+                    ai.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Writing…';
+                    component().call('aiCloseSms', id, note ? note.value : '').then(function (text) {
+                        if (text) {
+                            document.getElementById('tkCloseSms').value = text;
+                            hint.textContent = 'Written by AI. Read it once before closing; you can edit it.';
+                        } else {
+                            hint.textContent = 'AI could not write it right now. The standard SMS will be sent if you leave it empty.';
+                        }
+                    }).catch(function () {
+                        hint.textContent = 'AI could not write it right now.';
+                    }).finally(function () {
+                        ai.disabled = false;
+                        ai.innerHTML = label;
+                    });
+                });
+            },
+            preConfirm: function () {
+                var sms = document.getElementById('tkCloseSms');
+                return {
+                    note: (document.getElementById('tkCloseNote') || {}).value || '',
+                    sms: sms ? sms.value : ''
+                };
+            }
         }).then(function (r) {
-            if (r.isConfirmed) { component().call('closeTicket', id, r.value || ''); }
+            if (r.isConfirmed) { component().call('closeTicket', id, r.value.note, r.value.sms); }
         });
     };
 

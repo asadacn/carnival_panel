@@ -17,12 +17,17 @@
         @endif
     </div>
     <div class="cl-sub">
-        @if($portalUrl)
+        @if($username === '')
+            {{-- new connection: the ISP has not given the customer ID yet --}}
+            <span class="cl-tag" style="background:#FEF1DF;color:#B45309" title="New connection: customer ID not added yet"><i class="fas fa-hourglass-half"></i> ID pending</span>
+        @elseif($portalUrl)
             <a href="{{ $portalUrl }}" target="_blank" rel="noopener" class="cl-username is-panel-link" title="{{ __('messages.quick_search_open_panel') }}">{{ $username }}<i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
         @else
             <span class="cl-username">{{ $username }}</span>
         @endif
-        <button type="button" class="cl-copy" data-copy="{{ $username }}" title="Copy customer ID" aria-label="Copy customer ID {{ $username }}"><i class="far fa-copy"></i></button>
+        @if($username !== '')
+            <button type="button" class="cl-copy" data-copy="{{ $username }}" title="Copy customer ID" aria-label="Copy customer ID {{ $username }}"><i class="far fa-copy"></i></button>
+        @endif
         <span class="cl-isp cl-isp-{{ \Illuminate\Support\Str::slug($ispCode) }}">{{ ucfirst($ispCode) }}</span>
         @if(filled($client->package))
             <span class="cl-pkg-inline">{{ $client->package }}</span>

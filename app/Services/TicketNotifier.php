@@ -21,6 +21,10 @@ class TicketNotifier
 
     public function receivedSms(Ticket $ticket): string
     {
+        if ($ticket->isNewConnection()) {
+            return "আপনার নতুন সংযোগের অনুরোধ (#{$ticket->id}) গ্রহণ করা হয়েছে। শীঘ্রই আমাদের টেকনিশিয়ান যোগাযোগ করবেন।";
+        }
+
         return "আপনার অভিযোগ (#{$ticket->id}) গ্রহণ করা হয়েছে। শীঘ্রই সমাধান করা হবে।";
     }
 
@@ -31,24 +35,28 @@ class TicketNotifier
 
     public function closedSms(Ticket $ticket): string
     {
+        if ($ticket->isNewConnection()) {
+            return "আপনার নতুন সংযোগ (#{$ticket->id}) চালু হয়েছে। কার্নিভাল ইন্টারনেটে স্বাগতম!";
+        }
+
         return "আপনার টিকেট (#{$ticket->id}) সমাধান সম্পন্ন হয়েছে। ধন্যবাদ!";
     }
 
     /** Announcement for the team's Telegram group when a ticket is created. */
     public function groupText(Ticket $ticket, Client $client): string
     {
-        $type = $ticket->complainType ? $ticket->complainType->name : 'N/A';
+        $type = $ticket->typeName();
 
-        return "🔔 নতুন টিকেট তৈরি হয়েছে!\n\n📄 টিকেট ID: {$ticket->id}\n👤ক্লায়েন্ট আইডি: {$client->username}\n ক্লায়েন্ট: {$client->name}\n🏠ঠিকানাঃ {$client->address}\n📞 {$client->contact}\n⚙️ ধরন: {$type}\n🔥 Priority: "
+        return "🔔 নতুন টিকেট তৈরি হয়েছে!\n\n📄 টিকেট ID: {$ticket->id}\n👤ক্লায়েন্ট আইডি: " . ($client->username ?: 'অপেক্ষমাণ') . "\n ক্লায়েন্ট: {$client->name}\n🏠ঠিকানাঃ {$client->address}\n📞 {$client->contact}\n⚙️ ধরন: {$type}\n🔥 Priority: "
             . ucfirst($ticket->priority) . "\n📝 বর্ণনা: " . Str::limit((string) $ticket->description, 100);
     }
 
     /** Private message to the technician who was just assigned. */
     public function technicianText(Ticket $ticket, Client $client): string
     {
-        $type = $ticket->complainType ? $ticket->complainType->name : 'N/A';
+        $type = $ticket->typeName();
 
-        return "🛠 আপনাকে একটি নতুন টিকেট অ্যাসাইন করা হয়েছে!\n\n📄টিকেট ID: {$ticket->id}\n👤ক্লায়েন্ট আইডি: {$client->username}\n👤 ক্লায়েন্ট: {$client->name}\n🏠 ঠিকানাঃ {$client->address}\n📞 {$client->contact}\n⚙️ ধরন: {$type}\n🔥 Priority: "
+        return "🛠 আপনাকে একটি নতুন টিকেট অ্যাসাইন করা হয়েছে!\n\n📄টিকেট ID: {$ticket->id}\n👤ক্লায়েন্ট আইডি: " . ($client->username ?: 'অপেক্ষমাণ') . "\n👤 ক্লায়েন্ট: {$client->name}\n🏠 ঠিকানাঃ {$client->address}\n📞 {$client->contact}\n⚙️ ধরন: {$type}\n🔥 Priority: "
             . ucfirst($ticket->priority) . "\n📝 বর্ণনা: " . Str::limit((string) $ticket->description, 120) . "\n⏱ ETA: {$ticket->eta_bangla}";
     }
 

@@ -6,6 +6,8 @@
     $expDays = $exp ? $today->diffInDays($exp->copy()->startOfDay(), false) : null;
     if ($client->closed_at) {
         $state = ['Closed', 'st-closed'];
+    } elseif ($client->isPending()) {
+        $state = ['Pending connection', 'st-pending'];
     } elseif ($exp && $expDays < 0) {
         $state = ['Expired', 'st-expired'];
     } else {
@@ -35,6 +37,18 @@
             </div>
 
             <div class="cp-facts">
+                @if(!$client->hasCustomerId())
+                    <span class="cp-fact cp-idpend">
+                        <i class="fas fa-hourglass-half"></i> Customer ID pending
+                        @can('clients.manage')
+                            <form method="POST" action="{{ route('clients.customer-id', $client->id) }}" class="cp-idform">
+                                @csrf
+                                <input type="text" name="username" maxlength="255" placeholder="ID from the ISP" aria-label="Customer ID" required value="{{ old('username') }}">
+                                <button type="submit">Save</button>
+                            </form>
+                        @endcan
+                    </span>
+                @endif
                 @if($client->username)
                     <span class="cp-fact">
                         <i class="fas fa-id-badge"></i>

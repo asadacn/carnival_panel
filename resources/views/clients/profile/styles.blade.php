@@ -294,3 +294,14 @@
     .cp-no-sms [onclick*="setSmsId"] { display:none !important; }
     .cp-no-billing a[href*="/due-bills/"], .cp-no-billing a[href*="/due-bill-payments/"] { pointer-events:none; color:inherit !important; text-decoration:none !important; }
     .cp-no-billing .cp-tile { cursor:default; }
+
+    /* new connection waiting for its customer ID */
+    .cp-avatar.st-pending { background:linear-gradient(135deg,#F7931E,#E07B0B); }
+    .cp-state.st-pending  { background:#FEF1DF; color:#B45309; }
+    .client-detail-page .cp-fact.cp-idpend { color:#FFD88A; font-weight:700; flex-wrap:wrap; }
+    .cp-idform { display:inline-flex; gap:6px; margin-left:4px; }
+    .cp-idform input { height:30px; border-radius:8px; border:1px solid rgba(255,255,255,.3); background:rgba(255,255,255,.12); color:#fff; padding:0 10px; font-size:.84rem; width:170px; }
+    .cp-idform input::placeholder { color:#C9D0E8; }
+    .cp-idform input:focus { outline:none; border-color:#FF8CC0; background:rgba(255,255,255,.18); }
+    .cp-idform button { height:30px; border:0; border-radius:8px; background:#E5267B; color:#fff; font-weight:700; padding:0 12px; font-size:.82rem; }
+    .cp-alert.tone-ok { background:#E8F7EF; border:1px solid #BDE8D2; color:#0E6B45; }

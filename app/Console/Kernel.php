@@ -36,6 +36,8 @@ class Kernel extends ConsoleKernel
             'due-bills:send-reminders' => fn ($e) => $e->dailyAt('09:00'),
             // MikroTik configuration backup (also started from router check-ins when due)
             'mikrotik:backup'          => fn ($e) => $e->dailyAt('03:00'),
+            // last month's business summary (AI, Bangla) to the owner's Telegram
+            'ai:monthly-summary'       => fn ($e) => $e->monthlyOn(1, '09:30'),
         ];
 
         foreach ($tasks as $command => $when) {

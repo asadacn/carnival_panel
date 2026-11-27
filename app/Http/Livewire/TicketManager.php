@@ -7,6 +7,7 @@ use App\Models\ComplainType;
 use App\Models\Technician;
 use App\Models\Ticket;
 use App\Models\TicketTimeline;
+use App\Services\TicketAi;
 use App\Services\TicketNotifier;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -57,6 +58,20 @@ class TicketManager extends Component
     public $priority = 'medium';
     public $description = '';
     public $new_technician_id = '';
+    public $aiSuggestion = null;  // last AI pick for this form: [type, priority, reason]
+
+    // ── New connection (ticket kind "new_connection") ──
+    public $ticketKind = 'support';
+    public $nc_name = '';
+    public $nc_contact = '';
+    public $nc_contact2 = '';
+    public $nc_address = '';
+    public $nc_isp = '';
+    public $nc_package = '';
+    public $nc_username = '';
+
+    // ── Customer ID typed on a pending new-connection ticket (keyed by ticket id) ──
+    public $customerId = [];
 
     // ── Notifications: apply to every action on this screen ──
     public $send_sms = true;
@@ -68,6 +83,11 @@ class TicketManager extends Component
     public $notes = [];         // text typed in the note box
     public $expanded = [];      // history panel is open
     public $highlight = null;   // ticket that was just changed: flash it once
+
+    // ── Supplies used on a ticket (inventory) ──
+    public $suppliesOpen = [];  // supplies panel is open
+    public $supplyItem = [];    // item picked in the panel
+    public $supplyQty = [];     // quantity typed in the panel
 
     protected $validationAttributes = [
         'selectedClient'    => 'client',
@@ -146,7 +166,7 @@ class TicketManager extends Component
         $this->priorityFilter = in_array($this->priorityFilter, Ticket::PRIORITIES, true) ? $this->priorityFilter : '';
         $this->technicianFilter = ($this->technicianFilter === 'none' || ctype_digit((string) $this->technicianFilter))
             ? (string) $this->technicianFilter : '';
-        $this->typeFilter = ctype_digit((string) $this->typeFilter) ? (string) $this->typeFilter : '';
+        $this->typeFilter = ($this->typeFilter === 'new' || ctype_digit((string) $this->typeFilter)) ? (string) $this->typeFilter : '';
         $this->q = mb_substr(trim((string) $this->q), 0, 100);
     }
 
@@ -183,13 +203,74 @@ class TicketManager extends Component
 
     public function resetForm()
     {
-        $this->reset(['clientSearch', 'selectedClient', 'complain_type_id', 'description', 'new_technician_id']);
+        $this->reset(['clientSearch', 'selectedClient', 'complain_type_id', 'description', 'new_technician_id',
+            'nc_name', 'nc_contact', 'nc_contact2', 'nc_address', 'nc_package', 'nc_username', 'aiSuggestion']);
         $this->priority = 'medium';
         $this->resetValidation();
     }
 
+    // ── AI (Claude) ──────────────────────────────────────────────────────────
+
+    /** Read the details box and pick the complaint type and priority. Staff can still change both. */
+    public function aiSuggest()
+    {
+        $ai = app(TicketAi::class);
+        if (!$ai->enabled()) {
+            $this->toast('info', 'AI is switched off (no API key).');
+
+            return;
+        }
+        if (mb_strlen(trim((string) $this->description)) < 3) {
+            $this->addError('description', 'Write what the client said first, then ask AI.');
+
+            return;
+        }
+
+        $types = ComplainType::orderBy('name')->get(['id', 'name']);
+        $pick = $ai->suggest((string) $this->description, $types);
+        if (!$pick) {
+            $this->toast('warning', 'AI could not suggest right now. Please choose yourself.');
+
+            return;
+        }
+
+        if ($pick['complain_type_id']) {
+            $this->complain_type_id = (string) $pick['complain_type_id'];
+        }
+        $this->priority = $pick['priority'];
+        $this->resetValidation(['complain_type_id', 'priority', 'description']);
+        $this->aiSuggestion = [
+            'type'     => $pick['complain_type_id'] ? optional($types->firstWhere('id', $pick['complain_type_id']))->name : null,
+            'priority' => $pick['priority'],
+            'reason'   => $pick['reason'],
+        ];
+    }
+
+    /**
+     * Draft the client's close SMS from the technician's note (called from the close dialog).
+     * Returns the text, or '' when AI is off or failed: the dialog then keeps the standard text.
+     */
+    public function aiCloseSms($ticketId, $note = '')
+    {
+        $ticket = $this->findTicket($ticketId);
+        if (!$ticket) {
+            return '';
+        }
+
+        return (string) app(TicketAi::class)->closeSms($ticket, (string) $note);
+    }
+
+    public function updatedNcIsp()
+    {
+        $this->nc_package = '';
+    }
+
     public function submitTicket()
     {
+        if ($this->ticketKind === Ticket::KIND_NEW_CONNECTION) {
+            return $this->submitNewConnection();
+        }
+
         $this->validate([
             'selectedClient'    => 'required|exists:clients,id,deleted_at,NULL',
             'complain_type_id'  => 'required|exists:complain_types,id',
@@ -264,6 +345,158 @@ class TicketManager extends Component
         $this->dispatchBrowserEvent('ticket-created', $share);
     }
 
+    /** New connection: save the client as Pending (customer ID may come later) and open the install ticket. */
+    protected function submitNewConnection()
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasColumn('tickets', 'kind')) {
+            $this->toast('error', 'New connections need the database update first (run the migrations).');
+
+            return;
+        }
+
+        $this->nc_isp = $this->nc_isp ?: $this->defaultIsp();
+        $this->nc_contact = preg_replace('/[^\d+]/', '', (string) $this->nc_contact);
+        $this->nc_contact2 = preg_replace('/[^\d+]/', '', (string) $this->nc_contact2);
+        $this->nc_username = trim((string) $this->nc_username);
+
+        $this->validate([
+            'nc_name'           => 'required|string|max:255',
+            'nc_contact'        => 'required|string|min:10|max:15',
+            'nc_contact2'       => 'nullable|string|max:15',
+            'nc_address'        => 'required|string|max:500',
+            'nc_isp'            => 'required|string|max:50',
+            'nc_package'        => 'nullable|string|max:255',
+            'nc_username'       => ['nullable', 'string', 'max:255', \Illuminate\Validation\Rule::unique('clients', 'username')
+                                        ->where(fn ($q) => $q->where('isp_code', $this->nc_isp)->whereNull('deleted_at'))],
+            'priority'          => 'required|in:low,medium,high',
+            'description'       => 'nullable|string|max:2000',
+            'new_technician_id' => 'nullable|exists:technicians,id',
+        ], [
+            'nc_name.required'    => 'Type the customer\'s name.',
+            'nc_contact.required' => 'Type a phone number (the client gets SMS updates on it).',
+            'nc_contact.min'      => 'That phone number looks too short.',
+            'nc_address.required' => 'Type the address where the line goes.',
+            'nc_username.unique'  => 'Another client of this ISP already has this customer ID.',
+        ]);
+
+        $technician = null;
+        if ($this->new_technician_id !== '' && $this->new_technician_id !== null) {
+            $technician = Technician::where('status', 'active')->find($this->new_technician_id);
+            if (!$technician) {
+                $this->addError('new_technician_id', 'This technician is not active. Please pick another one.');
+
+                return;
+            }
+        }
+
+        [$client, $ticket] = \Illuminate\Support\Facades\DB::transaction(function () {
+            $client = Client::create([
+                'name'              => trim($this->nc_name),
+                'contact'           => $this->nc_contact,
+                'secondary_contact' => $this->nc_contact2 ?: null,
+                'address'           => trim($this->nc_address),
+                'isp_code'          => strtolower($this->nc_isp),
+                'package'           => $this->nc_package ?: null,
+                'username'          => $this->nc_username !== '' ? $this->nc_username : null,
+                'status'            => Client::STATUS_PENDING,
+                'comment'           => 'New connection, ticket opened ' . now()->format('d M Y'),
+            ]);
+
+            $ticket = Ticket::create([
+                'client_id'   => $client->id,
+                'kind'        => Ticket::KIND_NEW_CONNECTION,
+                'description' => trim((string) $this->description),
+                'priority'    => $this->priority,
+                'status'      => 'pending',
+                'opened_at'   => now(),
+            ]);
+
+            return [$client, $ticket];
+        });
+
+        $ticket->setRelation('client', $client);
+        $ticket->log('New connection booked', trim($client->name . ', ' . $client->contact . ', ' . $client->address
+            . ($client->package ? ', package ' . $client->package : '')
+            . ', customer ID ' . ($client->hasCustomerId() ? $client->username : 'pending')));
+
+        $problems = [];
+        if ($technician) {
+            $this->assignNow($ticket, $technician, $problems);
+        } else {
+            $this->smsClient($client, $this->notifier()->receivedSms($ticket), $problems);
+        }
+        if ($this->send_telegram) {
+            $sent = $this->notifier()->telegramGroup($this->notifier()->groupText($ticket, $client));
+            if ($sent === false) {
+                $problems[] = 'the Telegram group message failed';
+            } elseif ($sent === null) {
+                $problems[] = 'the Telegram group is not configured';
+            }
+        }
+
+        $share = $this->sharePayload($ticket);
+        $this->resetForm();
+        $this->ticketKind = 'support';
+        $this->showCreateForm = false;
+        $this->resetFilters();
+        $this->highlight = $ticket->id;
+
+        $this->toastResult("New connection #{$ticket->id} booked for {$client->name}"
+            . ($technician ? " and assigned to {$technician->name}" : '')
+            . ($client->hasCustomerId() ? '' : ' (customer ID pending)'), $problems);
+        $this->dispatchBrowserEvent('ticket-created', $share);
+    }
+
+    /** Customer ID typed on a new-connection ticket card. */
+    public function saveCustomerId($ticketId)
+    {
+        $ticket = $this->findTicket($ticketId);
+        if (!$ticket || !$ticket->client) {
+            return;
+        }
+        $client = $ticket->client;
+        $id = trim((string) ($this->customerId[$ticketId] ?? ''));
+
+        if ($id === '') {
+            $this->toast('warning', 'Type the customer ID the ISP gave.');
+
+            return;
+        }
+        $taken = Client::withTrashed()->where('isp_code', $client->isp_code)->where('username', $id)->where('id', '!=', $client->id)->first();
+        if ($taken) {
+            $merger = app(\App\Services\ClientMerger::class);
+            if (!$taken->trashed() && $merger->canMerge($client, $taken)) {
+                // same ID and same phone: the existing client is this person, move the new connection to it
+                $owner = $merger->merge($client, $taken);
+                $ticket->log('Merged with existing client', "Customer ID {$id} already belonged to {$owner->name} with the same phone, so this new connection was moved to that client.");
+                unset($this->customerId[$ticketId]);
+                $this->highlight = $ticket->id;
+                $this->toast('success', "Customer ID {$id} already belonged to {$owner->name} (same phone). The new connection was merged into that client.");
+
+                return;
+            }
+
+            $this->toast('warning', $taken->trashed()
+                ? "Customer ID {$id} belongs to the deleted client {$taken->name}. Restore that client instead, or check the ID."
+                : "Customer ID {$id} already belongs to {$taken->name}" . ($taken->contact ? " ({$taken->contact})" : '') . ', and the phone number is different, so it was not merged. Check the ID or the phone.');
+
+            return;
+        }
+
+        $client->forceFill(['username' => $id])->save();
+        $activated = $client->activateIfReady();
+        $ticket->log('Customer ID added', "Customer ID {$id}" . ($activated ? '. Client is now Active.' : '.'));
+
+        unset($this->customerId[$ticketId]);
+        $this->highlight = $ticket->id;
+        $this->toast('success', "Customer ID {$id} saved for {$client->name}." . ($activated ? ' The client is now Active.' : ''));
+    }
+
+    protected function defaultIsp(): string
+    {
+        return strtolower((string) config('app.isp_code', 'carnival'));
+    }
+
     // ── Working on a ticket ───────────────────────────────────────────────────
 
     public function startReassign($ticketId)
@@ -318,7 +551,7 @@ class TicketManager extends Component
         $this->toastResult("Ticket #{$ticket->id} assigned to {$technician->name}", $problems);
     }
 
-    public function closeTicket($ticketId, $note = '')
+    public function closeTicket($ticketId, $note = '', $smsText = null)
     {
         $ticket = $this->findTicket($ticketId);
         if (!$ticket) {
@@ -336,13 +569,32 @@ class TicketManager extends Component
         $note = trim((string) $note);
         $ticket->log('Closed', $note !== '' ? Str::limit($note, 500) : "Status changed from {$previous} to closed.");
 
+        // a closed install ticket switches the client from Pending to Active (once it has its customer ID)
+        $installNote = '';
+        if ($ticket->isNewConnection() && $ticket->client && $ticket->client->isPending()) {
+            if ($ticket->client->activateIfReady()) {
+                $ticket->log('Client activated', 'Installed and customer ID present: client is now Active.');
+                $installNote = ' The client is now Active';
+            } elseif (!$ticket->client->hasCustomerId()) {
+                $installNote = '. The client stays Pending until the customer ID is added';
+            }
+        } elseif ($ticket->isNewConnection() && $ticket->client && $ticket->client->hasCustomerId()
+            && in_array($ticket->client->status, ['Expired', 'Registered'], true) && !$ticket->client->closed_at) {
+            // install finished for a client we already had (e.g. merged after its ID matched): the line is live now
+            $ticket->client->forceFill(['status' => 'Active'])->save();
+            $ticket->log('Client activated', 'New connection installed: client is now Active.');
+            $installNote = ' The client is now Active';
+        }
+
         $problems = [];
         if ($ticket->client) {
-            $this->smsClient($ticket->client, $this->notifier()->closedSms($ticket), $problems);
+            // the dialog may send its own text (edited by staff or written by AI); otherwise the standard one
+            $smsText = trim(preg_replace('/\s+/u', ' ', (string) $smsText));
+            $this->smsClient($ticket->client, $smsText !== '' ? Str::limit($smsText, 300, '') : $this->notifier()->closedSms($ticket), $problems);
         }
 
         $this->highlight = $ticket->id;
-        $this->toastResult("Ticket #{$ticket->id} closed", $problems);
+        $this->toastResult("Ticket #{$ticket->id} closed" . $installNote, $problems);
     }
 
     public function reopenTicket($ticketId)
@@ -408,6 +660,98 @@ class TicketManager extends Component
         unset($this->notes[$ticketId]);
         $this->expanded[$ticketId] = true;
         $this->toast('success', "Note added to ticket #{$ticket->id}.");
+    }
+
+    // ── Supplies (inventory) ──────────────────────────────────────────────────
+
+    public function toggleSupplies($ticketId)
+    {
+        if (!empty($this->suppliesOpen[$ticketId])) {
+            unset($this->suppliesOpen[$ticketId]);
+        } else {
+            $this->suppliesOpen[$ticketId] = true;
+        }
+    }
+
+    public function useSupply($ticketId)
+    {
+        if (!static::inventoryReady()) {
+            $this->toast('error', 'Inventory is not set up yet (the database update has not been run).');
+
+            return;
+        }
+
+        $itemId = $this->supplyItem[$ticketId] ?? null;
+        $qty = (float) str_replace(',', '.', (string) ($this->supplyQty[$ticketId] ?? ''));
+
+        if (!$itemId) {
+            $this->toast('warning', 'Pick the item that was used.');
+
+            return;
+        }
+        if (!($qty > 0)) {
+            $this->toast('warning', 'Type how much was used.');
+
+            return;
+        }
+
+        $ticket = $this->findTicket($ticketId);
+        $item = \App\Models\InventoryItem::find($itemId);
+        if (!$ticket || !$item) {
+            $this->toast('error', 'That ticket or item no longer exists.');
+
+            return;
+        }
+
+        try {
+            $move = app(\App\Services\InventoryService::class)->useOnTicket($ticket, $item, $qty);
+        } catch (\Throwable $e) {
+            $this->toast('warning', $e->getMessage());
+
+            return;
+        }
+
+        $ticket->log('Supplies used', \App\Models\InventoryItem::qty($qty) . " {$item->unit} {$item->name}" . " (stock now {$item->fresh()->stockLabel()})");
+
+        $this->supplyItem[$ticketId] = '';
+        $this->supplyQty[$ticketId] = '';
+        $fresh = $item->fresh();
+        $this->toast($fresh->isLow() || $fresh->isOut() ? 'warning' : 'success',
+            "Used " . \App\Models\InventoryItem::qty($qty) . " {$item->unit} {$item->name} on ticket #{$ticket->id}."
+            . ($fresh->isOut() ? ' That was the last of it.' : ($fresh->isLow() ? " Only {$fresh->stockLabel()} left." : '')));
+    }
+
+    public function returnSupply($movementId)
+    {
+        $use = \App\Models\InventoryMovement::with('item')->find($movementId);
+        if (!$use || $use->type !== 'used') {
+            $this->toast('error', 'That entry was not found.');
+
+            return;
+        }
+
+        try {
+            app(\App\Services\InventoryService::class)->returnUse($use);
+        } catch (\Throwable $e) {
+            $this->toast('warning', $e->getMessage());
+
+            return;
+        }
+
+        $name = optional($use->item)->name ?? 'item';
+        $unit = optional($use->item)->unit ?? '';
+        if ($ticket = Ticket::find($use->ticket_id)) {
+            $ticket->log('Supplies returned', \App\Models\InventoryItem::qty(abs($use->quantity)) . " {$unit} {$name} put back in stock");
+        }
+        $this->toast('success', "{$name} put back in stock.");
+    }
+
+    /** The inventory tables exist (the migration may not have run on this database yet). */
+    public static function inventoryReady(): bool
+    {
+        static $ready = null;
+
+        return $ready ?? ($ready = \Illuminate\Support\Facades\Schema::hasTable('inventory_movements'));
     }
 
     public function deleteTicket($ticketId)
@@ -528,10 +872,10 @@ class TicketManager extends Component
         return [
             'id'          => $ticket->id,
             'client'      => $client ? $client->name : '',
-            'username'    => $client ? $client->username : '',
+            'username'    => $client ? ($client->username ?: 'ID pending') : '',
             'contact'     => $client ? (string) $client->contact : '',
             'address'     => $client ? (string) $client->address : '',
-            'type'        => $ticket->complainType ? $ticket->complainType->name : 'N/A',
+            'type'        => $ticket->typeName(),
             'priority'    => ucfirst($ticket->priority),
             'status'      => ucfirst(str_replace('_', ' ', $ticket->status)),
             'description' => Str::limit((string) $ticket->description, 160),
@@ -574,7 +918,9 @@ class TicketManager extends Component
             $query->where('technician_id', (int) $this->technicianFilter);
         }
 
-        if ($this->typeFilter !== '') {
+        if ($this->typeFilter === 'new') {
+            $query->where('kind', Ticket::KIND_NEW_CONNECTION);
+        } elseif ($this->typeFilter !== '') {
             $query->where('complain_type_id', (int) $this->typeFilter);
         }
 
@@ -670,6 +1016,23 @@ class TicketManager extends Component
             ? TicketTimeline::whereIn('ticket_id', array_intersect($openPanels, $ticketIds))->orderByDesc('id')->get()->groupBy('ticket_id')
             : collect();
 
+        // Supplies used on the tickets of this page (+ the items to pick from when a panel is open)
+        $supplies = collect();
+        $supplyItems = collect();
+        if (static::inventoryReady() && $ticketIds) {
+            $moves = \App\Models\InventoryMovement::with('item')->whereIn('ticket_id', $ticketIds)
+                ->whereIn('type', ['used', 'returned'])->orderBy('id')->get();
+            $returnedIds = $moves->where('type', 'returned')->pluck('reverses_id')->filter()->flip();
+            $supplies = $moves->where('type', 'used')->map(function ($m) use ($returnedIds) {
+                $m->was_returned = isset($returnedIds[$m->id]);
+
+                return $m;
+            })->groupBy('ticket_id');
+            if (array_filter($this->suppliesOpen)) {
+                $supplyItems = \App\Models\InventoryItem::active()->orderBy('category')->orderBy('name')->get();
+            }
+        }
+
         $technicians = Technician::withCount(['tickets as open_tickets' => function ($q) {
             $q->active();
         }])->orderBy('name')->get();
@@ -710,13 +1073,30 @@ class TicketManager extends Component
             }
         }
 
+        // New connection form: ISPs and that ISP's packages
+        $ncIsps = [];
+        $ncPackages = collect();
+        if ($this->showCreateForm && $this->ticketKind === Ticket::KIND_NEW_CONNECTION) {
+            $ncIsps = \App\Models\Isp::query()->orderBy('isp_name')->pluck('isp_name', 'isp_code')->all() ?: [$this->defaultIsp() => ucfirst($this->defaultIsp())];
+            if (!$this->nc_isp || !isset($ncIsps[$this->nc_isp])) {
+                $this->nc_isp = isset($ncIsps[$this->defaultIsp()]) ? $this->defaultIsp() : (string) array_key_first($ncIsps);
+            }
+            $ncPackages = \App\Models\Package::where('isp_code', $this->nc_isp)->orderBy('price')->get(['title', 'price']);
+        }
+
         return view('livewire.ticket-manager', [
+            'aiEnabled'           => app(TicketAi::class)->enabled(),
+            'ncIsps'              => $ncIsps,
+            'ncPackages'          => $ncPackages,
             'tickets'             => $tickets,
             'counts'              => $this->counts(),
             'technicians'         => $technicians,
             'complainTypes'       => ComplainType::orderBy('name')->get(['id', 'name']),
             'repeat'              => $repeat,
             'timelines'           => $timelines,
+            'supplies'            => $supplies,
+            'supplyItems'         => $supplyItems,
+            'inventoryReady'      => static::inventoryReady(),
             'shares'              => $tickets->getCollection()->mapWithKeys(function ($t) {
                 return [$t->id => $this->sharePayload($t)];
             }),

@@ -29,6 +29,7 @@ class Ticket extends Model
         'client_id',
         'technician_id',
         'complain_type_id',
+        'kind',
         'description',
         'priority',
         'status',
@@ -67,6 +68,32 @@ class Ticket extends Model
     public function timeline()
     {
         return $this->hasMany(TicketTimeline::class);
+    }
+
+    /** Supplies taken out of stock for this ticket (see App\Services\InventoryService). */
+    public function supplyMovements()
+    {
+        return $this->hasMany(InventoryMovement::class);
+    }
+
+    // ── Kind ──────────────────────────────────────────────────────────────────
+
+    public const KIND_SUPPORT = 'support';
+    public const KIND_NEW_CONNECTION = 'new_connection';
+
+    public function isNewConnection(): bool
+    {
+        return $this->kind === self::KIND_NEW_CONNECTION;
+    }
+
+    /** "New connection" or the complaint type. */
+    public function typeName(): string
+    {
+        if ($this->isNewConnection()) {
+            return 'New connection';
+        }
+
+        return $this->complainType ? $this->complainType->name : 'N/A';
     }
 
     // ── Scopes ────────────────────────────────────────────────────────────────

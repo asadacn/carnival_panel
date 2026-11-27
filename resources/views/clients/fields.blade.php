@@ -124,7 +124,7 @@
                 </div>
                 <div class="col-md-6">
                     {!! Form::label('status', __('models/clients.fields.status').':', ['class' => 'form-label']) !!}
-                    {!! Form::select('status', ['Active' => 'Active', 'Expired' => 'Expired'], null, ['class' => 'form-select']) !!}
+                    {!! Form::select('status', ['Active' => 'Active', 'Expired' => 'Expired'] + ((isset($client) && $client->isPending()) ? ['Pending' => 'Pending (new connection)'] : []), null, ['class' => 'form-select']) !!}
                 </div>
                 <div class="col-md-6">
                     {!! Form::label('comment', __('models/clients.fields.comment').':', ['class' => 'form-label']) !!}

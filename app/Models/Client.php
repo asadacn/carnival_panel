@@ -100,7 +100,7 @@ class Client extends Model
         'billing_type'      => 'nullable|string|max:255',
         'gps_location'      => 'nullable|string|max:255',
         'expiration'        => 'nullable|date',
-        'status'            => 'required|in:Registered,Active,Expired',
+        'status'            => 'required|in:Registered,Active,Expired,Pending',
         'comment'           => 'nullable|string|max:500',
         'closed_at'         => 'nullable|date',
         'cable_returned_at' => 'nullable|date',
@@ -127,6 +127,56 @@ class Client extends Model
     public function scopeExpired($query)
     {
         return $query->where('status', 'Expired');
+    }
+
+    // ── New connections (opened as a ticket, customer ID comes later from the ISP) ──
+
+    public const STATUS_PENDING = 'Pending';
+
+    /** Client::pending()->get(): new connections that are not live yet */
+    public function scopePending($query)
+    {
+        return $query->where('status', self::STATUS_PENDING);
+    }
+
+    /** An empty customer ID is stored as NULL: many pending clients may wait for one (unique isp_code + username). */
+    public function setUsernameAttribute($value): void
+    {
+        $value = is_string($value) ? trim($value) : $value;
+        $this->attributes['username'] = ($value === '' || $value === null) ? null : $value;
+    }
+
+    public function isPending(): bool
+    {
+        return $this->status === self::STATUS_PENDING;
+    }
+
+    public function hasCustomerId(): bool
+    {
+        return trim((string) $this->username) !== '';
+    }
+
+    /**
+     * A pending client becomes Active once it has its customer ID and its new-connection
+     * ticket is closed (installed). Returns true when it was switched to Active now.
+     */
+    public function activateIfReady(): bool
+    {
+        if (!$this->isPending() || !$this->hasCustomerId()) {
+            return false;
+        }
+
+        $openInstall = Ticket::where('client_id', $this->id)
+            ->where('kind', Ticket::KIND_NEW_CONNECTION)
+            ->active()
+            ->exists();
+        if ($openInstall) {
+            return false;
+        }
+
+        $this->forceFill(['status' => 'Active'])->save();
+
+        return true;
     }
 
     /** Client::registered()->get() */

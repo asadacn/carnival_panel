@@ -62,6 +62,7 @@ return [
         'expenses.add'      => ['label' => 'Record daily office expenses',                 'roles' => ['manager']],
         'expenses.manage'   => ['label' => 'Edit / delete expenses, expense report',       'roles' => ['manager']],
         'setup.manage'      => ['label' => 'Packages, areas, collectors, card sellers, complaint types', 'roles' => ['manager']],
+        'inventory.manage'  => ['label' => 'Inventory: add items, stock in, stock count', 'roles' => ['manager']],
         'hr.manage'         => ['label' => 'Employees, salary sheet, advances',            'roles' => ['manager']],
         'investments.manage'=> ['label' => 'Investments',                                  'roles' => []],
         'settings.manage'   => ['label' => 'ISP settings',                                 'roles' => []],
@@ -89,6 +90,7 @@ return [
         'clients.store'                    => 'clients.manage',
         'clients.edit'                     => 'clients.manage',
         'clients.update'                   => 'clients.manage',
+        'clients.customer-id'              => 'clients.manage',
         'clients.addToClosedList'          => 'clients.manage',
         'clients.removeFromClosedList'     => 'clients.manage',
         'clients.updateCableReturn'        => 'clients.manage',
@@ -118,6 +120,8 @@ return [
         'due-bill-payments.*'              => 'billing.collect',
         'client-wallet.void'               => 'billing.void',
         'client-wallet.*'                  => 'billing.collect',
+        'reminder-tone.*'                  => 'billing.manage',
+        'reports.churn'                    => 'reports.view',
 
         // sms
         'solo_sms'                         => 'sms.send',
@@ -135,6 +139,8 @@ return [
 
         // dashboard commission unlock (revenue numbers)
         'dashboard.commission'             => 'reports.view',
+        // dashboard "Ask AI": business numbers, so the same people who see the reports
+        'dashboard.ask'                    => 'reports.view',
 
         // tickets
         'tickets.analytics'                => 'reports.view',
@@ -176,6 +182,7 @@ return [
         'salary-payments.*'                => 'hr.manage',
         'isp-settings.*'                   => 'settings.manage',
         'scheduled-tasks.*'                => 'settings.manage',
+        'inventory.*'                      => 'inventory.manage',
     ],
 
     /*

@@ -150,6 +150,11 @@ class DueBill extends Model
 
         $totalDue = $this->remaining_balance + $previousDue;
 
+        // tone line for how many bills are due (Billing -> Reminder SMS tone); none saved = no line
+        $billsDue = 1 + static::where('client_id', $this->client_id)->where('id', '!=', $this->id)
+            ->whereIn('status', ['unpaid', 'partially_paid', 'overdue'])->count();
+        $tone = app(\App\Services\ReminderTone::class)->lineFor($billsDue);
+
         $message = "প্রিয় {$this->client->name},\n"
             . "গ্রাহক আইডি: {$this->client->username}\n"
             . $this->month_year . " মাসের বকেয়া: {$currency}"
@@ -163,6 +168,11 @@ class DueBill extends Model
         $message .= $instruction . "\n"
             . $methods . ': ' . $paymentNumber
             . "\n- " . $ispName;
+
+        if ($tone !== '') {
+            // right after the greeting line
+            $message = preg_replace('/\n/', "\n" . str_replace(['\\', '$'], ['\\\\', '\\$'], $tone) . "\n", $message, 1);
+        }
 
         if (!logSms($this->client->contact, $message, 'unicode', $this->client_id, $this->client->username ?? null, 'reminder')) {
             Log::warning('Due bill reminder SMS failed', ['due_bill_id' => $this->id]);

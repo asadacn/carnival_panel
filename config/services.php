@@ -48,4 +48,22 @@ return [
         'group_chat_id' => env('TELEGRAM_GROUP_CHAT_ID'),
     ],
 
+    // AI on the ticket screen (category / priority suggestions and the close SMS).
+    // AI_PROVIDER: gemini (default) or anthropic. No key for the chosen provider = AI buttons hidden.
+    'ai' => [
+        'provider' => env('AI_PROVIDER', 'gemini'),
+    ],
+
+    'gemini' => [
+        'api_key' => env('GEMINI_API_KEY'),
+        'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+        'timeout' => (int) env('GEMINI_TIMEOUT', 25),
+    ],
+
+    'anthropic' => [
+        'api_key' => env('ANTHROPIC_API_KEY'),
+        'model' => env('ANTHROPIC_MODEL', 'claude-opus-5-5'),
+        'timeout' => (float) env('ANTHROPIC_TIMEOUT', 25),
+    ],
+
 ];

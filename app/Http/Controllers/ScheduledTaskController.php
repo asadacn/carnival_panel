@@ -119,6 +119,13 @@ class ScheduledTaskController extends Controller
                 'icon'  => 'fa-paper-plane', 'tone' => 'sky',
                 'needs' => ['Telegram bot token and chat ID (.env TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID)'],
             ],
+            'ai:monthly-summary' => [
+                'title' => 'Monthly business summary (AI)',
+                'title_bn' => 'মাসিক ব্যবসার সারাংশ',
+                'what'  => "On the 1st of every month, sends last month's numbers to the owner's Telegram chat: collection, dues, new / closed / expired clients, tickets, expenses and hotspot, written in Bangla by AI with a few suggestions. Without an AI key it sends the plain numbers.",
+                'icon'  => 'fa-magic', 'tone' => 'brand',
+                'needs' => ['Telegram bot token and chat ID (.env TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID)', 'AI key (.env GEMINI_API_KEY) for the written summary'],
+            ],
             'mikrotik:backup' => [
                 'title' => 'Router backup',
                 'title_bn' => 'রাউটার ব্যাকআপ',
@@ -139,6 +146,13 @@ class ScheduledTaskController extends Controller
             case 'clients:notify-expired':
                 $ok = trim((string) config('services.telegram.bot_token')) !== '' && trim((string) config('services.telegram.chat_id')) !== '';
                 return [[$ok ? 'Telegram is set' : 'Telegram bot token or chat ID missing', $ok ? 'ok' : 'bad']];
+            case 'ai:monthly-summary':
+                $tg = trim((string) config('services.telegram.bot_token')) !== '' && trim((string) config('services.telegram.chat_id')) !== '';
+                $ai = app(\App\Services\AiClient::class)->enabled();
+                return [
+                    [$tg ? 'Telegram is set' : 'Telegram bot token or chat ID missing', $tg ? 'ok' : 'bad'],
+                    [$ai ? 'AI key is set: the summary is written by AI' : 'No AI key: plain numbers are sent', $ai ? 'ok' : 'warn'],
+                ];
             case 'mikrotik:backup':
                 $lastOk = IspSetting::get('mikrotik_backup_last_ok');
                 $err = IspSetting::get('mikrotik_backup_last_error');

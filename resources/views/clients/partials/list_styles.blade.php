@@ -475,6 +475,10 @@
     .cl-actions .cl-btn-edit:hover { background: #fffbeb; color: #92400e; }
     .cl-actions .cl-btn-note { color: #0369a1; position: relative; }
     .cl-actions .cl-btn-note:hover { background: #f0f9ff; }
+    .cl-actions .cl-btn-wa { color: #1FA855; }
+    .cl-actions .cl-btn-wa i { font-size: 1rem; }
+    .cl-actions .cl-btn-wa .cl-btn-text { display: none; }
+    .cl-actions .cl-btn-wa:hover { background: #E9FBF0; color: #128C4A; }
     .cl-actions .cl-btn-more { border-radius: 0 9px 9px 0 !important; }
     .cl-actions .cl-btn-edit { display: none; }
     .cl-actions .cl-btn-edit .cl-btn-text { display: none; }
@@ -694,7 +698,8 @@
     .cl-table-card.is-cards .cl-actions { display: flex; width: 100%; }
     .cl-table-card.is-cards .cl-actions .cl-btn { flex: 1 1 auto; justify-content: center; padding: 10px 8px; font-size: .86rem; }
     .cl-table-card.is-cards .cl-actions .cl-btn-more { flex: 0 0 52px; }
-    .cl-table-card.is-cards .cl-actions .cl-btn-note { flex: 0 0 58px; }
+    .cl-table-card.is-cards .cl-actions .cl-btn-note,
+    .cl-table-card.is-cards .cl-actions .cl-btn-wa { flex: 0 0 58px; }
     .cl-table-card.is-cards .cl-actions .cl-btn-edit { display: inline-flex; border-radius: 0 !important; }
     .cl-table-card.is-cards .cl-actions .cl-btn-edit .cl-btn-text,
     .cl-table-card.is-cards .cl-actions .cl-btn-pay .cl-btn-text { display: inline; }

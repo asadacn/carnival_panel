@@ -8,6 +8,13 @@
     <section class="section client-detail-page {{ Gate::allows('billing.collect') ? '' : 'cp-no-billing' }} {{ Gate::allows('sms.send') ? '' : 'cp-no-sms' }}">
         @include('clients.profile.header')
 
+        @if (session('customer_id_ok'))
+            <div class="cp-alert tone-ok"><i class="fas fa-check-circle"></i><span>{{ session('customer_id_ok') }}</span></div>
+        @endif
+        @if ($errors->customerId->any())
+            <div class="cp-alert tone-warn"><i class="fas fa-exclamation-triangle"></i><span>{{ $errors->customerId->first() }}</span></div>
+        @endif
+
         @include('stisla-templates::common.errors')
 
         @include('clients.show_fields')

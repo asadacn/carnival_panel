@@ -13,6 +13,7 @@
     $technician = $ticket->technician;
     $showAssign = !$closed && (!$technician || !empty($reassigning[$ticket->id]));
     $historyOpen = !empty($expanded[$ticket->id]);
+    $suppliesPanel = !empty($suppliesOpen[$ticket->id]);
 @endphp
 <div class="tk-card s-{{ $group }} {{ $overdue ? 'overdue' : '' }} {{ (int) $highlight === $ticket->id ? 'tk-flash' : '' }}"
      wire:key="ticket-{{ $ticket->id }}" id="ticket-{{ $ticket->id }}"
@@ -23,7 +24,11 @@
         <div class="tk-client">
             @if($client)
                 <a href="{{ route('clients.show', $client->id) }}" class="tk-client-name" title="Open client profile">{{ $client->name }}</a>
-                <span class="tk-muted">{{ $client->username }}</span>
+                @if($client->hasCustomerId())
+                    <span class="tk-muted">{{ $client->username }}</span>
+                @else
+                    <span class="badge tk-idpend"><i class="fas fa-hourglass-half me-1"></i>ID pending</span>
+                @endif
                 @if($client->deleted_at)<span class="badge bg-secondary">deleted client</span>@endif
             @else
                 <span class="tk-muted">client removed</span>
@@ -47,12 +52,30 @@
         @if($client && $client->address)
             <span title="{{ $client->address }}"><i class="fas fa-map-marker-alt"></i>{{ \Illuminate\Support\Str::limit($client->address, 42) }}</span>
         @endif
-        <span class="tk-type"><i class="fas fa-tag me-1"></i>{{ optional($ticket->complainType)->name ?? 'N/A' }}</span>
+        @if($ticket->isNewConnection())
+            <span class="tk-type tk-type-new"><i class="fas fa-plug me-1"></i>New connection @if($client && $client->package)· {{ $client->package }}@endif</span>
+        @else
+            <span class="tk-type"><i class="fas fa-tag me-1"></i>{{ optional($ticket->complainType)->name ?? 'N/A' }}</span>
+        @endif
         <span class="{{ $waitClass }}" title="{{ $ticket->created_at->format('d M Y, h:i A') }}"><i class="far fa-clock"></i>{{ $ticket->created_at->diffForHumans() }}</span>
     </div>
 
     @if(trim((string) $ticket->description) !== '')
         <div class="tk-desc" title="{{ $ticket->description }}">{{ $ticket->description }}</div>
+    @endif
+
+    @if($ticket->isNewConnection() && $client && !$client->hasCustomerId())
+        <div class="tk-cid">
+            <span><i class="fas fa-id-badge me-1"></i><b>Customer ID pending.</b> Add it when the ISP sends it.</span>
+            <div class="tk-cid-form">
+                <input type="text" class="form-control form-control-sm" maxlength="255" placeholder="Customer ID from the ISP"
+                       wire:model.defer="customerId.{{ $ticket->id }}" wire:keydown.enter="saveCustomerId({{ $ticket->id }})" aria-label="Customer ID for ticket {{ $ticket->id }}">
+                <button type="button" class="btn btn-sm btn-primary" wire:click="saveCustomerId({{ $ticket->id }})"
+                        wire:loading.attr="disabled" wire:target="saveCustomerId({{ $ticket->id }})">Save ID</button>
+            </div>
+        </div>
+    @elseif($ticket->isNewConnection() && $client && $client->isPending())
+        <div class="tk-cid is-ok"><i class="fas fa-check-circle me-1"></i>Customer ID <b>{{ $client->username }}</b>. The client becomes Active when this ticket is closed.</div>
     @endif
 
     <div class="tk-foot">
@@ -107,6 +130,15 @@
                 </button>
             @endif
 
+            @if($inventoryReady)
+                @php $openUses = ($supplies[$ticket->id] ?? collect())->where('was_returned', false)->count(); @endphp
+                <button type="button" class="btn btn-sm {{ $suppliesPanel ? 'btn-secondary' : 'btn-outline-secondary' }}" wire:click="toggleSupplies({{ $ticket->id }})"
+                        title="Cable, ONU and other supplies used on this ticket">
+                    <i class="fas fa-boxes me-1"></i>Supplies
+                    @if($openUses)<span class="badge bg-light text-dark border">{{ $openUses }}</span>@endif
+                </button>
+            @endif
+
             <button type="button" class="btn btn-sm {{ $historyOpen ? 'btn-secondary' : 'btn-outline-secondary' }}" wire:click="toggleTimeline({{ $ticket->id }})"
                     title="History and notes">
                 <i class="fas fa-history me-1"></i>History
@@ -131,6 +163,45 @@
             </div>
         </div>
     </div>
+
+    @if($suppliesPanel && $inventoryReady)
+        @php $used = $supplies[$ticket->id] ?? collect(); @endphp
+        <div class="tk-supplies" wire:key="supplies-{{ $ticket->id }}">
+            <div class="tk-sup-form">
+                <select class="form-select form-select-sm" wire:model.defer="supplyItem.{{ $ticket->id }}" aria-label="Item used on ticket {{ $ticket->id }}">
+                    <option value="">Item used…</option>
+                    @foreach($supplyItems->groupBy(fn ($i) => $i->categoryLabel()) as $cat => $group)
+                        <optgroup label="{{ $cat }}">
+                            @foreach($group as $si)
+                                <option value="{{ $si->id }}" {{ $si->isOut() ? 'disabled' : '' }}>{{ $si->name }} — {{ $si->stockLabel() }} in stock{{ $si->isOut() ? ' (out)' : '' }}</option>
+                            @endforeach
+                        </optgroup>
+                    @endforeach
+                </select>
+                <input type="number" step="0.01" min="0.01" class="form-control form-control-sm tk-sup-qty" placeholder="Qty"
+                       wire:model.defer="supplyQty.{{ $ticket->id }}" wire:keydown.enter="useSupply({{ $ticket->id }})" aria-label="Quantity">
+                <button type="button" class="btn btn-sm btn-primary" wire:click="useSupply({{ $ticket->id }})"
+                        wire:loading.attr="disabled" wire:target="useSupply({{ $ticket->id }})"><i class="fas fa-minus-circle me-1"></i>Use</button>
+            </div>
+            @if($supplyItems->isEmpty())
+                <div class="tk-muted">No items in the inventory yet.@can('inventory.manage') <a href="{{ route('inventory.index') }}">Add them</a>.@endcan</div>
+            @endif
+            @forelse($used as $u)
+                <div class="tk-sup-row {{ $u->was_returned ? 'is-returned' : '' }}" wire:key="sup-{{ $u->id }}">
+                    <b>{{ \App\Models\InventoryItem::qty(abs($u->quantity)) }} {{ optional($u->item)->unit }}</b>
+                    <span>{{ optional($u->item)->name ?? 'Item' }}</span>
+                    <span class="tk-muted">{{ $u->created_at->diffForHumans() }} · {{ $u->performed_by }}</span>
+                    @if($u->was_returned)
+                        <span class="badge bg-light text-muted border">returned</span>
+                    @else
+                        <button type="button" class="tk-link" onclick="if(confirm('Put this back in stock?')) @this.call('returnSupply', {{ $u->id }})">Return</button>
+                    @endif
+                </div>
+            @empty
+                <div class="tk-muted">Nothing used on this ticket yet.</div>
+            @endforelse
+        </div>
+    @endif
 
     @if($historyOpen)
         <div class="tk-history" wire:key="history-{{ $ticket->id }}">

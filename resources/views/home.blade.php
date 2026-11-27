@@ -99,6 +99,29 @@
         @endcan
     </div>
 
+    {{-- ── ASK AI (business numbers only, see App\Services\AiInsights) ─── --}}
+    @if (Gate::allows('reports.view') && app(\App\Services\AiClient::class)->enabled())
+        <div class="cv-card cv-ask" id="cvAsk" data-url="{{ route('dashboard.ask') }}">
+            <div class="cv-ask-h">
+                <span class="cv-ask-ic"><i data-lucide="sparkles"></i></span>
+                <div>
+                    <h2>Ask AI about the business</h2>
+                    <p>Bangla, Banglish or English. It reads this month's and last month's totals, never client details.</p>
+                </div>
+            </div>
+            <form class="cv-ask-form" id="cvAskForm">
+                <input type="text" id="cvAskQ" maxlength="500" autocomplete="off" placeholder="e.g. ei mashe collection koto? gotomasher cheye kom na beshi?" aria-label="Your question">
+                <button type="submit" id="cvAskBtn"><i data-lucide="send"></i><span>Ask</span></button>
+            </form>
+            <div class="cv-ask-chips" id="cvAskChips">
+                @foreach (['এই মাসে কত টাকা কালেকশন হয়েছে?', 'Kon ISP te beshi client expire hocche?', 'How many tickets are open and who closed most?', 'Bakey kotojon client er 3 mash er beshi?'] as $q)
+                    <button type="button" class="cv-ask-chip">{{ $q }}</button>
+                @endforeach
+            </div>
+            <div class="cv-ask-out" id="cvAskOut" hidden aria-live="polite"></div>
+        </div>
+    @endif
+
     {{-- ── ANALYTICS ────────────────────────────────────────────────────── --}}
     <div class="cv-grid">
         <div class="cv-card {{ Gate::allows('sms.send') ? 'cv-span-2' : 'cv-span-3' }}">
@@ -547,6 +570,31 @@ a.cv-id:hover{text-decoration:underline}
 .cv-input:focus{outline:none;border-color:var(--brand);background:#fff;box-shadow:0 0 0 4px rgba(229,38,123,.12)}
 .cv-err{color:var(--coral);font-size:13px;font-weight:600}
 .cv-modal .cv-table-wrap{max-height:none}
+
+/* Ask AI */
+.cv-ask{margin-bottom:18px;padding:18px 20px;gap:12px;overflow:visible;background:linear-gradient(135deg,#fff 0%,#fff 60%,rgba(122,77,224,.05) 100%);border-color:rgba(122,77,224,.22)}
+.cv-ask-h{display:flex;gap:12px;align-items:center}
+.cv-ask-ic{width:42px;height:42px;flex:none;border-radius:13px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#7A4DE0,#E5267B);box-shadow:0 10px 22px -12px rgba(229,38,123,.9)}
+.cv-ask-h h2{font-size:17px;font-weight:700;margin:0}
+.cv-ask-h p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.cv-ask-form{display:flex;gap:8px}
+.cv-ask-form input{flex:1;min-width:0;height:48px;border:1.5px solid var(--line);border-radius:14px;padding:0 16px;font:500 15px var(--f-body);background:var(--soft);transition:border-color .2s,box-shadow .2s,background .2s}
+.cv-ask-form input:focus{outline:none;border-color:#7A4DE0;background:#fff;box-shadow:0 0 0 4px rgba(122,77,224,.12)}
+.cv-ask-form button{height:48px;padding:0 20px;border:0;border-radius:14px;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:8px;background:linear-gradient(90deg,#7A4DE0,#E5267B);box-shadow:0 12px 24px -14px rgba(229,38,123,.95)}
+.cv-ask-form button[disabled]{opacity:.7}
+.cv-ask-form button svg{width:16px;height:16px}
+.cv-ask-chips{display:flex;flex-wrap:wrap;gap:6px}
+.cv-ask-chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:600;color:var(--muted);transition:border-color .2s,color .2s}
+.cv-ask-chip:hover{border-color:#7A4DE0;color:#7A4DE0}
+.cv-ask-out{border-radius:14px;background:var(--soft);border:1px solid var(--line);padding:14px 16px;font-size:14.5px;line-height:1.6;white-space:pre-line;animation:cvAskIn .35s ease both}
+.cv-ask-out .cv-ask-q{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:6px;white-space:normal}
+.cv-ask-out.is-bad{background:#FFF4E5;border-color:#FFD9A8;color:#9A5300}
+.cv-ask-out .cv-ask-dots{display:inline-flex;gap:4px}
+.cv-ask-out .cv-ask-dots i{width:7px;height:7px;border-radius:50%;background:#7A4DE0;animation:cvAskDot 1s infinite ease-in-out}
+.cv-ask-out .cv-ask-dots i:nth-child(2){animation-delay:.15s}.cv-ask-out .cv-ask-dots i:nth-child(3){animation-delay:.3s}
+@keyframes cvAskIn{from{opacity:.001;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes cvAskDot{0%,80%,100%{opacity:.25;transform:scale(.8)}40%{opacity:1;transform:none}}
+@media (max-width:640px){.cv-ask-form button span{display:none}}
 </style>
 @endsection
 
@@ -554,6 +602,52 @@ a.cv-id:hover{text-decoration:underline}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
 <script>
+// Ask AI box: question -> /dashboard/ask -> short answer + follow-up chips
+(function () {
+    var box = document.getElementById('cvAsk');
+    if (!box) { return; }
+    var form = document.getElementById('cvAskForm'), input = document.getElementById('cvAskQ');
+    var btn = document.getElementById('cvAskBtn'), out = document.getElementById('cvAskOut'), chips = document.getElementById('cvAskChips');
+    var token = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+    function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+    function setChips(list) {
+        chips.innerHTML = '';
+        list.forEach(function (q) {
+            var b = document.createElement('button');
+            b.type = 'button'; b.className = 'cv-ask-chip'; b.textContent = q;
+            chips.appendChild(b);
+        });
+    }
+    chips.addEventListener('click', function (e) {
+        var b = e.target.closest('.cv-ask-chip');
+        if (b) { input.value = b.textContent; ask(); }
+    });
+    form.addEventListener('submit', function (e) { e.preventDefault(); ask(); });
+
+    function ask() {
+        var q = input.value.trim();
+        if (q.length < 3 || btn.disabled) { input.focus(); return; }
+        btn.disabled = true;
+        out.hidden = false;
+        out.className = 'cv-ask-out';
+        out.innerHTML = '<span class="cv-ask-q">' + esc(q) + '</span><span class="cv-ask-dots"><i></i><i></i><i></i></span>';
+        fetch(box.dataset.url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token },
+            body: JSON.stringify({ question: q })
+        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (res) {
+            if (!res.ok || !res.j.ok) { throw new Error(res.j.message || (res.j.errors && Object.values(res.j.errors)[0][0]) || 'failed'); }
+            out.innerHTML = '<span class="cv-ask-q">' + esc(q) + '</span>' + esc(res.j.answer);
+            if (res.j.follow_ups && res.j.follow_ups.length) { setChips(res.j.follow_ups); }
+        }).catch(function (e) {
+            out.className = 'cv-ask-out is-bad';
+            out.textContent = e.message && e.message !== 'failed' ? e.message : 'AI could not answer right now.';
+        }).finally(function () { btn.disabled = false; });
+    }
+})();
+
 (function () {
     if (window.lucide) lucide.createIcons();
 

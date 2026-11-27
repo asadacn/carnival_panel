@@ -88,6 +88,7 @@
 
         <select wire:model="typeFilter" class="form-select form-select-sm" aria-label="Complain type">
             <option value="">Any type</option>
+            <option value="new">New connection</option>
             @foreach($complainTypes as $type)
                 <option value="{{ $type->id }}">{{ $type->name }}</option>
             @endforeach

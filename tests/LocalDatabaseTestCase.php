@@ -73,6 +73,10 @@ abstract class LocalDatabaseTestCase extends TestCase
         '2026_11_25_000001_create_hotspot_notifications_table',
         // card sellers (shown on hotspot zones)
         '2022_09_27_203549_create_card_sellers_table',
+        // inventory + new-connection tickets (tickets.kind, nullable clients.username)
+        '2021_12_01_213554_create_investments_table',
+        '2026_11_27_000001_create_inventory_tables',
+        '2026_11_27_000002_new_connection_tickets',
         // panel roles (admin / manager / staff)
         '2026_11_25_000002_add_role_to_users_table',
     ];
@@ -130,7 +134,7 @@ abstract class LocalDatabaseTestCase extends TestCase
         // Start every test from empty billing tables, whatever an earlier run left behind.
         // Rolled back with the transaction, so nothing is lost for good.
         foreach ([
-            'salary_payments', 'salary_advances', 'salary_slips', 'employees', 'office_expenses',
+            'inventory_movements', 'inventory_items', 'salary_payments', 'salary_advances', 'salary_slips', 'employees', 'office_expenses',
             'ticket_timelines', 'tickets', 'technicians', 'complain_types',
             'hotspot_notifications', 'hotspot_extensions', 'hotspot_payments', 'hotspot_device_usage', 'hotspot_client_devices', 'hotspot_clients', 'client_wallet_transactions', 'due_bill_payments', 'due_bills', 'sms_logs', 'sms_campaigns', 'client_comments', 'clients', 'users',
         ] as $table) {

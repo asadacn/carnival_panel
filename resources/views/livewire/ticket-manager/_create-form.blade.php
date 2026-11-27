@@ -16,6 +16,15 @@
         </div>
     </div>
 
+    {{-- what kind of ticket --}}
+    <div class="tk-kind" role="radiogroup" aria-label="Ticket kind">
+        <button type="button" class="{{ $ticketKind === 'support' ? 'on' : '' }}" wire:click="$set('ticketKind', 'support')"><i class="fas fa-headset me-1"></i>Complaint / support</button>
+        <button type="button" class="{{ $ticketKind === 'new_connection' ? 'on' : '' }}" wire:click="$set('ticketKind', 'new_connection')"><i class="fas fa-plug me-1"></i>New connection</button>
+    </div>
+
+    @if($ticketKind === 'new_connection')
+        @include('livewire.ticket-manager._new-connection')
+    @else
     {{-- 1. client --}}
     <div class="row g-3 mb-3">
         <div class="col-lg-7 position-relative">
@@ -97,6 +106,7 @@
             @error('complain_type_id') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
         </div>
     </div>
+    @endif
 
     <div class="row g-3 mb-3">
         <div class="col-lg-4">
@@ -122,15 +132,35 @@
     </div>
 
     <div class="mb-3">
-        <label class="form-label" for="tkDescription">বিস্তারিত (Details) <span class="tk-muted fw-normal">(optional)</span></label>
+        <div class="d-flex flex-wrap align-items-end justify-content-between gap-2">
+            <label class="form-label mb-2" for="tkDescription">বিস্তারিত (Details) <span class="tk-muted fw-normal">(optional)</span></label>
+            @if ($aiEnabled && $ticketKind !== 'new_connection')
+                <button type="button" class="tk-ai-btn mb-2" wire:click="aiSuggest" wire:loading.attr="disabled" wire:target="aiSuggest"
+                        title="AI reads the details and picks the complaint type and priority">
+                    <span wire:loading.remove wire:target="aiSuggest"><i class="fas fa-magic"></i> AI: pick type &amp; priority</span>
+                    <span wire:loading wire:target="aiSuggest"><i class="fas fa-spinner fa-spin"></i> AI is reading…</span>
+                </button>
+            @endif
+        </div>
         <textarea id="tkDescription" wire:model.defer="description" rows="3" class="form-control" style="border-radius: 14px;"
                   placeholder="What did the client say? Since when? Any light / error on the router?"></textarea>
         @error('description') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+        @if ($aiSuggestion && $ticketKind !== 'new_connection')
+            <div class="tk-ai-pick" role="status">
+                <i class="fas fa-magic"></i>
+                <span>
+                    AI picked <b>{{ $aiSuggestion['type'] ?? 'no matching type' }}</b>,
+                    <b class="tk-ai-prio is-{{ $aiSuggestion['priority'] }}">{{ ucfirst($aiSuggestion['priority']) }}</b> priority.
+                    @if ($aiSuggestion['reason'])<span class="tk-muted">{{ $aiSuggestion['reason'] }}</span>@endif
+                </span>
+                <small class="tk-muted ms-auto">Check it, you can change both above.</small>
+            </div>
+        @endif
     </div>
 
     <div class="d-flex flex-wrap align-items-center gap-3">
         <button type="button" wire:click="submitTicket" wire:loading.attr="disabled" wire:target="submitTicket" class="btn btn-primary btn-lg rounded-pill px-4 shadow-sm">
-            <span wire:loading.remove wire:target="submitTicket"><i class="fas fa-paper-plane me-2"></i>{{ $new_technician_id ? 'Create & assign' : 'Create ticket' }}</span>
+            <span wire:loading.remove wire:target="submitTicket"><i class="fas fa-paper-plane me-2"></i>{{ $ticketKind === 'new_connection' ? ($new_technician_id ? 'Book & assign install' : 'Book new connection') : ($new_technician_id ? 'Create & assign' : 'Create ticket') }}</span>
             <span wire:loading wire:target="submitTicket"><i class="fas fa-spinner fa-spin me-2"></i>Creating…</span>
         </button>
         <div class="tk-muted">

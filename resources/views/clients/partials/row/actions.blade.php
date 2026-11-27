@@ -5,6 +5,9 @@
 @php
     $id           = $client->id;
     $commentCount = (int) ($client->comments_count ?? 0);
+    // WhatsApp chat link: 01XXXXXXXXX / +8801XXXXXXXXX -> wa.me/8801XXXXXXXXX (main number, else the second one)
+    $waKey = \App\Services\ClientMerger::phoneKey($client->contact ?? null) ?? \App\Services\ClientMerger::phoneKey($client->secondary_contact ?? null);
+    $waUrl = $waKey ? 'https://wa.me/880' . $waKey : null;
     $who = 'data-id="' . e($id) . '" data-name="' . e($client->name) . '" data-contact="' . e($client->contact) . '" data-address="' . e($client->address) . '"';
 @endphp
 <div class="cl-actions btn-group btn-group-sm" role="group">
@@ -19,6 +22,11 @@
     <button type="button" class="btn cl-btn cl-btn-note" title="Notes" data-row-action="notes" {!! $who !!}>
         <i class="fa fa-comment"></i>@if($commentCount > 0)<span class="cl-badge">{{ $commentCount }}</span>@endif
     </button>
+    @if($waUrl)
+    <a href="{{ $waUrl }}" target="_blank" rel="noopener" class="btn cl-btn cl-btn-wa" title="WhatsApp {{ $client->name }}" aria-label="WhatsApp {{ $client->name }}">
+        <i class="fab fa-whatsapp"></i><span class="cl-btn-text">WhatsApp</span>
+    </a>
+    @endif
     <button type="button" class="btn cl-btn cl-btn-more dropdown-toggle dropdown-toggle-split"
             data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' data-fit-menu data-client-id="{{ $id }}"
             aria-expanded="false" title="More options">
@@ -43,6 +51,10 @@
         <li><button type="button" class="dropdown-item" data-row-action="sms" {!! $who !!}>
             <i class="fa fa-paper-plane" style="color:#E5267B;"></i> Send SMS</button></li>
         @endcan
+        @if($waUrl)
+        <li><a class="dropdown-item" href="{{ $waUrl }}" target="_blank" rel="noopener">
+            <i class="fab fa-whatsapp" style="color:#1FA855;"></i> WhatsApp</a></li>
+        @endif
         <li><button type="button" class="dropdown-item" data-row-action="copy-details" {!! $who !!}>
             <i class="fa fa-copy" style="color:#0891b2;"></i> Copy Details</button></li>
         <li><button type="button" class="dropdown-item" data-row-action="qr" {!! $who !!}>
