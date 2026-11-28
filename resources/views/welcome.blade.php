@@ -169,6 +169,31 @@
         .chips span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--green);margin-right:8px;vertical-align:2px}
         @media (max-width:860px){.split{grid-template-columns:1fr}.panel{padding:30px}}
 
+        /* support: how a complaint is handled */
+        .sp-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+        .sp-flow{display:grid;gap:14px;counter-reset:sp}
+        .sp-item{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start;padding:18px 20px;border-radius:18px;background:var(--surface);border:1px solid var(--line);transition:transform .35s cubic-bezier(.2,.7,.2,1),box-shadow .35s,border-color .35s}
+        .sp-item:hover{transform:translateX(4px);box-shadow:var(--shadow);border-color:transparent}
+        .sp-item .ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#fff}
+        .sp-item h3{font-size:18px;color:var(--navy);margin-bottom:4px}
+        .sp-item p{color:var(--muted);font-size:15px}
+        .sp-phone{justify-self:center;width:min(100%,360px);background:var(--navy);border-radius:38px;padding:14px;box-shadow:0 40px 80px -40px rgba(19,34,79,.7);position:relative}
+        .sp-screen{background:#EEF1F8;border-radius:28px;padding:22px 16px 26px;display:grid;gap:12px;min-height:440px;align-content:start}
+        .sp-top{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid #DCE1EE}
+        .sp-top i{width:34px;height:34px;border-radius:50%;background:var(--brand);display:grid;place-items:center;color:#fff;font:800 14px/1 var(--f-display);font-style:normal}
+        .sp-top b{font:700 15px/1.2 var(--f-display);color:var(--navy)}
+        .sp-top small{display:block;font-size:11.5px;color:var(--muted)}
+        .sp-msg{background:#fff;border-radius:16px 16px 16px 4px;padding:11px 13px;font-family:var(--f-bn);font-size:14.5px;line-height:1.55;color:var(--ink);box-shadow:0 8px 18px -14px rgba(19,34,79,.6);white-space:pre-line;opacity:0;transform:translateY(10px);animation:spIn .6s cubic-bezier(.2,.7,.2,1) forwards}
+        .sp-msg:nth-of-type(2){animation-delay:.5s}.sp-msg:nth-of-type(3){animation-delay:1s}
+        .sp-msg time{display:block;text-align:right;font:500 11px/1 var(--f-body);color:var(--muted);margin-top:6px}
+        @keyframes spIn{to{opacity:1;transform:none}}
+        .sp-alert{margin-top:40px;display:flex;gap:18px;align-items:center;padding:22px 26px;border-radius:20px;background:linear-gradient(90deg,#FFF1F0,#FFF7ED);border:1px solid #FDD5CF}
+        .sp-alert .ic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--coral);color:#fff;flex:0 0 auto}
+        .sp-alert h3{font-size:19px;color:#9F1C1C;margin-bottom:4px}
+        .sp-alert p{color:#7A2E0E;font-size:15px}
+        @media (max-width:900px){.sp-grid{grid-template-columns:1fr;gap:36px}.sp-alert{flex-direction:column;align-items:flex-start}}
+        @media (prefers-reduced-motion:reduce){.sp-msg{animation:none;opacity:1;transform:none}}
+
         /* contact */
         .cta{background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:clamp(32px,5vw,60px);display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center;box-shadow:var(--shadow);position:relative;overflow:hidden}
         .cta h2{font-size:clamp(30px,3.8vw,46px);color:var(--navy)}
@@ -227,6 +252,7 @@
         <a class="nav-logo" href="#top" aria-label="Carnival home"><img src="{{ asset('img/logo.png') }}" alt="Carnival - Live with passion"></a>
         <nav class="nav-links" aria-label="Main">
             <a href="#why">{{ $t('Why Carnival', 'কেন কার্নিভাল') }}</a>
+            <a href="#support">{{ $t('Support', 'সাপোর্ট') }}</a>
             <a href="#packages">{{ $t('Packages', 'প্যাকেজ') }}</a>
             <a href="#connect">{{ $t('Get connected', 'সংযোগ নিন') }}</a>
             <a href="#contact">{{ $t('Contact', 'যোগাযোগ') }}</a>
@@ -271,6 +297,7 @@
                     <span>{!! $check !!}{{ $t('Local support team', 'স্থানীয় সাপোর্ট টিম') }}</span>
                     <span>{!! $check !!}{{ $t('Fixed monthly bill', 'নির্দিষ্ট মাসিক বিল') }}</span>
                     <span>{!! $check !!}{{ $t('SMS bill reminders', 'এসএমএসে বিলের রিমাইন্ডার') }}</span>
+                    <span>{!! $check !!}{{ $t('SMS update on every complaint', 'প্রতিটি অভিযোগের আপডেট এসএমএসে') }}</span>
                 </div>
             </div>
 
@@ -308,13 +335,13 @@
                 </article>
                 <article class="feat">
                     <span class="ic" style="background:var(--sky)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg></span>
-                    <h3>{{ $t('Local support', 'স্থানীয় সাপোর্ট') }}</h3>
-                    <p>{{ $t('Report a problem by phone and our technicians track it as a ticket until it is fixed at your home.', 'ফোনে সমস্যা জানালে আমাদের টেকনিশিয়ান টিকিট খুলে আপনার বাসায় গিয়ে সমাধান না হওয়া পর্যন্ত দেখভাল করে।') }}</p>
+                    <h3>{{ $t('Support you can follow', 'যে সাপোর্ট আপনি দেখতে পান') }}</h3>
+                    <p>{{ $t('Every complaint gets a ticket number. You get an SMS when we receive it, who is coming and by when, and what was fixed.', 'প্রতিটি অভিযোগের একটি টিকেট নম্বর থাকে। অভিযোগ গ্রহণ, কে আসছেন ও কখনের মধ্যে, আর কী ঠিক করা হলো, সব এসএমএসে জানতে পারবেন।') }}</p>
                 </article>
                 <article class="feat">
                     <span class="ic" style="background:var(--orange)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span>
                     <h3>{{ $t('Simple billing', 'সহজ বিল') }}</h3>
-                    <p>{{ $t('One fixed monthly price, a receipt for every payment, and you can pay in advance to keep a balance.', 'প্রতি মাসে একই দাম, প্রতিটি পেমেন্টের রসিদ, আর চাইলে অগ্রিম টাকা জমা রাখতে পারবেন।') }}</p>
+                    <p>{{ $t('One fixed monthly price, a receipt for every payment, pay by bKash, Nagad or cash, and pay in advance to keep a balance.', 'প্রতি মাসে একই দাম, প্রতিটি পেমেন্টের রসিদ, বিকাশ, নগদ বা ক্যাশে পরিশোধ, আর চাইলে অগ্রিম টাকা জমা রাখতে পারবেন।') }}</p>
                 </article>
                 <article class="feat">
                     <span class="ic" style="background:var(--green)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
@@ -331,6 +358,75 @@
                     <h3>{{ $t('Fair and secure', 'নিরাপদ সংযোগ') }}</h3>
                     <p>{{ $t('Your connection is tied to your own account and devices, so nobody else can use what you pay for.', 'সংযোগ আপনার নিজের অ্যাকাউন্ট আর ডিভাইসের সাথে যুক্ত, তাই আপনার টাকার ইন্টারনেট অন্য কেউ চালাতে পারবে না।') }}</p>
                 </article>
+            </div>
+        </div>
+    </section>
+
+    {{-- SUPPORT: what happens after you call (ticket SMS, technician with map, line watch) --}}
+    <section class="block" id="support" style="padding-top:0">
+        <div class="wrap">
+            <div class="head center reveal">
+                <span class="eyebrow"><i></i>{{ $t('Support', 'সাপোর্ট') }}</span>
+                <h2>{{ $t('From your call to "fixed", you always know where it stands', 'কল থেকে সমাধান পর্যন্ত, সব সময় জানবেন কী হচ্ছে') }}</h2>
+                <p>{{ $t(
+                    'No more calling again and again to ask. Each step comes to your phone as an SMS.',
+                    'বারবার ফোন করে খোঁজ নিতে হবে না। প্রতিটি ধাপ এসএমএসে আপনার মোবাইলে চলে আসবে।'
+                ) }}</p>
+            </div>
+
+            <div class="sp-grid reveal">
+                <div class="sp-flow">
+                    <div class="sp-item">
+                        <span class="ic" style="background:var(--brand)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></span>
+                        <div>
+                            <h3>{{ $t('You call or message us', 'আপনি কল বা মেসেজ করেন') }}</h3>
+                            <p>{{ $t('Phone or WhatsApp. Your complaint gets a ticket number and an SMS confirms it.', 'ফোন বা হোয়াটসঅ্যাপে। অভিযোগের একটি টিকেট নম্বর হয়, আর এসএমএসে নিশ্চিত করা হয়।') }}</p>
+                        </div>
+                    </div>
+                    <div class="sp-item">
+                        <span class="ic" style="background:var(--sky)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+                        <div>
+                            <h3>{{ $t('A technician is assigned', 'টেকনিশিয়ান ঠিক করা হয়') }}</h3>
+                            <p>{{ $t('You get their name, phone number and the time we promise to fix it by, 1 to 2 hours depending on the problem.', 'টেকনিশিয়ানের নাম, ফোন নম্বর আর কতক্ষণের মধ্যে সমাধান হবে তা জানানো হয়, সমস্যা অনুযায়ী ১ থেকে ২ ঘণ্টা।') }}</p>
+                        </div>
+                    </div>
+                    <div class="sp-item">
+                        <span class="ic" style="background:var(--orange)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+                        <div>
+                            <h3>{{ $t('They come straight to you', 'সরাসরি আপনার কাছে আসেন') }}</h3>
+                            <p>{{ $t('Our technicians have your ticket, address and map on their phone, so nobody has to call you for directions twice.', 'টেকনিশিয়ানের মোবাইলেই আপনার টিকেট, ঠিকানা আর ম্যাপ থাকে, তাই রাস্তা জানতে বারবার ফোন করতে হয় না।') }}</p>
+                        </div>
+                    </div>
+                    <div class="sp-item">
+                        <span class="ic" style="background:var(--green)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
+                        <div>
+                            <h3>{{ $t('Fixed, and you hear what was done', 'সমাধান, সাথে কী করা হলো তা জানবেন') }}</h3>
+                            <p>{{ $t('When the ticket is closed, the SMS says in plain words what was fixed.', 'টিকেট বন্ধ হলে এসএমএসে সহজ ভাষায় জানানো হয় কী ঠিক করা হয়েছে।') }}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sp-phone" aria-hidden="true">
+                    <div class="sp-screen">
+                        <div class="sp-top"><i>C</i><span><b>Carnival Internet</b><small>{{ $t('SMS', 'এসএমএস') }}</small></span></div>
+                        <div class="sp-msg">আপনার অভিযোগ (#১২৪৫) গ্রহণ করা হয়েছে। শীঘ্রই সমাধান করা হবে।<time>10:02 AM</time></div>
+                        <div class="sp-msg">আপনার টিকেট (#১২৪৫) ১ ঘন্টার মধ্যে সমাধান করা হবে।
+👨‍🔧 টেকনিশিয়ান: রফিক
+📞 ০১৭XX-XXXXXX<time>10:06 AM</time></div>
+                        <div class="sp-msg">আপনার লাইনের প্যাচ কর্ড বদলে দেওয়া হয়েছে, ইন্টারনেট এখন ঠিক আছে। টিকেট (#১২৪৫)। ধন্যবাদ।<time>10:48 AM</time></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sp-alert reveal">
+                <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4"/><circle cx="12" cy="12" r="3"/></svg></span>
+                <div>
+                    <h3>{{ $t('Whole area offline? We notice at once', 'পুরো এলাকায় নেট নেই? আমরা সাথে সাথে বুঝে যাই') }}</h3>
+                    <p>{{ $t(
+                        'When several homes in one area report "no internet" within a short time, our team is alerted right away and checks the main line first, so everyone is back online sooner.',
+                        'অল্প সময়ের মধ্যে একই এলাকার কয়েকটি বাসা থেকে "নেট নেই" অভিযোগ এলে আমাদের টিম সাথে সাথে সতর্কবার্তা পায় এবং আগে মূল লাইন চেক করে, তাই সবাই দ্রুত আবার অনলাইনে ফেরেন।'
+                    ) }}</p>
+                </div>
             </div>
         </div>
     </section>
@@ -395,13 +491,13 @@
             <div class="steps reveal">
                 <div class="step"><div class="n">{{ $t('1', '১') }}</div>
                     <h3>{{ $t('Call or visit us', 'কল করুন বা অফিসে আসুন') }}</h3>
-                    <p>{{ $t('Tell us your address and pick a package. We check that your area is covered.', 'ঠিকানা জানিয়ে একটি প্যাকেজ বেছে নিন। আমরা দেখে নেব আপনার এলাকায় সংযোগ আছে কিনা।') }}</p></div>
+                    <p>{{ $t('Tell us your address and pick a package. Your booking is registered and an SMS confirms it.', 'ঠিকানা জানিয়ে একটি প্যাকেজ বেছে নিন। আপনার বুকিং নথিভুক্ত হয় আর এসএমএসে নিশ্চিত করা হয়।') }}</p></div>
                 <div class="step"><div class="n">{{ $t('2', '২') }}</div>
                     <h3>{{ $t('Technician visit', 'টেকনিশিয়ান আসবে') }}</h3>
                     <p>{{ $t('Our technician runs the cable, sets up the router and tests the speed with you.', 'আমাদের টেকনিশিয়ান ক্যাবল টেনে রাউটার সেট করবে আর আপনার সামনেই স্পিড পরীক্ষা করবে।') }}</p></div>
                 <div class="step"><div class="n">{{ $t('3', '৩') }}</div>
                     <h3>{{ $t('Start browsing', 'ইন্টারনেট চালান') }}</h3>
-                    <p>{{ $t('You get your client ID by SMS. Pay monthly at the office or to our collector.', 'এসএমএসে আপনার ক্লায়েন্ট আইডি পাবেন। মাসিক বিল অফিসে বা আমাদের কালেক্টরের কাছে দিন।') }}</p></div>
+                    <p>{{ $t('An SMS tells you the moment your connection is live. Pay monthly by bKash, Nagad, at the office or to our collector.', 'সংযোগ চালু হলেই এসএমএসে জানিয়ে দেওয়া হয়। মাসিক বিল দিন বিকাশ, নগদ, অফিসে বা আমাদের কালেক্টরের কাছে।') }}</p></div>
             </div>
         </div>
     </section>
@@ -454,6 +550,10 @@
                 <a class="citem" href="tel:{{ $phone }}">
                     <span class="ic" style="background:var(--brand)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></span>
                     <span><small>{{ $t('Phone', 'ফোন') }}</small><b>{{ $t($phone, $phoneBn) }}</b></span>
+                </a>
+                <a class="citem" href="https://wa.me/88{{ $phone }}" target="_blank" rel="noopener">
+                    <span class="ic" style="background:#1FA855"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.6.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg></span>
+                    <span><small>{{ $t('WhatsApp', 'হোয়াটসঅ্যাপ') }}</small><b>{{ $t('Message us', 'মেসেজ করুন') }}</b></span>
                 </a>
                 <div class="citem">
                     <span class="ic" style="background:var(--sky)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
