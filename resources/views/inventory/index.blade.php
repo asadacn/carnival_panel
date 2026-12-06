@@ -332,6 +332,7 @@
             document.getElementById('f-item-title').textContent = edit ? 'Edit ' + it.name : 'Add item';
             document.getElementById('f-item-submit').textContent = edit ? 'Save' : 'Add item';
             document.getElementById('i-open-wrap').hidden = edit;
+            document.getElementById('i-open').disabled = edit;
             document.getElementById('i-inv-wrap').hidden = edit;
             if (edit && !keepValues) {
                 ['name', 'category', 'unit', 'low_stock_at', 'unit_cost', 'sku', 'note'].forEach(function (k) {

@@ -134,6 +134,35 @@ class InventoryAndNewConnectionTest extends LocalDatabaseTestCase
         $this->post(route('inventory.stock-in', $onu->id), ['quantity' => 5])->assertStatus(403);
     }
 
+    public function test_inventory_item_can_be_edited_without_changing_stock()
+    {
+        $this->actingAs($this->user('manager'));
+        $item = $this->item(['name' => 'Original item']);
+        app(InventoryService::class)->stockIn($item, 12);
+
+        $this->post(route('inventory.update', $item->id), [
+            '_method' => 'PUT',
+            'name' => 'Updated item',
+            'category' => 'router',
+            'unit' => 'pcs',
+            'low_stock_at' => 4,
+            'unit_cost' => 250,
+            'sku' => 'RT-01',
+            'note' => 'Updated note',
+            'form' => 'edit:' . $item->id,
+        ])->assertRedirect(route('inventory.index'))->assertSessionHas('inventory_ok');
+
+        $item->refresh();
+        $this->assertSame('Updated item', $item->name);
+        $this->assertSame('router', $item->category);
+        $this->assertSame('pcs', $item->unit);
+        $this->assertSame(12.0, $item->stock);
+        $this->assertSame(4.0, $item->low_stock_at);
+        $this->assertSame(250.0, $item->unit_cost);
+        $this->assertSame('RT-01', $item->sku);
+        $this->assertSame('Updated note', $item->note);
+    }
+
     public function test_ticket_screen_uses_and_returns_supplies()
     {
         $this->actingAs($this->user('staff'));
