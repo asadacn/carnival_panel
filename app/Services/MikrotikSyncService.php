@@ -32,6 +32,8 @@ class MikrotikSyncService
     const KEY_PUBLIC_URL = 'mikrotik_public_url';   // learnt from the address the panel is opened with
     const KEY_SCRIPT_VERSION = 'mikrotik_script_version';
     const KEY_ROUTER_STATUS = 'mikrotik_router_status';   // JSON health + uplink the router sends itself (v4 script)
+    const KEY_RESETS = 'mikrotik_connection_resets';      // JSON client id => reset asked for in the panel (v5 script)
+    const RESET_SCRIPT_VERSION = 5;
     const KEY_FUP_MBPS = 'hotspot_fup_mbps';   // speed after the monthly data limit is used up
     const KEY_BLOCK_UNKNOWN = 'mikrotik_block_unknown';          // '1' = devices that belong to nobody get no internet
     const KEY_ALLOWED_DEVICES = 'mikrotik_allowed_devices';      // JSON MAC => [name, at]: always on, no client
@@ -407,7 +409,7 @@ class MikrotikSyncService
      * "#speed" and "panel-s <client id>|<Mbps>|<MAC>" lines, footer.
      * An older script would block every line it reads, so it must never get the parts it does not know.
      */
-    public function blockListText(?array $entries = null, ?array $meter = null, ?array $speed = null): string
+    public function blockListText(?array $entries = null, ?array $meter = null, ?array $speed = null, ?array $reset = null): string
     {
         $entries = $entries ?? $this->blockedEntries();
         $lines = fn (array $list) => implode('', array_map(fn ($e) => $e . "\n", $list));
@@ -416,7 +418,82 @@ class MikrotikSyncService
             . $lines($entries)
             . ($meter !== null ? "#meter\n" . $lines($meter) : '')
             . ($speed !== null ? "#speed\n" . $lines($speed) : '')
+            . ($reset ? "#reset\n" . $lines($reset) : '')
             . self::LIST_FOOTER . "\n";
+    }
+
+    /**
+     * "Reset connection" asked for in the panel: at the next sync the router (script v5) closes the
+     * open connections of every device of the client, so a stuck / slow TV or camera reconnects fresh.
+     * Stored as JSON client id => [requested_at, sent_at|null, by].
+     */
+    public function requestReset(HotspotClient $client, ?string $by = null): void
+    {
+        $all = $this->resets();
+        $all[$client->id] = ['requested_at' => Carbon::now()->toDateTimeString(), 'sent_at' => null, 'by' => $by];
+        IspSetting::set(self::KEY_RESETS, json_encode($all));
+    }
+
+    /** The reset of one client: ['requested_at' => Carbon, 'sent_at' => ?Carbon, 'by' => ?string], or null. */
+    public function resetState(HotspotClient $client): ?array
+    {
+        $r = $this->resets()[$client->id] ?? null;
+        if (!$r) {
+            return null;
+        }
+
+        return ['requested_at' => Carbon::parse($r['requested_at']), 'sent_at' => $r['sent_at'] ? Carbon::parse($r['sent_at']) : null, 'by' => $r['by'] ?? null];
+    }
+
+    /** MACs / IPs the router should reset now: clients asked for in the last day and not sent yet. */
+    public function pendingResetEntries(): array
+    {
+        $ids = [];
+        foreach ($this->resets() as $id => $r) {
+            if (empty($r['sent_at']) && Carbon::parse($r['requested_at'])->greaterThan(Carbon::now()->subDay())) {
+                $ids[] = (int) $id;
+            }
+        }
+        if (!$ids) {
+            return [];
+        }
+        $entries = [];
+        foreach (HotspotClient::with('devices')->whereIn('id', $ids)->get() as $client) {
+            foreach ($this->identifiers($client) as $v) {
+                $entries[$v] = true;
+            }
+        }
+
+        return array_keys($entries);
+    }
+
+    /** The router got the reset list: mark them done and forget resets older than a week. */
+    public function markResetsSent(): void
+    {
+        $all = $this->resets();
+        $now = Carbon::now();
+        foreach ($all as $id => $r) {
+            if (empty($r['sent_at']) && Carbon::parse($r['requested_at'])->greaterThan($now->copy()->subDay())) {
+                $all[$id]['sent_at'] = $now->toDateTimeString();
+            }
+            if (Carbon::parse($r['requested_at'])->lessThan($now->copy()->subWeek())) {
+                unset($all[$id]);
+            }
+        }
+        IspSetting::set(self::KEY_RESETS, json_encode($all));
+    }
+
+    private function resets(): array
+    {
+        $data = json_decode((string) IspSetting::get(self::KEY_RESETS, ''), true);
+
+        return is_array($data) ? $data : [];
+    }
+
+    /** Version of the script the router runs now (1 when it never synced). */
+    public function routerScriptVersion(): int
+    {
+        return (int) IspSetting::get(self::KEY_SCRIPT_VERSION, 1) ?: 1;
     }
 
     /** MACs whose data use the router should count: every device of a current (not deleted) client. */
@@ -855,17 +932,19 @@ class MikrotikSyncService
         $tagLen = strlen($tag);
 
         return self::lf(<<<RSC
-# panel-sync v4 - made by the panel (Hotspot clients > MikroTik auto block).
+# panel-sync v5 - made by the panel (Hotspot clients > MikroTik auto block).
 # 1. Sends the DHCP leases and the per-device byte counters to the panel.
 # 2. Blocks / unblocks devices with /ip firewall raw rules "{$tag}<MAC or IP>".
 # 3. Keeps per-device byte counters: mangle chain "panel-q" (rules "panel-q <MAC> up|down"),
 #    address-list "panel-q", and keeps those devices out of FastTrack so nothing is missed.
 # 4. Speed packages: one simple queue "panel-s <client id>" per client, for all its devices.
+# 5. Sends the router's health and internet line, and closes the open connections of devices
+#    the panel asked to reset (a slow or stuck TV / camera then reconnects fresh).
 :local url "{$url}"
 # panels tried in this order: the first good answer is used
 :local urls {{$urlList}}
 
-:local body "#v4\\n#leases\\n"
+:local body "#v5\\n#leases\\n"
 :foreach l in=[/ip dhcp-server lease find] do={
   :do {
     :local mac [/ip dhcp-server lease get \$l mac-address]
@@ -957,6 +1036,7 @@ class MikrotikSyncService
   :local speedSent false
   :local speedLimit [:toarray ""]
   :local speedTarget [:toarray ""]
+  :local resetList [:toarray ""]
   :local mode "block"
   :local pos 0
   :local len [:len \$data]
@@ -967,9 +1047,11 @@ class MikrotikSyncService
     :set pos (\$eol + 1)
     :if (\$line = "#meter") do={ :set mode "meter"; :set meterSent true }
     :if (\$line = "#speed") do={ :set mode "speed"; :set speedSent true }
+    :if (\$line = "#reset") do={ :set mode "reset" }
     :if ([:len \$line] > 0 && [:pick \$line 0 1] != "#") do={
       :if (\$mode = "block") do={ :set (\$want->\$line) true }
       :if (\$mode = "meter") do={ :set (\$meter->\$line) true }
+      :if (\$mode = "reset") do={ :set (\$resetList->\$line) true }
       :if (\$mode = "speed") do={
         # "panel-s <client id>|<Mbps>|<MAC>"
         :local p1 [:find \$line "|"]
@@ -1018,6 +1100,25 @@ class MikrotikSyncService
       }
       :log info ("panel-sync: blocked " . \$v)
     }
+  }
+
+  # --- connection reset asked for in the panel: close the device's open connections ---
+  :foreach v,x in=\$resetList do={
+    :local ips [:toarray ""]
+    :if ([:len \$v] = 17) do={
+      :foreach l in=[/ip dhcp-server lease find where mac-address=\$v] do={
+        :set ips (\$ips, [:tostr [/ip dhcp-server lease get \$l address]])
+      }
+    } else={
+      :set ips (\$ips, \$v)
+    }
+    :foreach ip in=\$ips do={
+      :do {
+        /ip firewall connection remove [find where src-address~("^" . \$ip . ":")]
+        /ip firewall connection remove [find where dst-address~("^" . \$ip . ":")]
+      } on-error={}
+    }
+    :log info ("panel-sync: connections reset for " . \$v)
   }
 
   # --- data usage meters ---

@@ -192,8 +192,8 @@ class HotspotFairUsageAndExtensionTest extends LocalDatabaseTestCase
             ->assertSee('slowed to 2 Mbps');
 
         $this->get(route('hotspotClients.show', $client->id))->assertOk()
-            ->assertSee('Monthly data limit')
-            ->assertSee('limit used, slowed to 2 Mbps');
+            ->assertSee('Data this month')
+            ->assertSee('Limit used: slowed to 2 Mbps');
 
         app(HotspotExtensionService::class)->extend($client, 1, 'tomorrow');
         $this->get(route('hotspotClients.index'))->assertOk()->assertSee('Pay later till 24 Nov');

@@ -94,7 +94,56 @@ class MikrotikUsageTest extends LocalDatabaseTestCase
         $v4 = $this->call('POST', "/api/mikrotik/{$token}/sync", [], [], [], [], "#v4\n#leases\n#usage\n#status\n")->getContent();
         $this->assertSame($v3, $v4);
         $this->assertSame('4', IspSetting::get(MikrotikSyncService::KEY_SCRIPT_VERSION));
+        $this->get(route('mikrotik.index'))->assertSee('The router still runs an old script');   // no #reset yet
+
+        $v5 = $this->call('POST', "/api/mikrotik/{$token}/sync", [], [], [], [], "#v5\n#leases\n#usage\n#status\n")->getContent();
+        $this->assertSame($v3, $v5);
         $this->get(route('mikrotik.index'))->assertDontSee('The router still runs an old script');
+    }
+
+    public function test_reset_connection_reaches_the_router_once(): void
+    {
+        $token = $this->sync->token();
+        $tv = $this->client(['AA:00:00:00:00:01', 'AA:00:00:00:00:02']);
+        $other = $this->client(['AA:00:00:00:00:03']);
+        $this->login();
+
+        // old script: refused with a clear message, nothing queued
+        IspSetting::set(MikrotikSyncService::KEY_SCRIPT_VERSION, '4');
+        $this->post(route('hotspotClients.resetConnection', $tv->id))->assertRedirect();
+        $this->assertNull($this->sync->resetState($tv));
+        $this->get(route('hotspotClients.show', $tv->id))->assertOk()->assertSee('The router runs an old script');
+
+        IspSetting::set(MikrotikSyncService::KEY_SCRIPT_VERSION, '5');
+        $this->post(route('hotspotClients.resetConnection', $tv->id))->assertRedirect();
+        $this->assertNull($this->sync->resetState($tv)['sent_at']);
+        $this->get(route('hotspotClients.show', $tv->id))->assertOk()->assertSee('Waiting for the router');
+
+        // a v4 router never gets #reset (it would read the lines as speed packages)
+        $v4 = $this->call('POST', "/api/mikrotik/{$token}/sync", [], [], [], [], "#v4\n#leases\n#usage\n")->getContent();
+        $this->assertStringNotContainsString('#reset', $v4);
+        $this->assertNull($this->sync->resetState($tv)['sent_at']);
+
+        // v5: both devices of this client, not the other client; then marked done
+        $v5 = $this->call('POST', "/api/mikrotik/{$token}/sync", [], [], [], [], "#v5\n#leases\n#usage\n")->getContent();
+        $this->assertStringContainsString("#reset\nAA:00:00:00:00:01\nAA:00:00:00:00:02\n#end\n", $v5);
+        $this->assertStringNotContainsString('AA:00:00:00:00:03', substr($v5, strpos($v5, '#reset')));
+        $this->assertNotNull($this->sync->resetState($tv)['sent_at']);
+        $this->assertNull($this->sync->resetState($other));
+
+        $again = $this->call('POST', "/api/mikrotik/{$token}/sync", [], [], [], [], "#v5\n#leases\n#usage\n")->getContent();
+        $this->assertStringNotContainsString('#reset', $again);
+        $this->get(route('hotspotClients.show', $tv->id))->assertOk()->assertSee('Last reset done');
+
+        // the router script handles the #reset part
+        $script = $this->sync->routerScript('http://panel/sync');
+        $this->assertStringContainsString(':if ($line = "#reset") do={ :set mode "reset" }', $script);
+        $this->assertStringContainsString('/ip firewall connection remove [find where dst-address~("^" . $ip . ":")]', $script);
+
+        // a client with no device cannot be reset
+        $none = HotspotClient::create(['name' => 'No device', 'contact' => '01710000009', 'cable_owner' => 'Company', 'status' => 'active']);
+        $this->post(route('hotspotClients.resetConnection', $none->id));
+        $this->assertNull($this->sync->resetState($none));
     }
 
     public function test_router_sends_its_status_and_the_hosted_dashboard_shows_it(): void
@@ -199,7 +248,7 @@ class MikrotikUsageTest extends LocalDatabaseTestCase
     {
         $script = $this->sync->routerScript('http://192.168.10.25:8099/api/mikrotik/x/sync');
 
-        $this->assertStringContainsString(':local body "#v4\n#leases\n"', $script);
+        $this->assertStringContainsString(':local body "#v5\n#leases\n"', $script);
         $this->assertStringContainsString('/ip firewall mangle find where chain="panel-q"', $script);
         $this->assertStringContainsString('action=jump jump-target=panel-q src-address-list=panel-q', $script);
         $this->assertStringContainsString('action=fasttrack-connection', $script);
@@ -318,7 +367,7 @@ class MikrotikUsageTest extends LocalDatabaseTestCase
             ->assertOk()
             ->assertSee('Data usage')
             ->assertSee('usDailyChart', false)
-            ->assertSee('live speed not set up');
+            ->assertSee('only on the office PC');
 
         $empty = $this->client([], ['name' => 'No Device']);
         $this->get(route('hotspotClients.show', $empty->id))->assertOk()->assertSee('No device is linked to this client yet');

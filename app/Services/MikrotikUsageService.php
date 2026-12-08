@@ -89,6 +89,14 @@ class MikrotikUsageService
         return $s['host'] !== '' && $s['user'] !== '';
     }
 
+    /** Live speed can work here: API set up, and not a hosted panel that has no public router address. */
+    public function liveReachable(): bool
+    {
+        $s = $this->apiSettings();
+
+        return $this->apiConfigured() && !($s['hosted'] && $s['public_host'] === '');
+    }
+
     /** $password, $publicHost, $serverIp: null = keep the saved one, "" = clear it. */
     public function saveApiSettings(string $host, int $port, string $user, ?string $password, ?string $publicHost = null, ?string $serverIp = null): void
     {

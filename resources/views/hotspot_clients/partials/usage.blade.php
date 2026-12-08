@@ -7,59 +7,35 @@
         $monthUp += $t['month'][0] ?? 0; $monthDown += $t['month'][1] ?? 0;
     }
 @endphp
-<div class="card border-0 shadow-sm rounded-4 mt-4" id="usage">
-    <div class="card-header bg-white border-0 pt-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <h5 class="mb-0 fw-bold"><i class="fas fa-chart-area text-primary me-2"></i> Data usage</h5>
-        <a href="{{ route('mikrotik.index') }}" class="small">MikroTik Auto Block <i class="fas fa-arrow-right"></i></a>
+@php
+    $days30 = 0; $busiest = null;
+    foreach ($usageDaily as $d) { $sum = (int) $d['down'] + (int) $d['up']; $days30 += $sum; if (!$busiest || $sum > $busiest[1]) { $busiest = [$d['date'], $sum]; } }
+@endphp
+<div class="hc-card mb-4" id="usage">
+    <div class="hc-card-head">
+        <h5><i class="fas fa-chart-area"></i> Data usage</h5>
+        @if(count($usageMacs))<span class="small text-muted">{{ count($usageMacs) }} device{{ count($usageMacs) > 1 ? 's' : '' }} counted</span>@endif
     </div>
-    <div class="card-body">
-        @if(!count($usageMacs))
-            <div class="text-muted small">No device is linked to this client yet, so the router cannot count its data. Link the TV / NVR on the MikroTik page or add its MAC on the Edit page.</div>
-        @else
-            <div class="row g-3 mb-3">
-                <div class="col-6 col-lg-3"><div class="us-kpi"><span>Today</span><b>{{ $human($todayUp + $todayDown) }}</b><small>↓ {{ $human($todayDown) }} · ↑ {{ $human($todayUp) }}</small></div></div>
-                <div class="col-6 col-lg-3"><div class="us-kpi"><span>This month</span><b>{{ $human($monthUp + $monthDown) }}</b><small>↓ {{ $human($monthDown) }} · ↑ {{ $human($monthUp) }}</small></div></div>
-                <div class="col-6 col-lg-3"><div class="us-kpi us-live"><span>Download now</span><b id="usNowDown">{{ $liveEnabled ? '…' : '—' }}</b><small>all {{ count($usageMacs) }} device{{ count($usageMacs) > 1 ? 's' : '' }}</small></div></div>
-                <div class="col-6 col-lg-3"><div class="us-kpi us-live"><span>Upload now</span><b id="usNowUp">{{ $liveEnabled ? '…' : '—' }}</b><small id="usLiveNote">{{ $liveEnabled ? 'updates every 3 s' : 'live speed not set up' }}</small></div></div>
-            </div>
+    @if(!count($usageMacs))
+        <div class="hc-empty">No device is linked to this client yet, so the router cannot count its data. Link the TV / NVR on the <a href="{{ route('mikrotik.index') }}">Auto block page</a> or add its MAC on the <a href="{{ route('hotspotClients.edit', $hotspotClient->id) }}">Edit page</a>.</div>
+    @else
+        <div class="hc-stats">
+            <div><span>Today</span><b>{{ $human($todayUp + $todayDown) }}</b><small>↓ {{ $human($todayDown) }} · ↑ {{ $human($todayUp) }}</small></div>
+            <div><span>This month</span><b>{{ $human($monthUp + $monthDown) }}</b><small>↓ {{ $human($monthDown) }} · ↑ {{ $human($monthUp) }}</small></div>
+            <div class="hc-stat-live"><span><i class="fas fa-circle"></i> Download now</span><b id="usNowDown">{{ $liveEnabled ? '…' : '—' }}</b><small>all devices together</small></div>
+            <div class="hc-stat-live"><span><i class="fas fa-circle"></i> Upload now</span><b id="usNowUp">{{ $liveEnabled ? '…' : '—' }}</b><small id="usLiveNote">{{ $liveEnabled ? 'updates every 3 s' : 'only on the office PC' }}</small></div>
+        </div>
 
-            @if($hotspotClient->data_cap_gb)
-                @php $capBytes = $hotspotClient->data_cap_gb * 1073741824; $pct = min(100, $capBytes ? round($monthUsed * 100 / $capBytes) : 0); @endphp
-                <div class="mb-4">
-                    <div class="d-flex justify-content-between small mb-1">
-                        <span class="fw-bold text-muted">Monthly data limit</span>
-                        <span class="{{ $overCap ? 'text-danger fw-bold' : 'text-muted' }}">{{ $human($monthUsed) }} of {{ $hotspotClient->data_cap_gb }} GB
-                            @if($overCap) · limit used, slowed to {{ $capSpeed }} Mbps until the 1st @endif</span>
-                    </div>
-                    <div class="progress" style="height: 10px;">
-                        <div class="progress-bar {{ $overCap ? 'bg-danger' : ($pct >= 80 ? 'bg-warning' : 'bg-success') }}" style="width: {{ $pct }}%"></div>
-                    </div>
-                </div>
-            @endif
-
-            @if($liveEnabled)
-                <div class="mb-4">
-                    <div class="small fw-bold text-muted mb-1">Live speed (last 3 minutes)</div>
-                    <div style="height: 200px;"><canvas id="usLiveChart"></canvas></div>
-                </div>
-            @else
-                <div class="alert alert-light border small">For a live speed graph, set up the MikroTik API login on the <a href="{{ route('mikrotik.index') }}#mkApi">MikroTik page</a>.</div>
-            @endif
-
-            <div class="small fw-bold text-muted mb-1">Last 30 days</div>
-            <div style="height: 240px;"><canvas id="usDailyChart"></canvas></div>
-            <div class="small text-muted mt-2">Counted by the MikroTik and saved at every sync while the panel PC is on; use while it is off is added to the day of the next sync.</div>
+        @if($liveEnabled)
+            <div class="hc-chart-title">Live speed <span>last 3 minutes</span></div>
+            <div class="hc-chart" style="height: 190px;"><canvas id="usLiveChart"></canvas></div>
         @endif
-    </div>
-</div>
 
-<style>
-    .us-kpi { background:#f8fafc; border-radius:.9rem; padding:.8rem 1rem; display:flex; flex-direction:column; border-left:4px solid #E5267B; }
-    .us-kpi.us-live { border-left-color:#10b981; }
-    .us-kpi span { font-size:.75rem; color:#64748b; font-weight:600; }
-    .us-kpi b { font-size:1.35rem; color:#0f172a; }
-    .us-kpi small { color:#94a3b8; font-size:.72rem; }
-</style>
+        <div class="hc-chart-title">Last 30 days <span>{{ $human($days30) }} in total @if($busiest && $busiest[1] > 0) · busiest {{ \Carbon\Carbon::parse($busiest[0])->format('d M') }} ({{ $human($busiest[1]) }})@endif</span></div>
+        <div class="hc-chart" style="height: 230px;"><canvas id="usDailyChart"></canvas></div>
+        <div class="small text-muted px-4 pb-4">Counted by the MikroTik and saved at every router sync.</div>
+    @endif
+</div>
 
 @if(count($usageMacs))
 @push('scripts')

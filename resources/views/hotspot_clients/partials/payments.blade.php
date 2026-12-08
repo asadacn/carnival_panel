@@ -1,22 +1,15 @@
 {{-- Renewals of one hotspot client with the money taken. --}}
-<div class="card border-0 shadow-sm rounded-4 mt-4" id="payments">
-    <div class="card-header bg-white border-0 pt-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <h5 class="mb-0 fw-bold"><i class="fas fa-coins text-success me-2"></i> Payments</h5>
-        <div class="d-flex align-items-center gap-3">
-            <span class="small text-muted">Total paid: <b class="text-dark">৳{{ number_format($paymentsTotal) }}</b></span>
-            @if($hotspotClient->monthly_fee !== null)
-                <span class="small text-muted">Monthly fee: <b class="text-dark">৳{{ number_format((float) $hotspotClient->monthly_fee) }}</b></span>
-            @else
-                <a href="{{ route('hotspotClients.edit', $hotspotClient->id) }}" class="small">Set monthly fee</a>
-            @endif
-        </div>
+<div class="hc-card mb-4" id="payments">
+    <div class="hc-card-head">
+        <h5><i class="fas fa-coins"></i> Payments</h5>
+        <span class="small text-muted">{{ $payments->count() }} renewal{{ $payments->count() == 1 ? '' : 's' }} · <b class="text-dark">৳{{ number_format($paymentsTotal) }}</b> paid</span>
     </div>
-    <div class="card-body p-0">
+    <div>
         @if($payments->isEmpty())
-            <div class="text-muted small px-4 pb-4">No payments yet. Use <b>Renew</b> to renew the package and save what was received.</div>
+            <div class="hc-empty">No payments yet. Press <b>Renew</b> to renew the package and save what was received.</div>
         @else
             <div class="table-responsive">
-                <table class="table align-middle mb-0 small">
+                <table class="table align-middle mb-0 small hc-table">
                     <thead class="text-uppercase text-secondary">
                         <tr><th class="ps-4">Date</th><th class="text-end">Amount</th><th>Paid by</th><th>Days</th><th>Expiry</th><th>Received by</th><th class="pe-4"></th></tr>
                     </thead>

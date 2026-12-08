@@ -74,7 +74,15 @@ class HotspotClientController extends AppBaseController
             ->with('usageDaily', $usage->dailyForClient($hotspotClient->id, 30))
             ->with('usageTotals', $usage->totals($macs))
             ->with('usageMacs', $macs)
-            ->with('liveEnabled', $usage->apiConfigured());
+            ->with('liveEnabled', $usage->liveReachable())
+            // what the router saw at its last sync, per device (IP, online, name)
+            ->with('leases', collect($sync->leases())->keyBy('mac')->all())
+            ->with('blockOn', $sync->enabled())
+            ->with('internetOn', !$sync->enabled() || $hotspotClient->internetAllowed($sync->graceHours()))
+            ->with('lastSyncAt', $sync->lastSyncAt())
+            ->with('syncMinutes', $sync->intervalMinutes())
+            ->with('resetState', $sync->resetState($hotspotClient))
+            ->with('resetReady', $sync->routerScriptVersion() >= \App\Services\MikrotikSyncService::RESET_SCRIPT_VERSION);
     }
 
     // Create form
@@ -250,6 +258,31 @@ class HotspotClientController extends AppBaseController
         Flash::success("{$client->name} stays online until " . $ext->ends_at->format('d M Y') . ' without payment.'
             . ($client->deviceMacs() ? ' The router lets the devices through at its next sync.' : '')
             . ' These days are counted in when the client renews.');
+
+        return redirect()->back();
+    }
+
+    /** Slow / stuck device: ask the router to close its open connections at the next sync. */
+    public function resetConnection($id)
+    {
+        $client = $this->hotspotClientRepository->find($id);
+        if (!$client) {
+            Flash::error('Client not found');
+            return redirect()->back();
+        }
+
+        $sync = app(\App\Services\MikrotikSyncService::class);
+        if (!$sync->identifiers($client)) {
+            Flash::error("{$client->name} has no device on the router yet, so there is nothing to reset.");
+            return redirect()->back();
+        }
+        if ($sync->routerScriptVersion() < \App\Services\MikrotikSyncService::RESET_SCRIPT_VERSION) {
+            Flash::error('The router runs an old script that cannot reset connections. Paste the install command from the MikroTik page into the router once, then try again.');
+            return redirect()->back();
+        }
+
+        $sync->requestReset($client, optional(auth()->user())->name);
+        Flash::success("Reset asked for {$client->name}: the router closes its connections at the next sync (within {$sync->intervalMinutes()} min), then the device reconnects by itself.");
 
         return redirect()->back();
     }

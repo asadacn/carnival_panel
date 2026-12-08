@@ -112,7 +112,7 @@ class MikrotikController extends AppBaseController
             'apiHostGuess'   => $this->sync->lastSyncIp() ?: '192.168.10.1',
             'fupMbps'        => $this->sync->fupMbps(),
             'monthUsage'     => $this->sync->monthUsageByClient(),
-            'oldScript'      => in_array(\App\Models\IspSetting::get(MikrotikSyncService::KEY_SCRIPT_VERSION), ['1', '2', '3'], true),
+            'oldScript'      => in_array(\App\Models\IspSetting::get(MikrotikSyncService::KEY_SCRIPT_VERSION), ['1', '2', '3', '4'], true),
             'pcIp'           => $this->pcIp(),
             'apiAllowList'   => $this->usage->allowedAddressList($this->pcIp()),
             'blockUnknown'   => $this->sync->blockUnknown(),

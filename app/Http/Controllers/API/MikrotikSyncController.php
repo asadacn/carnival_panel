@@ -60,8 +60,13 @@ class MikrotikSyncController extends Controller
         $version = $this->sync->scriptVersion($body);
         $meter = $version >= 2 ? $this->sync->meterMacs() : null;
         $speed = $version >= 3 ? $this->sync->speedLines() : null;
+        // "Reset connection" from the client page: only v5 understands #reset, and only a check-in takes it
+        $reset = $version >= MikrotikSyncService::RESET_SCRIPT_VERSION && $request->isMethod('post') ? $this->sync->pendingResetEntries() : null;
+        if ($reset) {
+            $this->sync->markResetsSent();
+        }
 
-        return response($this->sync->blockListText($entries, $meter, $speed), 200)
+        return response($this->sync->blockListText($entries, $meter, $speed, $reset), 200)
             ->header('Content-Type', 'text/plain; charset=utf-8')
             ->header('Cache-Control', 'no-store');
     }

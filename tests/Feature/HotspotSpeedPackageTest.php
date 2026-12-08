@@ -113,7 +113,7 @@ class HotspotSpeedPackageTest extends LocalDatabaseTestCase
         $this->sync->recordCheckIn("AA:00:00:00:00:01|10.20.0.11|bound|TV\n", '192.168.10.1', 0);
 
         $this->get(route('hotspotClients.index'))->assertOk()->assertSee('20 Mbps');
-        $this->get(route('hotspotClients.show', $client->id))->assertOk()->assertSee('20 Mbps')->assertSee('৳900/month');
+        $this->get(route('hotspotClients.show', $client->id))->assertOk()->assertSee('20 Mbps')->assertSee("৳900 / month");
         $this->get(route('mikrotik.index'))->assertOk()->assertSee('20 Mbps');
     }
 }

@@ -139,7 +139,8 @@ class HotspotPaymentTest extends LocalDatabaseTestCase
 
         $this->get(route('hotspotClients.show', $rahim->id))
             ->assertOk()
-            ->assertSee('Total paid: <b class="text-dark">৳600</b>', false)
+            ->assertSee('<b class="text-dark">৳600</b> paid', false)
+            ->assertSee('Paid in total: ৳600')
             ->assertSee('Cashier Karim')
             ->assertSee('js-hs-renew', false)
             ->assertSee('data-fee="600"', false);

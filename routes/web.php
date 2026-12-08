@@ -172,6 +172,7 @@ Route::resource('hotspotClients', App\Http\Controllers\HotspotClientController::
 Route::post('hotspotClients/{id}/send-sms', [HotspotClientController::class, 'sendSmsReminder'])->name('hotspotClients.sendSms');
 Route::post('hotspotClients/{id}/activate', [HotspotClientController::class, 'activatePackage'])->name('hotspotClients.activate');
 Route::post('hotspotClients/{id}/extend', [HotspotClientController::class, 'extend'])->name('hotspotClients.extend');
+Route::post('hotspotClients/{id}/reset-connection', [HotspotClientController::class, 'resetConnection'])->name('hotspotClients.resetConnection');
 Route::get('hotspot', [App\Http\Controllers\HotspotHubController::class, 'index'])->name('hotspot.hub');
 Route::get('hotspot/report', [App\Http\Controllers\HotspotReportController::class, 'index'])->name('hotspot.report');
 Route::get('hotspot/report/csv', [App\Http\Controllers\HotspotReportController::class, 'csv'])->name('hotspot.report.csv');
