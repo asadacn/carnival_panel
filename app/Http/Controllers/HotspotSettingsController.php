@@ -50,7 +50,10 @@ class HotspotSettingsController extends AppBaseController
                 '{number}' => (string) isp_setting('payment_number', config('sms.payment_number', '')),
                 '{isp}' => (string) isp_name(),
             ],
-            'log'        => $ready ? HotspotNotification::with('client')->orderByDesc('id')->limit(40)->get() : collect(),
+            // 15 a page; "log_page" so other page links never clash, #log keeps the list in view
+            'log'        => $ready
+                ? HotspotNotification::with('client')->orderByDesc('id')->paginate(15, ['*'], 'log_page')->fragment('log')
+                : collect(),
             'lastTick'   => $this->notifier->lastTick(),
             'lastFrom'   => \App\Models\IspSetting::get(HotspotNotifier::KEY_LAST_TICK_FROM),
             'taskFile'   => $this->taskFile(),

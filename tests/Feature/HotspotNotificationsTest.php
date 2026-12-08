@@ -313,6 +313,23 @@ class HotspotNotificationsTest extends LocalDatabaseTestCase
         $this->get(route('hotspot.settings'))->assertSee('SMS: test')->assertSee('Alert: test');
     }
 
+    public function test_sent_messages_list_is_paginated(): void
+    {
+        for ($i = 1; $i <= 20; $i++) {
+            HotspotNotification::create(['kind' => 'sms_expiring', 'ref' => 'page-test-' . $i, 'channel' => 'sms', 'recipient' => '0171000' . str_pad($i, 4, '0', STR_PAD_LEFT),
+                'message' => 'Page test message ' . $i . '.', 'status' => 'sent']);
+        }
+
+        // newest first: 20..6 on page 1, the rest on page 2, links keep the list in view
+        $this->get(route('hotspot.settings'))->assertOk()
+            ->assertSee('Page test message 20.')->assertSee('Page test message 6.')
+            ->assertDontSee('Page test message 5.')
+            ->assertSee('log_page=2#log', false);
+        $this->get(route('hotspot.settings', ['log_page' => 2]))->assertOk()
+            ->assertSee('Page test message 5.')->assertSee('Page test message 1.')
+            ->assertDontSee('Page test message 6.');
+    }
+
     public function test_monthly_report_and_csv(): void
     {
         $a = $this->client('Report Payer', '+20 days', ['speed_mbps' => 10]);

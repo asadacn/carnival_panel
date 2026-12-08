@@ -119,7 +119,8 @@
             {{-- Message log --}}
             <div class="hs-card mt-4" id="log">
                 <div class="hs-card-head">
-                    <div><h2>Sent messages</h2><p>The latest 40 automatic SMS and alerts.</p></div>
+                    <div><h2>Sent messages</h2><p>Every automatic SMS and alert, newest first.</p></div>
+                    @if(!$log->isEmpty())<span class="small text-muted text-nowrap">{{ number_format($log->total()) }} in total</span>@endif
                 </div>
                 @if($log->isEmpty())
                     <div class="hs-empty"><i class="fas fa-inbox"></i> Nothing sent yet.</div>
@@ -148,6 +149,9 @@
                             </tbody>
                         </table>
                     </div>
+                    @if($log->hasPages())
+                        <div class="pt-3 hs-log-pager">{{ $log->onEachSide(1)->links() }}</div>
+                    @endif
                 @endif
             </div>
         </div>
@@ -299,12 +303,22 @@
     .hs-code code { color:#e2e8f0; font-size:.75rem; word-break:break-all; }
     .hs-copy { position:absolute; top:.45rem; right:.45rem; }
     .hs-log td { padding-top:.55rem; padding-bottom:.55rem; }
+    #log { scroll-margin-top:160px; }   /* below the sticky top bar and hotspot tabs */
+    .hs-log-pager .pagination { margin-bottom:0; }
     .hs-log-msg, .hs-log-err { max-width:340px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .hs-empty { color:var(--muted); padding:1rem 0; } .hs-empty i { margin-right:.4rem; }
 </style>
 @endsection
 
 @push('scripts')
+<script>
+    // a page link of "Sent messages" (…?log_page=2#log): open with the list in view
+    (function () {
+        if (location.hash !== '#log') return;
+        var go = function () { var el = document.getElementById('log'); if (el) el.scrollIntoView({ block: 'start', behavior: 'instant' }); };
+        if (document.readyState === 'complete') go(); else window.addEventListener('load', go);
+    })();
+</script>
 <script>
     (function () {
         var values = @json($values);
