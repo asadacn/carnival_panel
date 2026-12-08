@@ -29,7 +29,9 @@ class MikrotikSyncService
     const KEY_LAST_BLOCKED = 'mikrotik_last_blocked_count';
     const KEY_LEASES = 'mikrotik_leases';
     const KEY_PANEL_URL = 'mikrotik_panel_url';
+    const KEY_PUBLIC_URL = 'mikrotik_public_url';   // learnt from the address the panel is opened with
     const KEY_SCRIPT_VERSION = 'mikrotik_script_version';
+    const KEY_ROUTER_STATUS = 'mikrotik_router_status';   // JSON health + uplink the router sends itself (v4 script)
     const KEY_FUP_MBPS = 'hotspot_fup_mbps';   // speed after the monthly data limit is used up
     const KEY_BLOCK_UNKNOWN = 'mikrotik_block_unknown';          // '1' = devices that belong to nobody get no internet
     const KEY_ALLOWED_DEVICES = 'mikrotik_allowed_devices';      // JSON MAC => [name, at]: always on, no client
@@ -105,6 +107,66 @@ class MikrotikSyncService
     public function routerBaseUrl(string $fallback): string
     {
         return $this->panelUrl() ?: rtrim($fallback, '/');
+    }
+
+    /** Public address the panel was last opened with (e.g. https://isp.example.com), learnt by itself. */
+    public function publicUrl(): string
+    {
+        return rtrim((string) IspSetting::get(self::KEY_PUBLIC_URL, ''), '/');
+    }
+
+    /**
+     * Remember $siteUrl when it is a public address (a domain the router can reach over the internet),
+     * so the router script follows the domain the panel is hosted on, with nothing typed in.
+     */
+    public function rememberPublicUrl(string $siteUrl): void
+    {
+        $siteUrl = rtrim($siteUrl, '/');
+        if ($this->isPublicUrl($siteUrl) && $siteUrl !== $this->publicUrl()) {
+            IspSetting::set(self::KEY_PUBLIC_URL, $siteUrl);
+        }
+    }
+
+    /** True for an address on the internet: not local-only and not a private / LAN IP. */
+    public function isPublicUrl(string $url): bool
+    {
+        if ($this->isLocalOnlyUrl($url)) {
+            return false;
+        }
+        $host = trim((string) parse_url($url, PHP_URL_HOST), '[]');
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            return (bool) filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+        }
+
+        return true;
+    }
+
+    /**
+     * Panel addresses the router tries, in order: the public (hosted) address first, then the office PC.
+     * $siteUrl is the address of the current request. Both panels share one database, so either answer is the same.
+     *  - public: $siteUrl when it is public, else the public address learnt earlier
+     *  - office: the saved panel address, else $siteUrl when it is a LAN address
+     * Nothing usable (panel opened as localhost, nothing saved) = [$siteUrl], as before.
+     */
+    public function routerBases(string $siteUrl): array
+    {
+        $siteUrl = rtrim($siteUrl, '/');
+        $public = $this->isPublicUrl($siteUrl) ? $siteUrl : $this->publicUrl();
+        $office = $this->panelUrl()
+            ?: (!$this->isPublicUrl($siteUrl) && !$this->isLocalOnlyUrl($siteUrl) ? $siteUrl : '');
+
+        $bases = array_values(array_unique(array_filter([$public, $office])));
+
+        return $bases ?: [$siteUrl];
+    }
+
+    /** IPv4 of a private (LAN) address in $url, else null. */
+    public function privateIpOf(string $url): ?string
+    {
+        $host = (string) parse_url($url, PHP_URL_HOST);
+
+        return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && !filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE)
+            ? $host : null;
     }
 
     /**
@@ -465,16 +527,17 @@ class MikrotikSyncService
      * A counter lower than last time means the router restarted it: all of it is new use.
      * The first reading of a device is only remembered (nothing is known about before it).
      */
-    public function recordUsage(array $counters, ?Carbon $now = null): void
+    public function recordUsage(array $counters, ?Carbon $now = null): array
     {
         if (!$counters) {
-            return;
+            return [];
         }
 
         $now = $now ?: Carbon::now();
         $date = $now->toDateString();
+        $rates = [];   // MAC => average speed since the previous check-in
 
-        DB::transaction(function () use ($counters, $now, $date) {
+        DB::transaction(function () use ($counters, $now, $date, &$rates) {
             $devices = HotspotClientDevice::whereIn('mac', array_keys($counters))->lockForUpdate()->get();
 
             foreach ($devices as $device) {
@@ -491,6 +554,11 @@ class MikrotikSyncService
                     if ($down !== null) {
                         $addDown = $down >= (int) $device->counter_down ? $down - (int) $device->counter_down : $down;
                     }
+                }
+
+                $seconds = $device->counter_at !== null ? Carbon::parse($device->counter_at)->diffInSeconds($now) : 0;
+                if ($seconds >= 10) {
+                    $rates[$device->mac] = ['down_bps' => (int) round($addDown * 8 / $seconds), 'up_bps' => (int) round($addUp * 8 / $seconds)];
                 }
 
                 if ($addUp > 0 || $addDown > 0) {
@@ -516,6 +584,8 @@ class MikrotikSyncService
                 $device->save();
             }
         });
+
+        return $rates;
     }
 
     /** "panel-q AA:BB:CC:DD:EE:FF up|12345" lines -> MAC => ['up' => .., 'down' => ..]. */
@@ -559,10 +629,15 @@ class MikrotikSyncService
     {
         $leases = [];
         $usageLines = [];
+        $statusLines = [];
         $section = 'leases';
         foreach (preg_split('/\r\n|\n|\r/', $body) as $line) {
-            if ($line === '#usage') {
-                $section = 'usage';
+            if ($line === '#usage' || $line === '#status') {
+                $section = substr($line, 1);
+                continue;
+            }
+            if ($section === 'status') {
+                $statusLines[] = $line;
                 continue;
             }
             if ($section === 'usage') {
@@ -593,13 +668,115 @@ class MikrotikSyncService
             }
         }
 
-        $this->recordUsage($this->parseUsageLines($usageLines));
+        $rates = $this->recordUsage($this->parseUsageLines($usageLines));
+        if ($statusLines) {
+            $this->recordStatus($this->parseStatusLines($statusLines), $rates);
+        }
 
         IspSetting::set(self::KEY_LEASES, json_encode(array_values($leases)));
         IspSetting::set(self::KEY_LAST_SYNC_AT, Carbon::now()->toDateTimeString());
         IspSetting::set(self::KEY_LAST_SYNC_IP, (string) $routerIp);
         IspSetting::set(self::KEY_LAST_BLOCKED, (string) $blockedCount);
         $this->rememberUnknown(Carbon::now());
+    }
+
+    /**
+     * "#status" lines of the v4 script ("key|value", "uplink|name|running|disabled|uptime|address|rx|tx")
+     * -> the same shape as MikrotikDashboardService::snapshot().
+     */
+    public function parseStatusLines(array $lines): array
+    {
+        $f = [];
+        $uplinks = [];
+        foreach ($lines as $line) {
+            $parts = explode('|', trim($line));
+            if (count($parts) < 2 || $parts[0] === '') {
+                continue;
+            }
+            if ($parts[0] === 'uplink') {
+                $running = ($parts[2] ?? '') === 'true';
+                $num = fn ($v) => isset($v) && is_numeric($v) ? (int) $v : null;
+                $uplinks[] = [
+                    'name'     => Str::limit($parts[1], 40, ''),
+                    'running'  => $running,
+                    'disabled' => ($parts[3] ?? '') === 'true',
+                    'status'   => $running ? 'connected' : null,
+                    'uptime'   => $running ? self::routerOsDuration($parts[4] ?? null) : null,
+                    'address'  => $running && filter_var($parts[5] ?? '', FILTER_VALIDATE_IP) ? $parts[5] : null,
+                    'rx_bps'   => $running ? $num($parts[6] ?? null) : null,
+                    'tx_bps'   => $running ? $num($parts[7] ?? null) : null,
+                ];
+                continue;
+            }
+            $f[$parts[0]] = Str::limit(trim($parts[1]), 60, '');
+        }
+
+        $int = fn ($k) => isset($f[$k]) && is_numeric($f[$k]) ? (int) $f[$k] : null;
+        $totalMem = $int('total-memory');
+        $totalHdd = $int('total-hdd-space');
+        // RouterOS 6 scripts give the voltage in tenths of a volt ("123" = 12.3 V)
+        $volt = $f['voltage'] ?? null;
+        if ($volt !== null && ctype_digit($volt) && (int) $volt >= 60) {
+            $volt = rtrim(rtrim(number_format((int) $volt / 10, 1, '.', ''), '0'), '.');
+        }
+
+        return [
+            'board'          => $f['board'] ?? 'MikroTik',
+            'version'        => $f['version'] ?? null,
+            'uptime'         => self::routerOsDuration($f['uptime'] ?? null),
+            'cpu_load'       => $int('cpu-load'),
+            'cpu_count'      => $int('cpu-count'),
+            'memory_used'    => $totalMem ? round(100 - ($int('free-memory') ?? 0) * 100 / $totalMem) : null,
+            'disk_used'      => $totalHdd ? round(100 - ($int('free-hdd-space') ?? 0) * 100 / $totalHdd) : null,
+            'temperature'    => $f['temperature'] ?? null,
+            'voltage'        => $volt,
+            'firmware'       => $f['firmware'] ?? null,
+            'firmware_newer' => isset($f['firmware'], $f['firmware-upgrade']) && $f['firmware'] !== $f['firmware-upgrade'] ? $f['firmware-upgrade'] : null,
+            'uplinks'        => $uplinks,
+            'dhcp_bound'     => $int('dhcp-bound'),
+        ];
+    }
+
+    /** Script time "2w3d04:23:18" / "04:23:18" -> API form "2w3d4h23m18s" (what humanUptime reads). */
+    public static function routerOsDuration(?string $t): ?string
+    {
+        if ($t === null || $t === '') {
+            return null;
+        }
+        if (!preg_match('/^((?:\d+[wd])*)(\d+):(\d+):(\d+)/', $t, $m)) {
+            return $t;
+        }
+
+        return $m[1] . (int) $m[2] . 'h' . (int) $m[3] . 'm' . (int) $m[4] . 's';
+    }
+
+    /** Keep what the router sent: the latest reading plus the last 60 for the speed chart. */
+    public function recordStatus(array $status, array $rates = [], ?Carbon $now = null): void
+    {
+        $now = $now ?: Carbon::now();
+        $old = $this->pushedStatus();
+        $history = $old['history'] ?? [];
+        $up = $status['uplinks'][0] ?? null;
+        $history[] = ['at' => $now->timestamp, 'rx' => $up['rx_bps'] ?? null, 'tx' => $up['tx_bps'] ?? null];
+        $history = array_slice($history, -60);
+
+        // only the busiest devices are kept
+        uasort($rates, fn ($a, $b) => ($b['down_bps'] + $b['up_bps']) <=> ($a['down_bps'] + $a['up_bps']));
+
+        IspSetting::set(self::KEY_ROUTER_STATUS, json_encode([
+            'at'      => $now->toDateTimeString(),
+            'router'  => $status,
+            'rates'   => array_slice($rates, 0, 20, true),
+            'history' => $history,
+        ]));
+    }
+
+    /** What the router sent last (see recordStatus), [] when nothing yet. */
+    public function pushedStatus(): array
+    {
+        $data = json_decode((string) IspSetting::get(self::KEY_ROUTER_STATUS, ''), true);
+
+        return is_array($data) ? $data : [];
     }
 
     public function setLastBlockedCount(int $count): void
@@ -635,10 +812,42 @@ class MikrotikSyncService
         return is_array($data) ? $data : [];
     }
 
-    /** Script the router runs every few minutes. */
-    public function routerScript(string $syncUrl): string
+    /**
+     * Panel base URLs from the "urls" parameter of install.rsc, e.g.
+     * "https://isp.example.com,http://192.168.10.25:8099": the router tries them in this order.
+     * Only http(s) addresses are kept, at most 3, no trailing "/". Empty = none given.
+     */
+    public function parseBaseUrls(?string $param): array
     {
-        $url = str_replace(['\\', '"', '$'], '', $syncUrl);
+        $out = [];
+        foreach (explode(',', (string) $param) as $url) {
+            $url = rtrim(trim($url), '/');
+            if ($url === '' || preg_match('/["$\\\\\s?#]/', $url)) {
+                continue;
+            }
+            $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+            if (!filter_var($url, FILTER_VALIDATE_URL) || !in_array($scheme, ['http', 'https'], true)) {
+                continue;
+            }
+            $out[$url] = true;
+            if (count($out) >= 3) {
+                break;
+            }
+        }
+
+        return array_keys($out);
+    }
+
+    /**
+     * Script the router runs every few minutes. $fallbackUrls: more sync URLs, tried in order when
+     * $syncUrl gives no good answer (e.g. the hosted panel first, the office PC after it).
+     */
+    public function routerScript(string $syncUrl, array $fallbackUrls = []): string
+    {
+        $clean = fn ($u) => str_replace(['\\', '"', '$'], '', (string) $u);
+        $url = $clean($syncUrl);
+        $all = array_values(array_unique(array_merge([$url], array_map($clean, $fallbackUrls))));
+        $urlList = implode(';', array_map(fn ($u) => '"' . $u . '"', $all));
         $header = self::LIST_HEADER;
         $headerLen = strlen($header);
         $footer = self::LIST_FOOTER;
@@ -646,15 +855,17 @@ class MikrotikSyncService
         $tagLen = strlen($tag);
 
         return self::lf(<<<RSC
-# panel-sync v3 - made by the panel (Hotspot clients > MikroTik auto block).
+# panel-sync v4 - made by the panel (Hotspot clients > MikroTik auto block).
 # 1. Sends the DHCP leases and the per-device byte counters to the panel.
 # 2. Blocks / unblocks devices with /ip firewall raw rules "{$tag}<MAC or IP>".
 # 3. Keeps per-device byte counters: mangle chain "panel-q" (rules "panel-q <MAC> up|down"),
 #    address-list "panel-q", and keeps those devices out of FastTrack so nothing is missed.
 # 4. Speed packages: one simple queue "panel-s <client id>" per client, for all its devices.
 :local url "{$url}"
+# panels tried in this order: the first good answer is used
+:local urls {{$urlList}}
 
-:local body "#v3\\n#leases\\n"
+:local body "#v4\\n#leases\\n"
 :foreach l in=[/ip dhcp-server lease find] do={
   :do {
     :local mac [/ip dhcp-server lease get \$l mac-address]
@@ -670,26 +881,73 @@ class MikrotikSyncService
     :set body (\$body . [/ip firewall mangle get \$r comment] . "|" . [/ip firewall mangle get \$r bytes] . "\\n")
   } on-error={}
 }
+# 5. Router health and internet line, for the Router dashboard of a panel that cannot reach the API.
+:set body (\$body . "#status\\n")
+:do { :set body (\$body . "version|" . [/system resource get version] . "\\n") } on-error={}
+:do { :set body (\$body . "uptime|" . [/system resource get uptime] . "\\n") } on-error={}
+:do { :set body (\$body . "cpu-load|" . [/system resource get cpu-load] . "\\n") } on-error={}
+:do { :set body (\$body . "cpu-count|" . [/system resource get cpu-count] . "\\n") } on-error={}
+:do { :set body (\$body . "free-memory|" . [/system resource get free-memory] . "\\n") } on-error={}
+:do { :set body (\$body . "total-memory|" . [/system resource get total-memory] . "\\n") } on-error={}
+:do { :set body (\$body . "free-hdd-space|" . [/system resource get free-hdd-space] . "\\n") } on-error={}
+:do { :set body (\$body . "total-hdd-space|" . [/system resource get total-hdd-space] . "\\n") } on-error={}
+:do { :set body (\$body . "board|" . [/system routerboard get model] . "\\n") } on-error={}
+:do { :set body (\$body . "firmware|" . [/system routerboard get current-firmware] . "\\n") } on-error={}
+:do { :set body (\$body . "firmware-upgrade|" . [/system routerboard get upgrade-firmware] . "\\n") } on-error={}
+# health: RouterOS 6 has fields, RouterOS 7 one row per sensor (parsed at run time, so either works)
+:do { :set body (\$body . "temperature|" . [[:parse ":return [/system health get temperature]"]] . "\\n") } on-error={ :do { :set body (\$body . "temperature|" . [[:parse ":return [/system health get [find name=temperature] value]"]] . "\\n") } on-error={} }
+:do { :set body (\$body . "voltage|" . [[:parse ":return [/system health get voltage]"]] . "\\n") } on-error={ :do { :set body (\$body . "voltage|" . [[:parse ":return [/system health get [find name=voltage] value]"]] . "\\n") } on-error={} }
+:do { :set body (\$body . "dhcp-bound|" . [:len [/ip dhcp-server lease find where status="bound"]] . "\\n") } on-error={}
+:foreach i in=[/interface pppoe-client find] do={
+  :do {
+    :local n [/interface pppoe-client get \$i name]
+    :local run [/interface pppoe-client get \$i running]
+    :local line ("uplink|" . \$n . "|" . \$run . "|" . [/interface pppoe-client get \$i disabled])
+    :if (\$run) do={
+      :do {
+        :local m [/interface pppoe-client monitor \$i once as-value]
+        :set line (\$line . "|" . (\$m->"uptime") . "|" . (\$m->"local-address"))
+      } on-error={ :set line (\$line . "||") }
+      :do {
+        :local t [/interface monitor-traffic \$n once as-value]
+        :set line (\$line . "|" . (\$t->"rx-bits-per-second") . "|" . (\$t->"tx-bits-per-second"))
+      } on-error={ :set line (\$line . "||") }
+    }
+    :set body (\$body . \$line . "\\n")
+  } on-error={}
+}
 
 :local ok false
 :local data ""
-:do {
-  :local res [/tool fetch url=\$url http-method=post http-data=\$body output=user as-value]
-  :if ((\$res->"status") = "finished") do={
-    :set data (\$res->"data")
-    :set ok true
+:foreach u in=\$urls do={
+  :if (!\$ok) do={
+    :local got ""
+    :local fetched false
+    :do {
+      :local res [/tool fetch url=\$u http-method=post http-data=\$body output=user as-value]
+      :if ((\$res->"status") = "finished") do={
+        :set got (\$res->"data")
+        :set fetched true
+      }
+    } on-error={
+      :log warning ("panel-sync: not reachable: " . \$u)
+    }
+    :if (\$fetched) do={
+      :if ([:pick \$got 0 {$headerLen}] != "{$header}") do={
+        :log warning ("panel-sync: unexpected answer from " . \$u)
+      } else={
+        :if ([:typeof [:find \$got "{$footer}"]] != "num") do={
+          :log warning ("panel-sync: answer was cut off from " . \$u)
+        } else={
+          :set data \$got
+          :set ok true
+        }
+      }
+    }
   }
-} on-error={
-  :log warning "panel-sync: panel not reachable, blocks left as they are"
 }
-
-:if (\$ok && [:pick \$data 0 {$headerLen}] != "{$header}") do={
-  :log warning "panel-sync: unexpected answer from panel, blocks left as they are"
-  :set ok false
-}
-:if (\$ok && [:typeof [:find \$data "{$footer}"]] != "num") do={
-  :log warning "panel-sync: answer from panel was cut off, blocks left as they are"
-  :set ok false
+:if (!\$ok) do={
+  :log warning "panel-sync: no panel answered, blocks left as they are"
 }
 
 :if (\$ok) do={
@@ -854,9 +1112,9 @@ RSC
     /**
      * .rsc file for /import: (re)creates the "panel-sync" script and its scheduler, then runs it once.
      */
-    public function installScript(string $syncUrl): string
+    public function installScript(string $syncUrl, array $fallbackUrls = []): string
     {
-        $source = $this->routerOsString($this->routerScript($syncUrl));
+        $source = $this->routerOsString($this->routerScript($syncUrl, $fallbackUrls));
         $interval = $this->intervalMinutes() . 'm';
 
         return self::lf(<<<RSC
@@ -872,16 +1130,24 @@ RSC
         );
     }
 
-    /** One line to paste into the MikroTik terminal. */
-    public function installCommand(string $installUrl): string
+    /**
+     * One line to paste into the MikroTik terminal. $otherBases: the other panel addresses of the
+     * script (an office PC among them gets its DHCP address pinned too).
+     */
+    public function installCommand(string $installUrl, array $otherBases = []): string
     {
         $url = str_replace(['\\', '"', '$'], '', $installUrl);
         $command = '/tool fetch url="' . $url . '" dst-path=panel-sync-install.rsc; :delay 2s; /import file-name=panel-sync-install.rsc; /file remove [find name="panel-sync-install.rsc"]';
 
         // Panel on a PC in the office: pin that PC's DHCP address so the link keeps working.
-        $host = (string) parse_url($url, PHP_URL_HOST);
-        if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && !filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE)) {
-            $command = ':do { /ip dhcp-server lease make-static [find where address=' . $host . ' dynamic=yes] } on-error={}; ' . $command;
+        $pins = [];
+        foreach (array_merge([$url], $otherBases) as $base) {
+            if ($ip = $this->privateIpOf((string) $base)) {
+                $pins[$ip] = true;
+            }
+        }
+        foreach (array_reverse(array_keys($pins)) as $ip) {
+            $command = ':do { /ip dhcp-server lease make-static [find where address=' . $ip . ' dynamic=yes] } on-error={}; ' . $command;
         }
 
         return $command;

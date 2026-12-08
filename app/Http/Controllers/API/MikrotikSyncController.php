@@ -85,9 +85,13 @@ class MikrotikSyncController extends Controller
             abort(404);
         }
 
-        $syncUrl = $this->sync->routerBaseUrl(url('/')) . '/api/mikrotik/' . $token . '/sync';
+        // panels tried in this order: the hosted (public) address first, then the office PC.
+        // ?urls=https://isp.example.com,http://192.168.10.25:8099 overrides the list.
+        $this->sync->rememberPublicUrl(url('/'));
+        $bases = $this->sync->parseBaseUrls($request->query('urls')) ?: $this->sync->routerBases(url('/'));
+        $syncUrls = array_map(fn ($base) => $base . '/api/mikrotik/' . $token . '/sync', $bases);
 
-        return response($this->sync->installScript($syncUrl), 200)
+        return response($this->sync->installScript(array_shift($syncUrls), $syncUrls), 200)
             ->header('Content-Type', 'text/plain; charset=utf-8')
             ->header('Cache-Control', 'no-store');
     }

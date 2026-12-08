@@ -19,20 +19,67 @@ class MikrotikUsageService
     const KEY_API_PORT = 'mikrotik_api_port';
     const KEY_API_USER = 'mikrotik_api_user';
     const KEY_API_PASSWORD = 'mikrotik_api_password';   // encrypted with the app key
+    const KEY_API_PUBLIC_HOST = 'mikrotik_api_public_host';   // router's public IP / DDNS name, used by a hosted panel
+    const KEY_API_SERVER_IP = 'mikrotik_api_server_ip';       // hosted panel server's IP, allowed on the router
 
     const LIVE_CACHE_KEY = 'mikrotik_live_previous_counters';
 
     /** @var callable|null test hook: fn () => RouterOsApi */
     public $connector;
 
+    /** @var bool|null test hook: force "this panel is the hosted one" */
+    public $hosted;
+
+    /**
+     * Router login. 'host' is the address this panel uses: the public address when the panel runs on
+     * the internet (hosted) and one is saved, else the LAN address. Both panels share one database.
+     */
     public function apiSettings(): array
     {
+        $lan = (string) IspSetting::get(self::KEY_API_HOST, '');
+        $public = (string) IspSetting::get(self::KEY_API_PUBLIC_HOST, '');
+        $hosted = $this->runningHosted();
+
         return [
-            'host' => (string) IspSetting::get(self::KEY_API_HOST, ''),
-            'port' => (int) IspSetting::get(self::KEY_API_PORT, 8728) ?: 8728,
-            'user' => (string) IspSetting::get(self::KEY_API_USER, ''),
+            'host'         => ($hosted && $public !== '') || $lan === '' ? $public : $lan,
+            'lan_host'     => $lan,
+            'public_host'  => $public,
+            'server_ip'    => (string) IspSetting::get(self::KEY_API_SERVER_IP, ''),
+            'hosted'       => $hosted,
+            'port'         => (int) IspSetting::get(self::KEY_API_PORT, 8728) ?: 8728,
+            'user'         => (string) IspSetting::get(self::KEY_API_USER, ''),
             'has_password' => (string) IspSetting::get(self::KEY_API_PASSWORD, '') !== '',
         ];
+    }
+
+    /**
+     * This panel runs on the internet (e.g. https://isp.example.com), not on a PC in the office:
+     * the address of the current request, or APP_URL for background jobs, is a public one.
+     */
+    public function runningHosted(): bool
+    {
+        if ($this->hosted !== null) {
+            return $this->hosted;
+        }
+        try {
+            return app(MikrotikSyncService::class)->isPublicUrl(url('/'));
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /** Addresses the router must let in: the office PC and, when saved, the hosted server. */
+    public function allowedPanelIps(string $officeIp): array
+    {
+        $server = trim((string) IspSetting::get(self::KEY_API_SERVER_IP, ''));
+
+        return array_values(array_unique(array_filter([trim($officeIp), $server])));
+    }
+
+    /** "/32" form for RouterOS address= lists: "192.168.10.25/32,103.161.46.131/32". */
+    public function allowedAddressList(string $officeIp): string
+    {
+        return implode(',', array_map(fn ($ip) => $ip . '/32', $this->allowedPanelIps($officeIp)));
     }
 
     public function apiConfigured(): bool
@@ -42,12 +89,18 @@ class MikrotikUsageService
         return $s['host'] !== '' && $s['user'] !== '';
     }
 
-    /** $password null = keep the saved one. */
-    public function saveApiSettings(string $host, int $port, string $user, ?string $password): void
+    /** $password, $publicHost, $serverIp: null = keep the saved one, "" = clear it. */
+    public function saveApiSettings(string $host, int $port, string $user, ?string $password, ?string $publicHost = null, ?string $serverIp = null): void
     {
         IspSetting::set(self::KEY_API_HOST, trim($host));
         IspSetting::set(self::KEY_API_PORT, (string) $port);
         IspSetting::set(self::KEY_API_USER, trim($user));
+        if ($publicHost !== null) {
+            IspSetting::set(self::KEY_API_PUBLIC_HOST, trim($publicHost));
+        }
+        if ($serverIp !== null) {
+            IspSetting::set(self::KEY_API_SERVER_IP, trim($serverIp));
+        }
         if ($password !== null) {
             IspSetting::set(self::KEY_API_PASSWORD, $password === '' ? '' : Crypt::encryptString($password));
         }
@@ -80,6 +133,14 @@ class MikrotikUsageService
             throw new RuntimeException('No real router in tests (set MikrotikUsageService::$connector).');
         }
         $s = $this->apiSettings();
+        if ($s['hosted'] && $s['public_host'] === '') {
+            // a LAN address (192.168.x.x) from a hosted server reaches some other device, which then
+            // answers "invalid user name or password": say what is really missing instead
+            throw new RuntimeException("This panel runs on the internet, but no router public address is saved: the local address {$s['host']} cannot be reached from here. Fill in \"Router public address\" and \"Server IP\" in the MikroTik API settings.");
+        }
+        if ((string) IspSetting::get(self::KEY_API_PASSWORD, '') !== '' && $this->password() === '') {
+            throw new RuntimeException('The saved MikroTik API password cannot be read on this server (it was saved by a panel with a different APP_KEY). Type the password again in the MikroTik API settings, or use the same APP_KEY on both panels.');
+        }
 
         return RouterOsApi::connect($s['host'], $s['port'], $s['user'], $this->password());
     }

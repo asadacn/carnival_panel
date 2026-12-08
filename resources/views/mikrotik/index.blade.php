@@ -61,7 +61,7 @@
                     <div class="card-body">
                         @if($oldScript)
                             <div class="alert alert-danger small mb-3">
-                                <b><i class="fas fa-sync me-1"></i> The router still runs an old script</b> — blocking works, but data usage, live speed and speed packages need the new one.
+                                <b><i class="fas fa-sync me-1"></i> The router still runs an old script</b> — blocking works, but data usage, live speed, speed packages and the Router dashboard on the hosted panel need the new one.
                                 Paste the install command below into the MikroTik terminal again.
                             </div>
                         @endif
@@ -231,6 +231,17 @@
                         <div class="small">You can also type a client's device MAC on the client's Edit page.</div>
                     </div>
                 @else
+                @php
+                    // tab of each device: blocked / allowed (internet on) / not linked to anyone and not managed
+                    $mkGroup = fn ($d) => $d['blocked'] ? 'blocked' : ($d['client'] || $d['allowed'] || $d['panel_pc'] ? 'allowed' : 'other');
+                    $mkCounts = array_count_values(array_map($mkGroup, $devices));
+                @endphp
+                <div class="px-4 pt-1 pb-2 d-flex flex-wrap gap-2" id="mkTabs" role="tablist">
+                    <button type="button" class="mk-tab active" data-tab="all">All <span>{{ count($devices) }}</span></button>
+                    <button type="button" class="mk-tab mk-tab-red" data-tab="blocked"><i class="fas fa-ban me-1"></i>Blocked <span>{{ $mkCounts['blocked'] ?? 0 }}</span></button>
+                    <button type="button" class="mk-tab mk-tab-green" data-tab="allowed"><i class="fas fa-check me-1"></i>Allowed <span>{{ $mkCounts['allowed'] ?? 0 }}</span></button>
+                    <button type="button" class="mk-tab" data-tab="other">Not managed <span>{{ $mkCounts['other'] ?? 0 }}</span></button>
+                </div>
                 <div class="table-responsive">
                     <table class="table align-middle mb-0 mk-table" id="mkDevices">
                         <thead class="text-uppercase text-secondary small">
@@ -238,7 +249,7 @@
                         </thead>
                         <tbody>
                         @foreach($devices as $d)
-                            <tr data-search="{{ strtolower($d['mac'].' '.$d['ip'].' '.$d['host'].' '.($d['client']->name ?? '')) }}">
+                            <tr data-group="{{ $mkGroup($d) }}" data-search="{{ strtolower($d['mac'].' '.$d['ip'].' '.$d['host'].' '.($d['client']->name ?? '')) }}">
                                 <td class="ps-4">
                                     <div class="fw-bold font-monospace">{{ $d['mac'] }}</div>
                                     <small class="text-muted">{{ $d['host'] ?: 'no name' }}@if($d['status']) · {{ $d['status'] }}@endif</small>
@@ -316,7 +327,9 @@
                         @endforeach
                         </tbody>
                     </table>
+                    <div class="text-center text-muted small py-4 d-none" id="mkDevicesEmpty">No device here.</div>
                 </div>
+                <div class="mk-pager px-4 py-3" data-pager-for="#mkDevices tbody tr"></div>
                 {{-- client options rendered once, copied into every "Whose device" select --}}
                 <template id="mkClientOptions">
                     @foreach($linkableClients as $c)
@@ -336,7 +349,7 @@
                             <div class="text-muted small">Blocking is switched off.</div>
                         @else
                             @forelse($blockedClients as $c)
-                                <div class="mk-row">
+                                <div class="mk-row mk-blocked-row">
                                     <div>
                                         <a href="{{ route('hotspotClients.edit', $c->id) }}" class="fw-bold">{{ $c->name }}</a>
                                         <div class="small text-muted">{{ $c->contact }} ·
@@ -355,6 +368,7 @@
                             @empty
                                 <div class="text-muted small">Nobody is blocked.</div>
                             @endforelse
+                            <div class="mk-pager pt-2" data-pager-for=".mk-blocked-row" data-per-page="10"></div>
                         @endif
                     </div>
                 </div>
@@ -365,13 +379,14 @@
                     <div class="card-body pt-2">
                         <p class="small text-muted mb-2">These clients cannot be blocked automatically yet. Link their device above, or type the MAC on their Edit page.</p>
                         @forelse($withoutDevice as $c)
-                            <div class="mk-row">
+                            <div class="mk-row mk-nodevice-row">
                                 <div><span class="fw-bold">{{ $c->name }}</span> <span class="small text-muted">{{ $c->contact }}</span></div>
                                 <a href="{{ route('hotspotClients.edit', $c->id) }}" class="btn btn-sm btn-light border">Edit</a>
                             </div>
                         @empty
                             <div class="text-muted small">Every client has a device. 👍</div>
                         @endforelse
+                        <div class="mk-pager pt-2" data-pager-for=".mk-nodevice-row" data-per-page="10"></div>
                     </div>
                 </div>
             </div>
@@ -388,19 +403,21 @@
                         <p class="mb-2"><b class="text-dark">Daily / monthly usage</b> needs nothing extra: the router script counts every linked device and reports it on each sync (only while this panel is reachable; usage while it is off is added at the next sync).</p>
                         <p class="mb-2"><b class="text-dark">Live speed</b> reads the counters straight from the MikroTik every 3 seconds. Make a read-only login for the panel once, in the MikroTik terminal:</p>
                         <div class="mk-code-wrap mb-2">
-                            <pre class="mk-code" id="mkApiCmd">/ip service set api disabled=no address={{ $pcIp }}/32
-/user add name=panel-read group=read address={{ $pcIp }}/32 password=CHANGE-ME</pre>
+                            <pre class="mk-code" id="mkApiCmd">/ip service set api disabled=no address={{ $apiAllowList }}
+/user add name=panel-read group=read address={{ $apiAllowList }} password=CHANGE-ME
+/user set [find name=panel-read] address={{ $apiAllowList }}</pre>
                             <button type="button" class="btn btn-outline-primary btn-sm mk-copy" data-copy="#mkApiCmd"><i class="fas fa-copy me-1"></i> Copy</button>
                         </div>
-                        <p class="mb-0">Replace <code>CHANGE-ME</code> with a password of your own before pressing Enter, then type the same password here. The API is opened only for this PC, and the user can only read.</p>
+                        <p class="mb-2">Replace <code>CHANGE-ME</code> with a password of your own before pressing Enter, then type the same password here. The API is opened only for {{ $api['server_ip'] ? 'the office PC and the hosted server' : 'this PC' }}, and the user can only read. If <code>panel-read</code> already exists, the <code>/user add</code> line just fails and the last line updates its addresses.</p>
+                        <p class="mb-0"><b class="text-dark">Hosted panel</b> (e.g. on a domain): fill in the router's public address and the server's IP on the right. The hosted panel then uses the public address, the office panel keeps using the local one, and the command above lets both in. On shared hosting, outgoing connections to port {{ $api['port'] }} may be blocked: ask the host to open it if the test says the router cannot be reached.</p>
                     </div>
                     <div class="col-lg-5">
                         <form method="POST" action="{{ route('mikrotik.api') }}">
                             @csrf
                             <div class="row g-2">
                                 <div class="col-8">
-                                    <label class="form-label fw-bold small mb-1" for="mkApiHost">Router address</label>
-                                    <input class="form-control form-control-sm font-monospace" id="mkApiHost" name="api_host" value="{{ old('api_host', $api['host'] ?: $apiHostGuess) }}" required>
+                                    <label class="form-label fw-bold small mb-1" for="mkApiHost">Router local address</label>
+                                    <input class="form-control form-control-sm font-monospace" id="mkApiHost" name="api_host" value="{{ old('api_host', $api['lan_host'] ?: $apiHostGuess) }}" placeholder="192.168.10.1" required>
                                 </div>
                                 <div class="col-4">
                                     <label class="form-label fw-bold small mb-1" for="mkApiPort">API port</label>
@@ -414,8 +431,21 @@
                                     <label class="form-label fw-bold small mb-1" for="mkApiPass">Password</label>
                                     <input class="form-control form-control-sm" id="mkApiPass" name="api_password" type="password" autocomplete="new-password" placeholder="{{ $api['has_password'] ? 'saved — leave empty to keep' : '' }}">
                                 </div>
+                                <div class="col-12 pt-2 small fw-bold text-muted">For the hosted panel (optional)</div>
+                                <div class="col-7">
+                                    <label class="form-label fw-bold small mb-1" for="mkApiPublicHost">Router public address</label>
+                                    <input class="form-control form-control-sm font-monospace" id="mkApiPublicHost" name="api_public_host" value="{{ old('api_public_host', $api['public_host']) }}" placeholder="public IP or xxxx.sn.mynetname.net">
+                                </div>
+                                <div class="col-5">
+                                    <label class="form-label fw-bold small mb-1" for="mkApiServerIp">Hosted server IP</label>
+                                    <input class="form-control form-control-sm font-monospace" id="mkApiServerIp" name="api_server_ip" value="{{ old('api_server_ip', $api['server_ip']) }}" placeholder="103.161.46.131">
+                                </div>
+                                <div class="col-12 small text-muted">
+                                    This panel {{ $api['hosted'] ? 'runs on the internet (hosted)' : 'runs in the office' }} and connects to
+                                    <code>{{ $api['host'] ?: '-' }}</code>{{ $api['hosted'] && $api['public_host'] === '' ? ' (no public address saved yet: the local address cannot be reached from the internet)' : '' }}.
+                                </div>
                             </div>
-                            @foreach(['api_host', 'api_port', 'api_user', 'api_password'] as $f)
+                            @foreach(['api_host', 'api_port', 'api_user', 'api_password', 'api_public_host', 'api_server_ip'] as $f)
                                 @error($f)<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                             @endforeach
                             <button type="submit" class="btn btn-primary btn-sm mt-3 w-100"><i class="fas fa-plug me-1"></i> Save &amp; test</button>
@@ -450,6 +480,15 @@
     .mk-table td { padding-top:.7rem; padding-bottom:.7rem; }
     .mk-row { display:flex; justify-content:space-between; align-items:center; gap:.75rem; padding:.55rem 0; border-bottom:1px solid #f1f5f9; }
     .mk-row:last-child { border-bottom:0; }
+    .mk-tab { border:1px solid #e2e8f0; background:#fff; color:#475569; border-radius:999px; padding:.3rem .85rem; font-size:.82rem; font-weight:600; }
+    .mk-tab span { display:inline-block; min-width:1.5rem; margin-left:.3rem; padding:0 .4rem; border-radius:999px; background:#f1f5f9; font-size:.75rem; }
+    .mk-tab.active { background:#0f172a; border-color:#0f172a; color:#fff; }
+    .mk-tab.active span { background:rgba(255,255,255,.2); }
+    .mk-tab-red.active { background:#dc2626; border-color:#dc2626; }
+    .mk-tab-green.active { background:#059669; border-color:#059669; }
+    .mk-pager { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem; font-size:.82rem; color:#64748b; }
+    .mk-pager:empty { display:none; }
+    .mk-pager .btn { min-width:2rem; }
     .mk-newdev { border-left:4px solid #94a3b8 !important; }
     .mk-newdev-on { border-left-color:#ef4444 !important; }
     .mk-newdev-icon { width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; background:#f1f5f9; color:#475569; font-size:1.1rem; }
@@ -566,11 +605,71 @@
             : 'From now on a new device gets internet only after you link it to a client or allow it. Continue?');
     }
 
-    function mkFilter(q) {
-        q = (q || '').toLowerCase().trim();
-        document.querySelectorAll('#mkDevices tbody tr').forEach(function (tr) {
-            tr.style.display = !q || (tr.getAttribute('data-search') || '').indexOf(q) !== -1 ? '' : 'none';
-        });
+    // Pages of rows: every .mk-pager shows its rows (data-pager-for) N at a time. A row with
+    // data-hidden="1" (other tab / filtered out) is skipped. Nothing is shown when one page is enough.
+    var mkPagers = {};
+    function mkPage(pager, page) {
+        var sel = pager.getAttribute('data-pager-for'), per = parseInt(pager.getAttribute('data-per-page') || '25', 10);
+        var all = Array.prototype.slice.call(document.querySelectorAll(sel));
+        var rows = all.filter(function (r) { return r.getAttribute('data-hidden') !== '1'; });
+        var pages = Math.max(1, Math.ceil(rows.length / per));
+        page = Math.min(Math.max(1, page || 1), pages);
+        mkPagers[sel] = page;
+        all.forEach(function (r) { r.style.display = 'none'; });
+        rows.slice((page - 1) * per, page * per).forEach(function (r) { r.style.display = ''; });
+        if (rows.length <= per) { pager.innerHTML = ''; return rows.length; }
+
+        var btn = function (p, label, on, off) {
+            return '<button type="button" class="btn btn-sm ' + (on ? 'btn-primary' : 'btn-light border') + '" data-page="' + p + '"' + (off ? ' disabled' : '') + '>' + label + '</button>';
+        };
+        var nums = [];
+        for (var p = 1; p <= pages; p++) {
+            if (p === 1 || p === pages || Math.abs(p - page) <= 1) nums.push(btn(p, p, p === page));
+            else if (nums[nums.length - 1] !== '…') nums.push('…');
+        }
+        pager.innerHTML = '<span>' + ((page - 1) * per + 1) + '–' + Math.min(page * per, rows.length) + ' of ' + rows.length + '</span>'
+            + '<div class="d-flex gap-1 align-items-center">' + btn(page - 1, '‹', false, page === 1) + nums.join('') + btn(page + 1, '›', false, page === pages) + '</div>';
+        return rows.length;
     }
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('.mk-pager [data-page]');
+        if (b) mkPage(b.closest('.mk-pager'), parseInt(b.getAttribute('data-page'), 10));
+    });
+
+    var mkTab = 'all', mkQuery = '';
+    function mkApplyDevices() {
+        var tbodyRows = document.querySelectorAll('#mkDevices tbody tr');
+        tbodyRows.forEach(function (tr) {
+            var inTab = mkTab === 'all' || tr.getAttribute('data-group') === mkTab;
+            var hit = !mkQuery || (tr.getAttribute('data-search') || '').indexOf(mkQuery) !== -1;
+            tr.setAttribute('data-hidden', inTab && hit ? '0' : '1');
+        });
+        var pager = document.querySelector('.mk-pager[data-pager-for="#mkDevices tbody tr"]');
+        if (!pager) return;
+        var shown = mkPage(pager, 1);
+        document.getElementById('mkDevicesEmpty').classList.toggle('d-none', shown > 0);
+    }
+    function mkFilter(q) {
+        mkQuery = (q || '').toLowerCase().trim();
+        mkApplyDevices();
+    }
+    document.querySelectorAll('#mkTabs .mk-tab').forEach(function (t) {
+        t.addEventListener('click', function () {
+            document.querySelectorAll('#mkTabs .mk-tab').forEach(function (x) { x.classList.remove('active'); });
+            t.classList.add('active');
+            mkTab = t.getAttribute('data-tab');
+            try { localStorage.setItem('mkDevicesTab', mkTab); } catch (e) {}
+            mkApplyDevices();
+        });
+    });
+    (function () {
+        var saved = null;
+        try { saved = localStorage.getItem('mkDevicesTab'); } catch (e) {}
+        var t = saved && document.querySelector('#mkTabs .mk-tab[data-tab="' + saved + '"]');
+        if (t) t.click(); else mkApplyDevices();
+        document.querySelectorAll('.mk-pager').forEach(function (p) {
+            if (p.getAttribute('data-pager-for') !== '#mkDevices tbody tr') mkPage(p, 1);
+        });
+    })();
 </script>
 @endpush

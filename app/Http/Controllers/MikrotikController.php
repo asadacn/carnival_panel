@@ -26,8 +26,13 @@ class MikrotikController extends AppBaseController
     public function index(Request $request)
     {
         $token = $this->sync->token();
-        $base = $this->sync->routerBaseUrl(url('/'));
-        $syncUrl = $base . '/api/mikrotik/' . $token . '/sync';
+        // opened from the hosted domain: remember it, so the router follows the domain by itself
+        $this->sync->rememberPublicUrl(url('/'));
+        // the router tries these in order: hosted (public) address first, then the office PC
+        $bases = $this->sync->routerBases(url('/'));
+        $base = $bases[0];
+        $syncUrls = array_map(fn ($b) => $b . '/api/mikrotik/' . $token . '/sync', $bases);
+        $syncUrl = $syncUrls[0];
         $installUrl = $base . '/api/mikrotik/' . $token . '/install.rsc';
         $grace = $this->sync->graceHours();
 
@@ -87,9 +92,10 @@ class MikrotikController extends AppBaseController
             'lastSyncAt'     => $this->sync->lastSyncAt(),
             'lastSyncIp'     => $this->sync->lastSyncIp(),
             'routerOnline'   => $this->sync->routerOnline(),
-            'installCommand' => $this->sync->installCommand($installUrl),
-            'routerScript'   => $this->sync->routerScript($syncUrl),
+            'installCommand' => $this->sync->installCommand($installUrl, array_slice($bases, 1)),
+            'routerScript'   => $this->sync->routerScript($syncUrl, array_slice($syncUrls, 1)),
             'syncUrl'        => $syncUrl,
+            'routerBases'    => $bases,
             'panelUrl'       => $this->sync->panelUrl(),
             'siteUrl'        => rtrim(url('/'), '/'),
             'baseLocalOnly'  => $this->sync->isLocalOnlyUrl($base),
@@ -106,8 +112,9 @@ class MikrotikController extends AppBaseController
             'apiHostGuess'   => $this->sync->lastSyncIp() ?: '192.168.10.1',
             'fupMbps'        => $this->sync->fupMbps(),
             'monthUsage'     => $this->sync->monthUsageByClient(),
-            'oldScript'      => in_array(\App\Models\IspSetting::get(MikrotikSyncService::KEY_SCRIPT_VERSION), ['1', '2'], true),
+            'oldScript'      => in_array(\App\Models\IspSetting::get(MikrotikSyncService::KEY_SCRIPT_VERSION), ['1', '2', '3'], true),
             'pcIp'           => $this->pcIp(),
+            'apiAllowList'   => $this->usage->allowedAddressList($this->pcIp()),
             'blockUnknown'   => $this->sync->blockUnknown(),
             'unknown'        => $unknown,
             'allowedDevices' => $allowedDevices,
@@ -212,20 +219,27 @@ class MikrotikController extends AppBaseController
             'api_port'     => 'required|integer|min:1|max:65535',
             'api_user'     => 'required|string|max:60',
             'api_password' => 'nullable|string|max:200',
+            'api_public_host' => ['nullable', 'string', 'max:100', 'regex:/^[A-Za-z0-9.\-:]+$/'],
+            'api_server_ip'   => 'nullable|ipv4',
         ]);
 
-        // empty password field = keep the saved one
+        // empty password field = keep the saved one; the two hosted-panel fields are saved as typed
+        // (left out of the form = keep, so an older form does not clear them)
         $password = $request->filled('api_password') ? (string) $data['api_password'] : null;
-        $this->usage->saveApiSettings($data['api_host'], (int) $data['api_port'], $data['api_user'], $password);
+        $publicHost = $request->has('api_public_host') ? (string) ($data['api_public_host'] ?? '') : null;
+        $serverIp = $request->has('api_server_ip') ? (string) ($data['api_server_ip'] ?? '') : null;
+        $this->usage->saveApiSettings($data['api_host'], (int) $data['api_port'], $data['api_user'], $password, $publicHost, $serverIp);
 
         try {
             $api = $this->usage->api();
             $meters = count($this->usage->readCounters($api));
             $api->close();
-            Flash::success("Connected to the MikroTik API. {$meters} usage counters found"
+            $via = $this->usage->apiSettings()['host'];
+            Flash::success("Connected to the MikroTik API at {$via}. {$meters} usage counters found"
                 . ($meters ? '.' : ' yet (they appear after the router\'s next sync with the new script).'));
         } catch (\Throwable $e) {
-            Flash::error('Saved, but the test failed: ' . $e->getMessage());
+            Flash::error('Saved, but the test failed (router address used by this panel: '
+                . ($this->usage->apiSettings()['host'] ?: '-') . '): ' . $e->getMessage());
         }
 
         return redirect()->route('mikrotik.index');

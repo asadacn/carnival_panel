@@ -76,40 +76,79 @@ class MikrotikDashboardController extends AppBaseController
             'backupError'   => $this->backups->lastError(),
             'backupKeyUrl'  => $base . '/api/mikrotik/' . $token . '/backup-key.pub',
             'pcIp'          => filter_var($pcIp, FILTER_VALIDATE_IP) ? $pcIp : '192.168.10.25',
+            'sshAllowList'  => $this->usage->allowedAddressList(filter_var($pcIp, FILTER_VALIDATE_IP) ? $pcIp : '192.168.10.25'),
         ]);
     }
 
     /** Router health + uplink + who uses the most right now (polled every few seconds). */
     public function data(MikrotikDashboardService $dashboard)
     {
-        try {
-            $snap = $dashboard->snapshot();
-        } catch (\Throwable $e) {
-            return response()->json(['ok' => false, 'error' => $e->getMessage()]);
+        // a hosted panel with no public router address cannot reach the API: don't even try
+        $s = $this->usage->apiSettings();
+        $apiError = null;
+        if (!($s['hosted'] && $s['public_host'] === '')) {
+            try {
+                $snap = $dashboard->snapshot();
+            } catch (\Throwable $e) {
+                $apiError = $e->getMessage();
+            }
+        }
+
+        if (!isset($snap)) {
+            // what the router sent itself at its last check-in (script v4)
+            $pushed = $this->sync->pushedStatus();
+            $at = !empty($pushed['at']) ? \Carbon\Carbon::parse($pushed['at']) : null;
+            if (!$at || $at->lessThan(now()->subMinutes(max(3, $this->sync->intervalMinutes() * 3)))) {
+                return response()->json(['ok' => false, 'error' => $at
+                    ? 'The router has not sent anything since ' . $at->diffForHumans() . '.'
+                    : ($apiError ?: 'The router cannot be reached from this server.') . ' Install the latest router script (MikroTik page) and the router will send its status here by itself.']);
+            }
+
+            return response()->json([
+                'ok'      => true,
+                'source'  => 'router',
+                'at'      => $at->diffForHumans(),
+                'router'  => $this->withHumanUptime($pushed['router'] ?? []),
+                'top'     => $this->topUsers($pushed['rates'] ?? []),
+                'history' => $pushed['history'] ?? [],
+            ]);
         }
 
         $top = [];
         try {
-            $rates = $this->usage->liveRates();
-            $owners = HotspotClientDevice::with('client')->whereIn('mac', array_keys($rates))->get()->keyBy('mac');
-            foreach ($rates as $mac => $r) {
-                $total = (int) ($r['down_bps'] ?? 0) + (int) ($r['up_bps'] ?? 0);
-                $owner = $owners[$mac]->client ?? null;
-                $top[] = ['mac' => $mac, 'client' => $owner ? $owner->name : null, 'client_id' => $owner ? $owner->id : null,
-                          'down_bps' => $r['down_bps'], 'up_bps' => $r['up_bps'], 'total' => $total];
-            }
-            usort($top, fn ($a, $b) => $b['total'] <=> $a['total']);
-            $top = array_slice($top, 0, 10);
+            $top = $this->topUsers($this->usage->liveRates());
         } catch (\Throwable $e) {
             // no live counters: the rest of the dashboard still works
         }
 
-        $snap['uptime_human'] = MikrotikDashboardService::humanUptime($snap['uptime']);
+        return response()->json(['ok' => true, 'source' => 'api', 'router' => $this->withHumanUptime($snap), 'top' => $top]);
+    }
+
+    /** MAC => [down_bps, up_bps] -> the 10 busiest, with their client. */
+    private function topUsers(array $rates): array
+    {
+        $top = [];
+        $owners = HotspotClientDevice::with('client')->whereIn('mac', array_keys($rates))->get()->keyBy('mac');
+        foreach ($rates as $mac => $r) {
+            $total = (int) ($r['down_bps'] ?? 0) + (int) ($r['up_bps'] ?? 0);
+            $owner = $owners[$mac]->client ?? null;
+            $top[] = ['mac' => $mac, 'client' => $owner ? $owner->name : null, 'client_id' => $owner ? $owner->id : null,
+                      'down_bps' => $r['down_bps'] ?? null, 'up_bps' => $r['up_bps'] ?? null, 'total' => $total];
+        }
+        usort($top, fn ($a, $b) => $b['total'] <=> $a['total']);
+
+        return array_slice($top, 0, 10);
+    }
+
+    private function withHumanUptime(array $snap): array
+    {
+        $snap['uptime_human'] = MikrotikDashboardService::humanUptime($snap['uptime'] ?? null);
+        $snap['uplinks'] = $snap['uplinks'] ?? [];
         foreach ($snap['uplinks'] as &$u) {
-            $u['uptime_human'] = MikrotikDashboardService::humanUptime($u['uptime']);
+            $u['uptime_human'] = MikrotikDashboardService::humanUptime($u['uptime'] ?? null);
         }
 
-        return response()->json(['ok' => true, 'router' => $snap, 'top' => $top]);
+        return $snap;
     }
 
     public function backupNow()

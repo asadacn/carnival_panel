@@ -41,7 +41,7 @@
 
         <div class="row g-3 mb-4">
             <div class="col-12 col-lg-8"><div class="card border-0 shadow-sm rounded-4 h-100"><div class="card-body py-3">
-                <div class="small fw-bold text-muted mb-1">Internet speed (last 5 minutes)</div>
+                <div class="small fw-bold text-muted mb-1" id="rdChartTitle">Internet speed (last 5 minutes)</div>
                 <div style="height: 180px;"><canvas id="rdChart"></canvas></div>
             </div></div></div>
             <div class="col-12 col-lg-4"><div class="card border-0 shadow-sm rounded-4 h-100"><div class="card-body">
@@ -97,9 +97,9 @@
 
                 <details {{ $backupLastOk ? '' : 'open' }} class="mb-3">
                     <summary class="small fw-bold text-primary">One-time setup on the router (lets the panel log in with its own key over SSH)</summary>
-                    <p class="small text-muted mt-2 mb-2">Paste into the MikroTik terminal. SSH is opened only for this PC, and the panel logs in as <code>{{ $api['user'] ?: 'panel-read' }}</code> with a key, not a password.</p>
+                    <p class="small text-muted mt-2 mb-2">Paste into the MikroTik terminal. SSH is opened only for {{ $api['server_ip'] ? 'the office PC and the hosted server' : 'this PC' }}, and the panel logs in as <code>{{ $api['user'] ?: 'panel-read' }}</code> with a key, not a password.</p>
                     <div class="position-relative">
-                        <pre class="rd-code" id="rdBackupCmd">/ip service set ssh disabled=no address={{ $pcIp }}/32
+                        <pre class="rd-code" id="rdBackupCmd">/ip service set ssh disabled=no address={{ $sshAllowList }}
 /tool fetch url="{{ $backupKeyUrl }}" dst-path=panel-backup.pub
 :delay 2s
 /user ssh-keys import public-key-file=panel-backup.pub user={{ $api['user'] ?: 'panel-read' }}</pre>
@@ -239,8 +239,12 @@
                     return;
                 }
                 err.classList.add('d-none');
-                var r = res.router;
-                state.className = 'rd-pill ok'; state.querySelector('span').textContent = 'Router online';
+                var r = res.router, pushed = res.source === 'router';
+                state.className = 'rd-pill ok';
+                state.querySelector('span').textContent = pushed ? 'Router online · sent ' + res.at : 'Router online';
+                state.title = pushed ? 'This server cannot reach the router, so the router sends its status at every sync. Open the panel on the office PC for second-by-second numbers.' : '';
+                set('rdChartTitle', pushed ? 'Internet speed (one reading per router sync)' : 'Internet speed (last 5 minutes)');
+                if (pushed !== pushMode) { pushMode = pushed; clearInterval(timer); timer = setInterval(poll, pushed ? 30000 : 5000); }
                 set('rdBoard', r.board + ' · RouterOS ' + (r.version || ''));
                 set('rdCpu', r.cpu_load === null ? '—' : r.cpu_load + '%'); bar('rdCpuBar', r.cpu_load);
                 set('rdMem', r.memory_used === null ? '—' : r.memory_used + '%'); bar('rdMemBar', r.memory_used);
@@ -262,8 +266,17 @@
                     set('rdRx', fmtBps(up.rx_bps)); set('rdTx', fmtBps(up.tx_bps));
                     set('rdUplinkInfo', up.running ? ('up for ' + (up.uptime_human || '—') + (up.address ? ' · WAN IP ' + up.address : '')) : 'The internet line is not connected.');
                     var ds = chart.data.datasets;
-                    ds[0].data.push(up.rx_bps === null ? null : up.rx_bps / 1e6); ds[0].data.shift();
-                    ds[1].data.push(up.tx_bps === null ? null : up.tx_bps / 1e6); ds[1].data.shift();
+                    if (pushed) {
+                        // the router's own readings, one per sync
+                        var h = (res.history || []).slice(-points), pad = Array(points - h.length).fill(null);
+                        var mb = function (v) { return v === null || v === undefined ? null : v / 1e6; };
+                        chart.data.labels = pad.map(function () { return ''; }).concat(h.map(function (p) { return new Date(p.at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }));
+                        ds[0].data = pad.concat(h.map(function (p) { return mb(p.rx); }));
+                        ds[1].data = pad.slice().concat(h.map(function (p) { return mb(p.tx); }));
+                    } else {
+                        ds[0].data.push(up.rx_bps === null ? null : up.rx_bps / 1e6); ds[0].data.shift();
+                        ds[1].data.push(up.tx_bps === null ? null : up.tx_bps / 1e6); ds[1].data.shift();
+                    }
                     chart.update();
                 } else {
                     set('rdUplinkState', 'No PPPoE line found');
@@ -280,10 +293,9 @@
             })
             .catch(function () {});
     }
-    @if($apiConfigured)
+    // polled even without an API login: the router may send its status by itself
+    var pushMode = false, timer = setInterval(poll, 5000);
     poll();
-    setInterval(poll, 5000);
-    @endif
 })();
 </script>
 @endpush

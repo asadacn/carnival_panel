@@ -89,7 +89,68 @@ class MikrotikUsageTest extends LocalDatabaseTestCase
         $v3 = $this->call('POST', "/api/mikrotik/{$token}/sync", [], [], [], [], "#v3\n#leases\n#usage\n")->getContent();
         $this->assertSame("#panel-block-list\nAA:00:00:00:00:02\n#meter\nAA:00:00:00:00:01\n#speed\n#end\n", $v3);
         $this->assertSame('3', IspSetting::get(MikrotikSyncService::KEY_SCRIPT_VERSION));
+        $this->get(route('mikrotik.index'))->assertSee('The router still runs an old script');   // no #status yet
+
+        $v4 = $this->call('POST', "/api/mikrotik/{$token}/sync", [], [], [], [], "#v4\n#leases\n#usage\n#status\n")->getContent();
+        $this->assertSame($v3, $v4);
+        $this->assertSame('4', IspSetting::get(MikrotikSyncService::KEY_SCRIPT_VERSION));
         $this->get(route('mikrotik.index'))->assertDontSee('The router still runs an old script');
+    }
+
+    public function test_router_sends_its_status_and_the_hosted_dashboard_shows_it(): void
+    {
+        $token = $this->sync->token();
+        $tv = $this->client(['AA:00:00:00:00:01']);
+        $status = "#status\nversion|6.49.17 (stable)\nuptime|2w3d04:23:18\ncpu-load|7\ncpu-count|4\n"
+            . "free-memory|268435456\ntotal-memory|1073741824\nfree-hdd-space|50\ntotal-hdd-space|100\nboard|RB4011iGS+\n"
+            . "firmware|6.45.8\nfirmware-upgrade|6.49.17\ntemperature|39\nvoltage|123\ndhcp-bound|15\n"
+            . "uplink|pppoe-out1|true|false|1d02:03:04|10.20.30.40|3942864|807632\n";
+        $post = fn ($usage) => $this->call('POST', "/api/mikrotik/{$token}/sync", [], [], [], [],
+            "#v4\n#leases\nAA:00:00:00:00:01|192.168.10.50|bound|tv\n#usage\n{$usage}{$status}")->assertOk();
+
+        $post("panel-q AA:00:00:00:00:01 down|1000\npanel-q AA:00:00:00:00:01 up|100\n");
+        Carbon::setTestNow(Carbon::now()->addMinutes(2));
+        $post("panel-q AA:00:00:00:00:01 down|1201000\npanel-q AA:00:00:00:00:01 up|120100\n");
+
+        // status lines are not leases, and usage still counts
+        $this->assertCount(1, $this->sync->leases());
+        $this->assertSame(1200000, (int) $this->usageRow('AA:00:00:00:00:01', '2026-11-22')->bytes_down);
+
+        $pushed = $this->sync->pushedStatus();
+        $r = $pushed['router'];
+        $this->assertSame('RB4011iGS+', $r['board']);
+        $this->assertSame('2w3d4h23m18s', $r['uptime']);
+        $this->assertSame(7, $r['cpu_load']);
+        $this->assertEquals(75, $r['memory_used']);
+        $this->assertSame('12.3', $r['voltage']);
+        $this->assertSame('6.49.17', $r['firmware_newer']);
+        $this->assertSame(15, $r['dhcp_bound']);
+        $this->assertSame(['name' => 'pppoe-out1', 'running' => true, 'disabled' => false, 'status' => 'connected',
+            'uptime' => '1d2h3m4s', 'address' => '10.20.30.40', 'rx_bps' => 3942864, 'tx_bps' => 807632], $r['uplinks'][0]);
+        $this->assertCount(2, $pushed['history']);
+        // 1.2 MB down in 120 s = 80 kbps
+        $this->assertSame(['down_bps' => 80000, 'up_bps' => 8000], $pushed['rates']['AA:00:00:00:00:01']);
+
+        // hosted panel, no public router address: the dashboard uses what the router sent, without trying the API
+        IspSetting::set(MikrotikUsageService::KEY_API_HOST, '192.168.10.1');
+        IspSetting::set(MikrotikUsageService::KEY_API_USER, 'panel-read');
+        $this->usage->hosted = true;
+        $this->usage->connector = function () { $this->fail('The API must not be tried'); };
+        $this->app->instance(MikrotikUsageService::class, $this->usage);
+
+        $this->login();
+        $res = $this->getJson(route('mikrotik.dashboard.data'))->assertOk()->json();
+        $this->assertTrue($res['ok']);
+        $this->assertSame('router', $res['source']);
+        $this->assertSame('RB4011iGS+', $res['router']['board']);
+        $this->assertSame('17 days 4 h 23 min', $res['router']['uptime_human']);
+        $this->assertSame($tv->id, $res['top'][0]['client_id']);
+
+        // nothing sent for a long time: a clear error instead of old numbers
+        Carbon::setTestNow(Carbon::now()->addHours(2));
+        $res = $this->getJson(route('mikrotik.dashboard.data'))->json();
+        $this->assertFalse($res['ok']);
+        $this->assertStringContainsString('has not sent anything', $res['error']);
     }
 
     public function test_check_in_turns_router_counters_into_daily_usage(): void
@@ -138,7 +199,7 @@ class MikrotikUsageTest extends LocalDatabaseTestCase
     {
         $script = $this->sync->routerScript('http://192.168.10.25:8099/api/mikrotik/x/sync');
 
-        $this->assertStringContainsString(':local body "#v3\n#leases\n"', $script);
+        $this->assertStringContainsString(':local body "#v4\n#leases\n"', $script);
         $this->assertStringContainsString('/ip firewall mangle find where chain="panel-q"', $script);
         $this->assertStringContainsString('action=jump jump-target=panel-q src-address-list=panel-q', $script);
         $this->assertStringContainsString('action=fasttrack-connection', $script);
