@@ -796,7 +796,16 @@
 <script src="{{ asset('web/js/stisla.js') }}"></script>
 <script src="{{ asset('web/js/scripts.js') }}"></script>
 <script src="{{ mix('assets/js/profile.js') }}"></script>
+{{-- custom.js puts the cursor in the first text box of every page. Handy with a keyboard, but a phone then
+     jumps down to that box, so on a phone the focus and the jump are taken back. --}}
+<script>window.phoneScrollY = matchMedia('(max-width: 767.98px)').matches ? window.scrollY : null;</script>
 <script src="{{ mix('assets/js/custom/custom.js') }}"></script>
+<script>
+    if (window.phoneScrollY !== null && document.activeElement && document.activeElement.matches('input')) {
+        document.activeElement.blur();
+        window.scrollTo({ top: window.phoneScrollY, behavior: 'instant' });
+    }
+</script>
 <script src="https://cdn.datatables.net/1.11.3/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
 <script type="text/javascript" charset="utf8" src="https://cdn.datatables.net/1.11.3/js/dataTables.bootstrap5.min.js"></script>

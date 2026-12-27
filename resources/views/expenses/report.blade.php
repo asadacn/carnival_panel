@@ -492,7 +492,7 @@
                 <h5 class="card-title"><i data-lucide="trending-up"></i> Monthly Expense Trend ({{ now()->year }})</h5>
                 <span class="db-stat-pill">
                     <i data-lucide="trending-up" style="width:14px;height:14px;color:#E5267B;"></i>
-                    Total: {{ isp_setting('currency_symbol', '৳') }} {{ number_format($stats['month'], 2) }}
+                    Total: {{ isp_setting('currency_symbol', '৳') }} {{ number_format($monthlyExpenses->sum('total'), 2) }}
                 </span>
             </div>
             <div class="card-body">

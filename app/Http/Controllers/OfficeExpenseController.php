@@ -115,7 +115,8 @@ class OfficeExpenseController extends Controller
     public function report(Request $request)
     {
         $query = $this->filteredQuery($request);
-        $expenses = $query->orderBy('expense_date', 'desc')->orderBy('id', 'desc')
+        // a copy: paginate() leaves its order and limit on the query, and the totals below must not get them
+        $expenses = (clone $query)->orderBy('expense_date', 'desc')->orderBy('id', 'desc')
             ->paginate(20)->withQueryString();
         $stats = $this->expenseStats($query);
 
