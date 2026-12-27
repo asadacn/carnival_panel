@@ -386,6 +386,74 @@ class DueBillManagementTest extends LocalDatabaseTestCase
             ->assertSee('Oct 2026 – Nov 2026')->assertSee('রহিম উদ্দিন');
     }
 
+    // ── who received the money ───────────────────────────────────────────────
+
+    public function test_reports_show_who_received_each_payment(): void
+    {
+        $rahim = User::forceCreate(['name' => 'Rahim Collector', 'email' => 'r' . uniqid() . '@example.test', 'password' => 'x']);
+        $karim = User::forceCreate(['name' => 'Karim Desk', 'email' => 'k' . uniqid() . '@example.test', 'password' => 'x']);
+        $c = $this->client(['name' => 'Paying Client']);
+        $shared = $this->bill($c, 10, 1000);
+        $old = $this->bill($this->client(), 9, 500);
+        $unpaid = $this->bill($this->client(), 11, 700);
+        $pay = ['payment_method' => 'cash', 'payment_date' => '2026-11-09'];
+
+        // the signed-in user is the receiver; a receiver sent by the browser is ignored
+        $this->actingAs($rahim)->postJson("/due-bills/{$shared->id}/collect", $pay + ['amount' => 600, 'received_by' => $karim->id])->assertOk();
+        $this->assertSame($rahim->id, (int) DueBillPayment::where('due_bill_id', $shared->id)->value('received_by'));
+        $this->actingAs($karim)->postJson("/due-bills/{$shared->id}/collect", $pay + ['amount' => 400])->assertOk();
+        // a payment from before names were saved
+        DueBillPayment::create(['due_bill_id' => $old->id, 'client_id' => $old->client_id, 'payment_date' => '2026-09-20', 'amount' => 500, 'payment_method' => 'cash']);
+        $old->fresh()->syncPaymentStatus();
+
+        $rows = collect($this->reportData()['data'])->keyBy('id');
+        $this->assertEqualsCanonicalizing(['Rahim Collector', 'Karim Desk'], explode(', ', $rows[$shared->id]['received_by_names']));
+        $this->assertNull($rows[$old->id]['received_by_names']);
+        $this->assertNull($rows[$unpaid->id]['received_by_names']);
+
+        $csv = $this->get('/due-bills/report/export')->streamedContent();
+        $this->assertStringContainsString('Received by', $csv);
+        $this->assertStringContainsString('Rahim Collector', $csv);
+        $this->get('/due-bills/report/print')->assertOk()->assertSee('Rahim Collector');
+
+        // payments report: totals per person, and filtering to one person or to the unrecorded ones
+        $page = $this->get('/due-bill-payments/report')->assertOk()->assertSee('Rahim Collector')->assertSee('Not recorded');
+        $this->assertEquals([600, 400, 500], $page->viewData('byReceiver')->pluck('total')->map(fn ($t) => (float) $t)->all());
+        $this->assertEquals(1500, $page->viewData('totalAmount'));
+        $mine = $this->get('/due-bill-payments/report?received_by=' . $rahim->id)->assertOk();
+        $this->assertEquals(600, $mine->viewData('totalAmount'));
+        $this->assertSame(1, $mine->viewData('payments')->total());
+        $this->assertEquals(500, $this->get('/due-bill-payments/report?received_by=none')->viewData('totalAmount'));
+        // the date range applies to the per-person totals too
+        $this->assertCount(2, $this->get('/due-bill-payments/report?from_date=2026-11-01&to_date=2026-11-30')->viewData('byReceiver'));
+
+        // payments list and one payment's page
+        $this->app->forgetInstance('datatables.request');
+        $list = $this->getJson('/due-bill-payments?draw=1&start=0&length=10', $this->ajax())->assertOk()->json('data');
+        $this->assertContains('Rahim Collector', array_column($list, 'received_by_name'));
+        $this->get('/due-bill-payments/' . DueBillPayment::where('received_by', $rahim->id)->value('id'))->assertOk()->assertSee('Rahim Collector');
+    }
+
+    public function test_a_bill_paid_from_advance_says_so_and_counts_for_nobody(): void
+    {
+        $c = $this->client();
+        $first = $this->bill($c, 9, 500);
+        $second = $this->bill($c, 10, 300);
+
+        // 200 extra is kept as advance and pays part of the other bill
+        $this->postJson("/due-bills/{$first->id}/collect", [
+            'amount' => 700, 'payment_method' => 'cash', 'payment_date' => '2026-11-09', 'keep_excess_as_advance' => 1,
+        ])->assertOk();
+
+        $rows = collect($this->reportData()['data'])->keyBy('id');
+        $this->assertSame('Bill Staff', $rows[$first->id]['received_by_names']);
+        $this->assertSame('From advance', $rows[$second->id]['received_by_names']);
+
+        $page = $this->get('/due-bill-payments/report')->assertOk()->assertSee('From advance');
+        $this->assertCount(1, $page->viewData('byReceiver'));
+        $this->assertEquals(500, $page->viewData('byReceiver')[0]->total);
+    }
+
     public function test_pages_render(): void
     {
         $c = $this->client();

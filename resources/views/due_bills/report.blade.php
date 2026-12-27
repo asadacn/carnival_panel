@@ -77,9 +77,15 @@
     .rp-page .rp-token button { border:0; background:rgba(55,48,163,.12); color:#A3125A; width:18px; height:18px; border-radius:50%; font-size:.65rem; display:inline-flex; align-items:center; justify-content:center; padding:0; transform:none; }
     .rp-empty { padding:24px 16px; text-align:center; color:var(--db-muted); font-size:.88rem; }
     .rp-col-due { width:110px; }
+    .rp-col-receiver { width:150px; }
+    .rp-receiver { overflow-wrap:anywhere; }
+    .rp-receiver i { color:var(--db-muted); }
     /* cards: the report table has no checkbox column */
     .rp-page .db-table-card.is-cards table.db-table tbody tr { grid-template-columns:minmax(0,1fr) auto;
-        grid-template-areas:"client status" "month month" "money money" "actions actions"; }
+        grid-template-areas:"client status" "month month" "money money" "receiver receiver" "actions actions"; }
+    .rp-page .db-table-card.is-cards td.rp-td-receiver { grid-area:receiver; }
+    .rp-page .db-table-card.is-cards .rp-receiver.is-none { display:none; }
+    .rp-page .db-table-card:not(.is-cards) .rp-receiver-label { display:none; }
 </style>
 @endsection
 
@@ -93,6 +99,7 @@
         </div>
         <div class="db-head-actions">
             <a href="{{ route('due-bills.index') }}" class="db-hbtn"><i class="fas fa-list"></i> Bills</a>
+            <a href="{{ route('due-bill-payments.report') }}" class="db-hbtn"><i class="fas fa-user-check"></i> Who received</a>
             <a href="{{ route('due-bills.report.print') }}" class="db-hbtn" id="rp-print" target="_blank" rel="noopener"><i class="fas fa-print"></i> Print / PDF</a>
             <a href="{{ route('due-bills.report.export') }}" class="db-hbtn is-accent" id="rp-export"><i class="fas fa-file-excel"></i> Download Excel</a>
         </div>
@@ -234,6 +241,7 @@
                         <th class="db-col-month">Month &amp; due date</th>
                         <th class="db-col-money">Due / bill</th>
                         <th class="db-col-status">Status</th>
+                        <th class="rp-col-receiver">Received by</th>
                         <th class="rp-col-due text-end">&nbsp;</th>
                     </tr>
                 </thead>
@@ -382,6 +390,11 @@ $(function () {
                     + '<div class="db-bar"><span style="width:' + pct + '%"></span></div></div>';
             } },
             { data: null, className: 'db-td-status', render: function (d, t, r) { var s = statusOf(r); return '<span class="db-pill ' + s[0] + '">' + s[1] + '</span>'; } },
+            { data: null, className: 'rp-td-receiver', render: function (d, t, r) {
+                return r.received_by_names
+                    ? '<div class="rp-receiver"><i class="fas fa-user-check me-1"></i><span class="rp-receiver-label">Received by </span>' + esc(r.received_by_names) + '</div>'
+                    : '<div class="rp-receiver is-none text-muted">—</div>';
+            } },
             { data: null, className: 'db-td-actions text-end', render: function (d, t, r) {
                 return '<div class="db-actions"><a class="db-act" href="' + URLS.show.replace('__ID__', r.id) + '" title="Open bill"><i class="fas fa-arrow-right"></i><span>Open</span></a></div>';
             } }
@@ -512,7 +525,7 @@ $(function () {
     });
 
     var card = document.getElementById('db-table-card');
-    function layout() { card.classList.toggle('is-cards', card.clientWidth < 760); }
+    function layout() { card.classList.toggle('is-cards', card.clientWidth < 900); }
     if (window.ResizeObserver) { new ResizeObserver(layout).observe(card); } else { $(window).on('resize', layout); }
     layout();
 

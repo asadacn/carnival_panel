@@ -83,7 +83,7 @@
     @endif
     <table>
         <thead>
-            <tr><th>#</th><th>Client</th><th>ID</th><th>Phone</th><th>Month</th><th>Due date</th><th class="n">Bill</th><th class="n">Paid</th><th class="n">Due</th><th>Status</th></tr>
+            <tr><th>#</th><th>Client</th><th>ID</th><th>Phone</th><th>Month</th><th>Due date</th><th class="n">Bill</th><th class="n">Paid</th><th class="n">Due</th><th>Status</th><th>Received by</th></tr>
         </thead>
         <tbody>
             @foreach($bills as $i => $b)
@@ -103,12 +103,13 @@
                     <td class="n">{{ number_format((float) $b->paid_amount, 2) }}</td>
                     <td class="n {{ $rem > 0 ? 'due' : '' }}">{{ number_format($rem, 2) }}</td>
                     <td>{{ !$open ? 'Paid' : ($late ? 'Overdue' : ((float) $b->paid_amount > 0 ? 'Partly paid' : 'Unpaid')) }}</td>
+                    <td>{{ $b->received_by_names }}</td>
                 </tr>
             @endforeach
         </tbody>
         <tfoot>
             <tr><td colspan="6">Total ({{ $totals['bills'] }} bills)</td><td class="n">{{ number_format($totals['billed'], 2) }}</td>
-                <td class="n">{{ number_format($totals['collected'], 2) }}</td><td class="n">{{ number_format($totals['due'], 2) }}</td><td></td></tr>
+                <td class="n">{{ number_format($totals['collected'], 2) }}</td><td class="n">{{ number_format($totals['due'], 2) }}</td><td colspan="2"></td></tr>
         </tfoot>
     </table>
     <script>

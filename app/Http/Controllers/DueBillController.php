@@ -795,7 +795,7 @@ class DueBillController extends Controller
     {
         ['filters' => $filters, 'status' => $status, 'sort' => $sort, 'search' => $term] = $this->reportFilters($request);
 
-        $query = DueBillListQuery::base();
+        $query = DueBillListQuery::withReceivers(DueBillListQuery::base());
         DueBillListQuery::applyScope($query, $filters);
         DueBillListQuery::applyStatus($query, $status);
         $today = now()->startOfDay();
@@ -880,7 +880,7 @@ class DueBillController extends Controller
     {
         ['filters' => $filters, 'status' => $status, 'sort' => $sort, 'search' => $term] = $this->reportFilters($request);
 
-        $query = DueBillListQuery::base()->addSelect('clients.address as client_address');
+        $query = DueBillListQuery::withReceivers(DueBillListQuery::base()->addSelect('clients.address as client_address'));
         DueBillListQuery::applyScope($query, $filters);
         DueBillListQuery::applyStatus($query, $status);
         if ($term !== '') {
@@ -895,7 +895,7 @@ class DueBillController extends Controller
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, ['Bill ID', 'Client', 'Customer ID', 'Phone', 'Address', 'ISP', 'Package', 'Month', 'Bill date', 'Due date',
-                'Amount', 'Paid', 'Due', 'Status', 'Days late']);
+                'Amount', 'Paid', 'Due', 'Status', 'Days late', 'Received by']);
 
             foreach ($query->cursor() as $b) {
                 $remaining = max(0, round((float) $b->amount - (float) $b->paid_amount, 2));
@@ -907,6 +907,7 @@ class DueBillController extends Controller
                     number_format((float) $b->amount, 2, '.', ''), number_format((float) $b->paid_amount, 2, '.', ''), number_format($open ? $remaining : 0, 2, '.', ''),
                     !$open ? 'Paid' : ($late > 0 ? 'Overdue' : ((float) $b->paid_amount > 0 ? 'Partly paid' : 'Unpaid')),
                     $late ?: '',
+                    $b->received_by_names,
                 ]);
             }
             fclose($out);
@@ -920,7 +921,7 @@ class DueBillController extends Controller
     {
         ['filters' => $filters, 'status' => $status, 'sort' => $sort, 'search' => $term] = $this->reportFilters($request);
 
-        $query = DueBillListQuery::base()->addSelect('clients.address as client_address');
+        $query = DueBillListQuery::withReceivers(DueBillListQuery::base()->addSelect('clients.address as client_address'));
         DueBillListQuery::applyScope($query, $filters);
         DueBillListQuery::applyStatus($query, $status);
         if ($term !== '') {

@@ -178,6 +178,7 @@
                             <th>Amount</th>
                             <th>Payment Time</th>
                             <th>Method</th>
+                            <th>Received By</th>
                             <th>Status</th>
                             <th>Transaction ID</th>
                             <th>Remaining</th>
@@ -235,6 +236,7 @@
                     return `<div class="timestamp-cell">${data}</div>`;
                 }},
                 { data: 'method_badge', name: 'payment_method', orderable: false, searchable: false },
+                { data: 'received_by_name', name: 'received_by_name', orderable: false, searchable: false },
                 { data: 'bill_status', name: 'bill_status', orderable: false, searchable: false },
                 { data: 'transaction_id', name: 'transaction_id', searchable: false, render: function(data) {
                     return data && data !== '-' ? `<span class="transaction-id">${data}</span>` : '<span class="text-muted">-</span>';

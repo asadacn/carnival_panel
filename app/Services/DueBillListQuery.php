@@ -49,6 +49,21 @@ class DueBillListQuery
             ->selectRaw('(SELECT COUNT(*) FROM due_bill_payments p WHERE p.due_bill_id = due_bills.id) AS payments_count');
     }
 
+    /**
+     * Adds received_by_names: who took the money for each bill ("Rahim, Karim"; "From advance" when the
+     * wallet paid). Null when nothing is paid, or the payment is older than this record keeping.
+     */
+    public static function withReceivers(Builder $query): Builder
+    {
+        $name = DueBillPayment::tracksReceiver()
+            ? '(SELECT u.name FROM users u WHERE u.id = rp.received_by)'
+            : 'NULL';
+
+        return $query->selectRaw("(SELECT GROUP_CONCAT(DISTINCT CASE rp.payment_method
+                WHEN 'advance' THEN 'From advance' WHEN 'deposit' THEN 'From security deposit' ELSE {$name} END SEPARATOR ', ')
+            FROM due_bill_payments rp WHERE rp.due_bill_id = due_bills.id) AS received_by_names");
+    }
+
     // ── SQL fragments ─────────────────────────────────────────────────────────
 
     public static function openSql(): string

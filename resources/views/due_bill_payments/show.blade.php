@@ -200,6 +200,11 @@
                 </span>
             </div>
 
+            <div class="payment-info-item">
+                <span class="payment-info-label"><i class="fas fa-user-check"></i> Received By</span>
+                <span class="payment-info-value">{{ $payment->received_by_name ?? 'Not recorded' }}</span>
+            </div>
+
             @if($payment->transaction_id)
             <div class="payment-info-item">
                 <span class="payment-info-label"><i class="fas fa-hashtag"></i> Transaction ID</span>

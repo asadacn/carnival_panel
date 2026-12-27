@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
 
 class DueBillPayment extends Model
 {
@@ -18,7 +19,8 @@ class DueBillPayment extends Model
         'amount',
         'payment_method',
         'transaction_id',
-        'notes'
+        'notes',
+        'received_by',
     ];
 
     protected $casts = [
@@ -67,6 +69,29 @@ class DueBillPayment extends Model
         return self::METHOD_LABELS[$this->payment_method] ?? ucfirst((string) $this->payment_method);
     }
 
+    /** @var bool */
+    private static $tracksReceiver = false;
+
+    /** False until the received_by migration has run, so payments keep working before it does. */
+    public static function tracksReceiver(): bool
+    {
+        if (!self::$tracksReceiver) {
+            self::$tracksReceiver = Schema::hasColumn('due_bill_payments', 'received_by');
+        }
+
+        return self::$tracksReceiver;
+    }
+
+    /** Who took the money; null for payments made before this was recorded. */
+    public function getReceivedByNameAttribute(): ?string
+    {
+        if ($this->isWalletFunded()) {
+            return 'From ' . strtolower($this->method_label);
+        }
+
+        return $this->receiver->name ?? null;
+    }
+
     // ── Relationships ─────────────────────────────────────────────────────────
 
     /**
@@ -83,6 +108,12 @@ class DueBillPayment extends Model
     public function client()
     {
         return $this->belongsTo(Client::class);
+    }
+
+    /** The panel user who took the money (never set for payments from advance / deposit). */
+    public function receiver()
+    {
+        return $this->belongsTo(User::class, 'received_by');
     }
 
     // ── Scopes ───────────────────────────────────────────────────────────────

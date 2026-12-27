@@ -234,7 +234,7 @@ class DueBillService
                     'payment_method' => $method,
                     'transaction_id' => $this->clean($data['transaction_id'] ?? null),
                     'notes'          => $this->clean($data['notes'] ?? null),
-                ]);
+                ] + (DueBillPayment::tracksReceiver() ? ['received_by' => auth()->id()] : []));
                 $bill->syncPaymentStatus();
             }
 

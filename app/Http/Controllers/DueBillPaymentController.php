@@ -22,7 +22,7 @@ class DueBillPaymentController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $query = DueBillPayment::with('dueBill', 'client');
+            $query = DueBillPayment::with(['dueBill', 'client', 'receiver:id,name']);
 
             // Filter by client if provided
             if ($request->filled('client_id')) {
@@ -75,6 +75,9 @@ class DueBillPaymentController extends Controller
                     $label = $status === 'paid' ? 'Paid' : ($status === 'partially_paid' ? 'Partial' : ($status === 'overdue' ? 'Overdue' : 'Unpaid'));
                     $cls = $status === 'paid' ? 'status-paid' : ($status === 'partially_paid' ? 'status-partial' : ($status === 'overdue' ? 'status-overdue' : 'status-unpaid'));
                     return "<span class='status-badge {$cls}'>{$label}</span>";
+                })
+                ->addColumn('received_by_name', function ($row) {
+                    return $row->received_by_name ?? '-';
                 })
                 ->addColumn('transaction_id', function ($row) {
                     return $row->transaction_id ?? '-';
@@ -356,32 +359,60 @@ class DueBillPaymentController extends Controller
     }
 
     /**
-     * Get payment report for date range
+     * Payment report for a date range: totals per method, who received how much, and every payment.
+     * received_by = a user id, or "none" for payments whose receiver was never recorded.
      */
     public function report(Request $request)
     {
-        $query = DueBillPayment::query();
+        $request->validate([
+            'from_date'   => 'nullable|date',
+            'to_date'     => 'nullable|date',
+            'received_by' => ['nullable', 'regex:/^(\d+|none)$/'],
+        ]);
 
-        if ($request->filled('from_date')) {
-            $query->where('payment_date', '>=', $request->from_date);
+        $tracksReceiver = DueBillPayment::tracksReceiver();
+        $inRange = DueBillPayment::query()
+            ->when($request->filled('from_date'), function ($q) use ($request) {
+                $q->where('payment_date', '>=', $request->from_date);
+            })
+            ->when($request->filled('to_date'), function ($q) use ($request) {
+                $q->where('payment_date', '<=', $request->to_date);
+            });
+
+        // Money handed to a person, so not the bills settled from advance / deposit. Always lists everyone
+        // in the date range, whoever the rest of the page is filtered to.
+        $byReceiver = collect();
+        if ($tracksReceiver) {
+            $byReceiver = (clone $inRange)->whereIn('payment_method', DueBillPayment::CASH_METHODS)
+                ->selectRaw('received_by, COUNT(*) AS payments, SUM(amount) AS total')
+                ->groupBy('received_by')
+                ->orderByRaw('received_by IS NULL, total DESC')
+                ->with('receiver:id,name')
+                ->get();
         }
 
-        if ($request->filled('to_date')) {
-            $query->where('payment_date', '<=', $request->to_date);
+        $query = clone $inRange;
+        if ($tracksReceiver && $request->filled('received_by')) {
+            $query->whereIn('payment_method', DueBillPayment::CASH_METHODS);
+            $request->received_by === 'none'
+                ? $query->whereNull('received_by')
+                : $query->where('received_by', (int) $request->received_by);
         }
 
-        $payments = $query->with('client', 'dueBill')
-            ->orderBy('payment_date', 'desc')
-            ->get();
+        $byMethod = (clone $query)->selectRaw('payment_method, SUM(amount) AS total')
+            ->groupBy('payment_method')->pluck('total', 'payment_method');
+        $totalAmount = $byMethod->sum();
 
-        $totalAmount = $payments->sum('amount');
-        $byMethod = $payments->groupBy('payment_method')
-            ->map(fn($items) => $items->sum('amount'));
+        $payments = $query->with(['client', 'dueBill', 'receiver:id,name'])
+            ->orderByDesc('payment_date')->orderByDesc('id')
+            ->paginate(50)->withQueryString();
 
         return view('due_bill_payments.report', compact(
             'payments',
             'totalAmount',
-            'byMethod'
+            'byMethod',
+            'byReceiver',
+            'tracksReceiver'
         ));
     }
 
