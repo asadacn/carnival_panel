@@ -48,33 +48,48 @@ return [
     ],
 
     /*
-     | Permission => [label, which roles hold it]. Admin always holds everything.
+     | Permission => [label, which roles hold it as shipped]. Admin always holds everything.
+     | An admin changes who holds what on the Roles & permissions page (panel_roles table), which
+     | goes on top of "roles" here. needs = does not work without these, sensitive = marked on that
+     | page, locked = cannot be changed there (and why). Every permission belongs to one of "groups".
      */
     'permissions' => [
-        'dashboard.view'    => ['label' => 'Dashboard (business numbers, commission, Ask AI)', 'roles' => []],
+        'dashboard.view'    => ['label' => 'Dashboard (business numbers, commission, Ask AI)', 'roles' => [], 'sensitive' => true],
         'clients.view'      => ['label' => 'See clients and their bills',                'roles' => ['manager', 'staff']],
-        'clients.manage'    => ['label' => 'Add and edit clients, close / reopen',        'roles' => ['manager', 'staff']],
-        'clients.delete'    => ['label' => 'Delete clients and comments, erase data',     'roles' => []],
-        'data.transfer'     => ['label' => 'Import and export client / hotspot data',     'roles' => ['manager']],
+        'clients.manage'    => ['label' => 'Add and edit clients, close / reopen',        'roles' => ['manager', 'staff'], 'needs' => ['clients.view']],
+        'clients.delete'    => ['label' => 'Delete clients and comments, erase data',     'roles' => [], 'needs' => ['clients.view'], 'sensitive' => true],
+        'data.transfer'     => ['label' => 'Import and export client / hotspot data',     'roles' => ['manager'], 'needs' => ['clients.view'], 'sensitive' => true],
         'billing.collect'   => ['label' => 'Collect payments, advance and deposit',       'roles' => ['manager']],
-        'billing.manage'    => ['label' => 'Make monthly bills, edit bills, bulk reminders', 'roles' => ['manager']],
-        'billing.void'      => ['label' => 'Delete bills and payments, void wallet entries', 'roles' => ['manager']],
+        'billing.manage'    => ['label' => 'Make monthly bills, edit bills, bulk reminders', 'roles' => ['manager'], 'needs' => ['billing.collect']],
+        'billing.void'      => ['label' => 'Delete bills and payments, void wallet entries', 'roles' => ['manager'], 'needs' => ['billing.collect'], 'sensitive' => true],
         'reports.view'      => ['label' => 'Billing, ticket, hotspot and expense reports', 'roles' => ['manager']],
         'sms.send'          => ['label' => 'Send a single SMS, see SMS log',               'roles' => ['manager']],
-        'sms.bulk'          => ['label' => 'Bulk SMS, voice campaigns, templates',         'roles' => ['manager']],
+        'sms.bulk'          => ['label' => 'Bulk SMS, voice campaigns, templates',         'roles' => ['manager'], 'needs' => ['sms.send'], 'sensitive' => true],
         'tickets.handle'    => ['label' => 'Open and handle tickets, technicians',         'roles' => ['manager', 'staff']],
-        'tickets.own'       => ['label' => 'My tickets: work on the tickets assigned to me (technician phone page)', 'roles' => ['technician']],
+        'tickets.own'       => ['label' => 'My tickets: work on the tickets assigned to me (technician phone page)', 'roles' => ['technician'], 'locked' => 'Belongs to the Technician role, whose accounts are linked to a technician.'],
         'hotspot.use'       => ['label' => 'Hotspot clients: add, renew, extend',          'roles' => ['manager']],
-        'network.manage'    => ['label' => 'Hotspot zones and settings, router dashboard, device allow / block', 'roles' => ['manager']],
-        'network.configure' => ['label' => 'Router API, sync token, backups',              'roles' => []],
+        'network.manage'    => ['label' => 'Hotspot zones and settings, router dashboard, device allow / block', 'roles' => ['manager'], 'needs' => ['hotspot.use']],
+        'network.configure' => ['label' => 'Router API, sync token, backups',              'roles' => [], 'needs' => ['network.manage'], 'sensitive' => true],
         'expenses.add'      => ['label' => 'Record daily office expenses',                 'roles' => ['manager']],
-        'expenses.manage'   => ['label' => 'Edit / delete expenses, expense report',       'roles' => ['manager']],
+        'expenses.manage'   => ['label' => 'Edit / delete expenses, expense report',       'roles' => ['manager'], 'needs' => ['expenses.add']],
         'setup.manage'      => ['label' => 'Packages, areas, collectors, card sellers, complaint types', 'roles' => ['manager']],
         'inventory.manage'  => ['label' => 'Inventory: add items, stock in, stock count', 'roles' => ['manager']],
-        'hr.manage'         => ['label' => 'Employees, salary sheet, advances',            'roles' => ['manager']],
-        'investments.manage'=> ['label' => 'Investments',                                  'roles' => []],
-        'settings.manage'   => ['label' => 'ISP settings',                                 'roles' => []],
-        'users.manage'      => ['label' => 'Panel users and roles',                        'roles' => []],
+        'hr.manage'         => ['label' => 'Employees, salary sheet, advances',            'roles' => ['manager'], 'sensitive' => true],
+        'investments.manage'=> ['label' => 'Investments',                                  'roles' => [], 'sensitive' => true],
+        'settings.manage'   => ['label' => 'ISP settings',                                 'roles' => [], 'sensitive' => true],
+        'users.manage'      => ['label' => 'Panel users and roles',                        'roles' => [], 'locked' => 'Admins only: whoever holds it could give themselves everything.'],
+    ],
+
+    /* How the Roles & permissions page groups them: [label, icon, permissions]. */
+    'groups' => [
+        ['label' => 'Dashboard & reports', 'icon' => 'fa-chart-line', 'permissions' => ['dashboard.view', 'reports.view']],
+        ['label' => 'Clients', 'icon' => 'fa-users', 'permissions' => ['clients.view', 'clients.manage', 'clients.delete', 'data.transfer']],
+        ['label' => 'Billing', 'icon' => 'fa-hand-holding-usd', 'permissions' => ['billing.collect', 'billing.manage', 'billing.void']],
+        ['label' => 'Tickets', 'icon' => 'fa-ticket-alt', 'permissions' => ['tickets.handle', 'tickets.own']],
+        ['label' => 'SMS', 'icon' => 'fa-comments', 'permissions' => ['sms.send', 'sms.bulk']],
+        ['label' => 'Hotspot & network', 'icon' => 'fa-wifi', 'permissions' => ['hotspot.use', 'network.manage', 'network.configure']],
+        ['label' => 'Office & money', 'icon' => 'fa-wallet', 'permissions' => ['expenses.add', 'expenses.manage', 'hr.manage', 'inventory.manage', 'investments.manage']],
+        ['label' => 'Setup', 'icon' => 'fa-sliders-h', 'permissions' => ['setup.manage', 'settings.manage', 'users.manage']],
     ],
 
     /*

@@ -86,6 +86,7 @@ abstract class LocalDatabaseTestCase extends TestCase
         // who received a bill payment
         '2026_12_27_000001_add_received_by_to_due_bill_payments_table',
         '2026_12_27_000002_add_counted_on_to_due_bill_payments_table',
+        '2026_12_27_000003_create_panel_roles_table',
     ];
 
     protected static $schemaReady = false;

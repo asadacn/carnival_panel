@@ -67,6 +67,11 @@ Route::put('profile/password', [App\Http\Controllers\ProfileController::class, '
 
 // Panel users & roles (admin only, see config/roles.php)
 Route::get('users', [App\Http\Controllers\UserController::class, 'index'])->name('users.index');
+Route::get('users/roles', [App\Http\Controllers\RoleController::class, 'index'])->name('users.roles.index');
+Route::post('users/roles', [App\Http\Controllers\RoleController::class, 'store'])->name('users.roles.store');
+Route::put('users/roles/{role}', [App\Http\Controllers\RoleController::class, 'update'])->name('users.roles.update');
+Route::post('users/roles/{role}/reset', [App\Http\Controllers\RoleController::class, 'reset'])->name('users.roles.reset');
+Route::delete('users/roles/{role}', [App\Http\Controllers\RoleController::class, 'destroy'])->name('users.roles.destroy');
 Route::post('users', [App\Http\Controllers\UserController::class, 'store'])->name('users.store');
 Route::put('users/{user}', [App\Http\Controllers\UserController::class, 'update'])->whereNumber('user')->name('users.update');
 Route::post('users/{user}/password', [App\Http\Controllers\UserController::class, 'password'])->whereNumber('user')->name('users.password');
