@@ -66,6 +66,15 @@
                     <span class="st-when"><i class="far fa-clock"></i> {{ $t['when'] }}</span>
                 </header>
                 <p class="st-what">{{ $t['what'] }}</p>
+                @if ($t['switch'])
+                    <form method="POST" action="{{ route('scheduled-tasks.bill-reminders') }}" class="st-switch {{ $t['switch']['on'] ? 'is-on' : '' }}"
+                          @unless ($t['switch']['on']) onsubmit="return confirm('Send reminder SMS by itself every day? {{ $t['switch']['bills'] }} unpaid bills would get one now.')" @endunless>
+                        @csrf
+                        <input type="hidden" name="on" value="{{ $t['switch']['on'] ? 0 : 1 }}">
+                        <span><b>{{ $t['switch']['on'] ? 'Switched on' : 'Switched off' }}</b><small>{{ $t['switch']['bills'] }} unpaid bills past the due date</small></span>
+                        <button type="submit" class="st-btn {{ $t['switch']['on'] ? '' : 'is-primary' }}"><i class="fas fa-power-off"></i> {{ $t['switch']['on'] ? 'Switch off' : 'Switch on' }}</button>
+                    </form>
+                @endif
                 <dl class="st-grid">
                     <div><dt>Next run</dt><dd>{{ $t['next']->format('D d M, h:i A') }}<small>{{ $t['next']->diffForHumans() }}</small></dd></div>
                     <div><dt>Last run</dt><dd>
@@ -218,7 +227,8 @@
 .st-pill.is-bad{background:#FCE9E8;color:var(--red)}
 .st-pill.is-run{background:#E7F0FC;color:#1E6FD9}
 .st-pill.is-none{background:#EEF0F6;color:var(--muted)}
-.st-checks{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:13px}
+.st-switch{margin:0;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:12px;background:#FFF4E5}.st-switch.is-on{background:#E8F7EF}.st-switch b,.st-switch small{display:block}.st-switch small{color:var(--muted)}
+    .st-checks{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:13px}
 .st-checks li{display:flex;gap:8px;align-items:flex-start}
 .st-checks i{margin-top:2px}
 .st-checks .is-ok{color:var(--green)}.st-checks .is-warn{color:var(--amber)}.st-checks .is-bad{color:var(--red)}.st-checks .is-need{color:var(--muted)}

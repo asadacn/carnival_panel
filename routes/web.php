@@ -292,6 +292,7 @@ Route::post('clients/{clientId}/customer-id', [ClientController::class, 'setCust
 // Scheduled tasks (Settings): what runs on its own and how to switch the scheduler on
 Route::get('settings/scheduled-tasks', [App\Http\Controllers\ScheduledTaskController::class, 'index'])->name('scheduled-tasks.index');
 Route::post('settings/scheduled-tasks/script', [App\Http\Controllers\ScheduledTaskController::class, 'script'])->name('scheduled-tasks.script');
+Route::post('settings/scheduled-tasks/bill-reminders', [App\Http\Controllers\ScheduledTaskController::class, 'billReminders'])->name('scheduled-tasks.bill-reminders');
 
 // Expiry alerts (Settings): automatic SMS to ISP clients before / on / after their expiry date
 Route::get('settings/expiry-alerts', [App\Http\Controllers\ExpiryAlertController::class, 'index'])->name('expiry-alerts.index');

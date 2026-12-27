@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Console\Commands\SendDueBillRemindersCommand;
 use App\Models\IspSetting;
 use App\Support\ScheduleMonitor;
 use Carbon\Carbon;
@@ -10,6 +11,7 @@ use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Settings → Scheduled tasks: what runs on its own, when, whether it really ran,
@@ -38,6 +40,10 @@ class ScheduledTaskController extends Controller
                 'next'     => Carbon::instance($event->nextRunDate())->timezone(config('app.timezone')),
                 'last'     => ScheduleMonitor::get($command),
                 'checks'   => $this->checks($command),
+                'switch'   => $command === 'due-bills:send-reminders' ? [
+                    'on'    => SendDueBillRemindersCommand::enabled(),
+                    'bills' => SendDueBillRemindersCommand::bills()->count(),
+                ] : null,
             ];
         }
 
@@ -83,6 +89,18 @@ class ScheduledTaskController extends Controller
             ->with('schedule_ok', 'Launcher file saved. Now run the setup command below once in PowerShell.');
     }
 
+    /** Switch the daily bill reminder SMS on or off. The reminder buttons on Due bills work either way. */
+    public function billReminders(Request $request)
+    {
+        $on = (bool) $request->validate(['on' => 'required|boolean'])['on'];
+        IspSetting::set(SendDueBillRemindersCommand::SETTING, $on ? '1' : '0');
+        Log::info('Automatic bill reminders switched ' . ($on ? 'on' : 'off'), ['user_id' => auth()->id()]);
+
+        return redirect()->route('scheduled-tasks.index')->with('schedule_ok', $on
+            ? 'Bill reminder SMS is ON. It goes out every day at 9:00 AM.'
+            : 'Bill reminder SMS is OFF. Nothing goes out by itself.');
+    }
+
     private function events(): array
     {
         app(ConsoleKernel::class); // defines the schedule
@@ -108,7 +126,7 @@ class ScheduledTaskController extends Controller
             'due-bills:send-reminders' => [
                 'title' => 'Bill reminder SMS',
                 'title_bn' => 'বকেয়া বিলের এসএমএস',
-                'what'  => 'Sends an SMS to every client whose bill is unpaid and past its due date. A bill gets at most one reminder a day, so clients who still have not paid get one again the next day.',
+                'what'  => 'Sends an SMS to every client whose bill is unpaid and past its due date. A bill gets at most one reminder a day, so clients who still have not paid get one again the next day. The reminder buttons on the Due bills page work even when this is off.',
                 'icon'  => 'fa-sms', 'tone' => 'brand',
                 'needs' => ['SMS gateway key and sender ID (.env MRAM_API_KEY, MRAM_SENDER_ID)'],
             ],
