@@ -293,6 +293,12 @@ Route::post('clients/{clientId}/customer-id', [ClientController::class, 'setCust
 Route::get('settings/scheduled-tasks', [App\Http\Controllers\ScheduledTaskController::class, 'index'])->name('scheduled-tasks.index');
 Route::post('settings/scheduled-tasks/script', [App\Http\Controllers\ScheduledTaskController::class, 'script'])->name('scheduled-tasks.script');
 
+// Expiry alerts (Settings): automatic SMS to ISP clients before / on / after their expiry date
+Route::get('settings/expiry-alerts', [App\Http\Controllers\ExpiryAlertController::class, 'index'])->name('expiry-alerts.index');
+Route::post('settings/expiry-alerts', [App\Http\Controllers\ExpiryAlertController::class, 'update'])->name('expiry-alerts.update');
+Route::post('settings/expiry-alerts/test', [App\Http\Controllers\ExpiryAlertController::class, 'test'])->name('expiry-alerts.test');
+Route::post('settings/expiry-alerts/run', [App\Http\Controllers\ExpiryAlertController::class, 'run'])->name('expiry-alerts.run');
+
 // ISP Settings Management
 Route::get('isp-settings', [App\Http\Controllers\IspSettingController::class, 'index'])->name('isp-settings.index');
 Route::post('isp-settings', [App\Http\Controllers\IspSettingController::class, 'store'])->name('isp-settings.store');

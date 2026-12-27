@@ -697,7 +697,7 @@
                         <label class="sms-filter-label" for="message_type">@lang('models/sMSLOGS.labels.type_label')</label>
                         <select id="message_type" name="message_type" class="form-select sms-filter-select">
                             <option value="" @if(!request('message_type')) selected @endif>@lang('models/sMSLOGS.labels.all_message_types')</option>
-                            @foreach(['single' => 'Single', 'bulk' => 'Bulk', 'bill' => 'Bill', 'bill_payment' => 'Bill payment', 'reminder' => 'Reminder', 'wallet' => 'Advance / deposit', 'ticket' => 'Ticket'] as $messageType => $messageTypeLabel)
+                            @foreach(['single' => 'Single', 'bulk' => 'Bulk', 'bill' => 'Bill', 'bill_payment' => 'Bill payment', 'reminder' => 'Reminder', 'expiry' => 'Expiry alert', 'wallet' => 'Advance / deposit', 'ticket' => 'Ticket'] as $messageType => $messageTypeLabel)
                                 <option value="{{ $messageType }}" @if(request('message_type') === $messageType) selected @endif>{{ $messageTypeLabel }}</option>
                             @endforeach
                         </select>

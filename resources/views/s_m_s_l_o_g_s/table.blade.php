@@ -26,6 +26,7 @@
                         'bill'        => ['Bill', 'success'],
                         'bill_payment' => ['Bill payment', 'warning'],
                         'reminder'    => ['Reminder', 'danger'],
+                        'expiry'      => ['Expiry alert', 'warning'],
                         'wallet'      => ['Advance / deposit', 'info'],
                         'ticket'      => ['Ticket', 'dark'],
                     ];

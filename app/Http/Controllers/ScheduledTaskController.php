@@ -112,6 +112,13 @@ class ScheduledTaskController extends Controller
                 'icon'  => 'fa-sms', 'tone' => 'brand',
                 'needs' => ['SMS gateway key and sender ID (.env MRAM_API_KEY, MRAM_SENDER_ID)'],
             ],
+            'clients:expiry-sms' => [
+                'title' => 'Client expiry SMS',
+                'title_bn' => 'মেয়াদ শেষের এসএমএস',
+                'what'  => 'Sends ISP clients an SMS before, on or after their expiry date, as set in Settings → Expiry alerts. It looks every 15 minutes, sends only between the hours set there, and each message goes out once.',
+                'icon'  => 'fa-bell', 'tone' => 'brand',
+                'needs' => ['Expiry alerts switched on in Settings → Expiry alerts'],
+            ],
             'clients:notify-expired' => [
                 'title' => 'Hotspot expiry alert (Telegram)',
                 'title_bn' => 'হটস্পট মেয়াদ শেষের টেলিগ্রাম',
@@ -143,6 +150,9 @@ class ScheduledTaskController extends Controller
             case 'due-bills:send-reminders':
                 $ok = trim((string) config('services.mram.api_key')) !== '' && trim((string) config('services.mram.sender_id')) !== '';
                 return [[$ok ? 'SMS gateway is set' : 'SMS gateway key or sender ID missing', $ok ? 'ok' : 'bad']];
+            case 'clients:expiry-sms':
+                $on = app(\App\Services\ExpiryAlertSettings::class)->enabled();
+                return [[$on ? 'Switched on' : 'Switched off: no expiry SMS goes out', $on ? 'ok' : 'warn']];
             case 'clients:notify-expired':
                 $ok = trim((string) config('services.telegram.bot_token')) !== '' && trim((string) config('services.telegram.chat_id')) !== '';
                 return [[$ok ? 'Telegram is set' : 'Telegram bot token or chat ID missing', $ok ? 'ok' : 'bad']];
@@ -171,6 +181,9 @@ class ScheduledTaskController extends Controller
     {
         if ($cron === '* * * * *') {
             return 'Every minute';
+        }
+        if (preg_match('/^\*\/(\d+) \* \* \* \*$/', $cron, $m)) {
+            return 'Every ' . $m[1] . ' minutes';
         }
         if (preg_match('/^(\d+) (\d+) \* \* \*$/', $cron, $m)) {
             return 'Every day at ' . Carbon::createFromTime((int) $m[2], (int) $m[1])->format('h:i A');

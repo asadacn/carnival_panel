@@ -46,6 +46,7 @@ return [
     'complaint_categories' => 'Complaint Types',
     'users_roles' => 'Users & Roles',
     'scheduled_tasks' => 'Scheduled Tasks',
+    'expiry_alerts' => 'Expiry Alerts',
     'churn' => 'Churn Tracker',
     'reminder_tone' => 'Reminder Tone',
     'my_tickets' => 'My Tickets',

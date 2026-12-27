@@ -34,6 +34,8 @@ class Kernel extends ConsoleKernel
             'clients:notify-expired'   => fn ($e) => $e->dailyAt('11:00'),
             // SMS reminder to clients with an unpaid bill past its due date (once per bill per day)
             'due-bills:send-reminders' => fn ($e) => $e->dailyAt('09:00'),
+            // expiry SMS to ISP clients: only when switched on in Settings → Expiry alerts, each once
+            'clients:expiry-sms'       => fn ($e) => $e->everyFifteenMinutes(),
             // MikroTik configuration backup (also started from router check-ins when due)
             'mikrotik:backup'          => fn ($e) => $e->dailyAt('03:00'),
             // last month's business summary (AI, Bangla) to the owner's Telegram

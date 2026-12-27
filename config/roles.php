@@ -206,6 +206,7 @@ return [
         'salary-payments.*'                => 'hr.manage',
         'isp-settings.*'                   => 'settings.manage',
         'scheduled-tasks.*'                => 'settings.manage',
+        'expiry-alerts.*'                  => 'settings.manage',
         'inventory.*'                      => 'inventory.manage',
     ],
 

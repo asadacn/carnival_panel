@@ -46,6 +46,7 @@ return [
     'complaint_categories' => 'অভিযোগের ধরন',
     'users_roles' => 'ইউজার ও রোল',
     'scheduled_tasks' => 'নির্ধারিত কাজ',
+    'expiry_alerts' => 'মেয়াদ শেষের এসএমএস',
     'churn' => 'গ্রাহক হারানো',
     'reminder_tone' => 'রিমাইন্ডারের ভাষা',
     'my_tickets' => 'আমার টিকেট',

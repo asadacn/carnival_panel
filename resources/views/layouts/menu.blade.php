@@ -289,6 +289,9 @@
         <li class="menu-item-featured {{ Request::is('isp-settings*') ? 'active' : '' }}">
             <a href="{{ route('isp-settings.index') }}"><i class="fa fa-sliders-h"></i><span>@lang('menu.isp_settings')</span></a>
         </li>
+        <li class="menu-item-featured {{ Request::is('settings/expiry-alerts*') ? 'active' : '' }}">
+            <a href="{{ route('expiry-alerts.index') }}"><i class="fa fa-bell"></i><span>@lang('menu.expiry_alerts')</span></a>
+        </li>
         <li class="menu-item-featured {{ Request::is('settings/scheduled-tasks*') ? 'active' : '' }}">
             <a href="{{ route('scheduled-tasks.index') }}"><i class="fa fa-clock"></i><span>@lang('menu.scheduled_tasks')</span></a>
         </li>
