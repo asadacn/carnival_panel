@@ -155,8 +155,11 @@
             </a>
             <ul class="dropdown-menu">
                 @can('billing.collect')
-                <li class="{{ Request::is('due-bills') || (Request::is('due-bills/*') && !Request::is('due-bills/generate*', 'due-bills/report*')) ? 'active' : '' }}">
+                <li class="{{ Request::is('due-bills') || (Request::is('due-bills/*') && !Request::is('due-bills/generate*', 'due-bills/report*', 'due-bills/call-list*')) ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('due-bills.index') }}"><i class="fa fa-receipt"></i><span>@lang('menu.due_bills')</span></a>
+                </li>
+                <li class="{{ Request::is('due-bills/call-list*') ? 'active' : '' }}">
+                    <a class="nav-link" href="{{ route('due-bills.call-list') }}"><i class="fa fa-phone"></i><span>@lang('menu.call_list')</span></a>
                 </li>
                 @can('billing.manage')
                 <li class="{{ Request::is('due-bills/generate*') ? 'active' : '' }}">
@@ -294,6 +297,9 @@
         @can('users.manage')
         <li class="menu-item-featured {{ Request::is('users*') ? 'active' : '' }}">
             <a href="{{ route('users.index') }}"><i class="fa fa-user-shield"></i><span>@lang('menu.users_roles')</span></a>
+        </li>
+        <li class="menu-item-featured {{ Request::is('settings/activity-log*') ? 'active' : '' }}">
+            <a href="{{ route('activity-log.index') }}"><i class="fa fa-history"></i><span>@lang('menu.activity_log')</span></a>
         </li>
         <li class="menu-item-featured {{ Request::is('settings/database-backup*') ? 'active' : '' }}">
             <a href="{{ route('db-backups.index') }}"><i class="fa fa-database"></i><span>@lang('menu.db_backup')</span></a>

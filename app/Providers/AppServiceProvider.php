@@ -14,7 +14,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register()
     {
-        //
+        $this->app->singleton(\App\Services\ActivityRecorder::class);
     }
 
     /**
@@ -26,5 +26,6 @@ class AppServiceProvider extends ServiceProvider
     {
         Paginator::defaultView('pagination::bootstrap-5');
         Paginator::defaultSimpleView('pagination::simple-bootstrap-4');
+        $this->app->make(\App\Services\ActivityRecorder::class)->listen();
     }
 }

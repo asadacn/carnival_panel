@@ -44,6 +44,7 @@ class DatabaseBackupController extends Controller
     {
         $path = $backups->path($name);
         abort_unless($path, 404);
+        \App\Services\ActivityRecorder::note('exported', 'backup', $name);
         Log::info('Database backup downloaded', ['file' => $name, 'user_id' => auth()->id()]);
 
         return response()->download($path, $name, ['Content-Type' => 'application/gzip', 'Cache-Control' => 'no-store, private']);

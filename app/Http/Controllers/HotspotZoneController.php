@@ -232,6 +232,7 @@ class HotspotZoneController extends AppBaseController
     public function erase()
     {
         HotspotZone::query()->truncate();
+        \App\Services\ActivityRecorder::note('erased', 'hotspot_card');
         flash('Truncate Successfull')->success();
         //Flash::success(__('Truncate Successfull', ['model' => __('models/clients.singular')]));
         return back();

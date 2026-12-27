@@ -103,6 +103,7 @@ return [
         'users.*' => 'users.manage',
         // a backup file holds everything, passwords too: tied to the one permission only admins can have
         'db-backups.*' => 'users.manage',
+        'activity-log.*' => 'users.manage',
 
         // clients
         'clients.destroy'                  => 'clients.delete',

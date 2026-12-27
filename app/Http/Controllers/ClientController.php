@@ -698,6 +698,8 @@ class ClientController extends AppBaseController
      */
     public function export()
     {
+        \App\Services\ActivityRecorder::note('exported', 'client', 'Client list (Excel)');
+
         return Excel::download(new ClientExport, 'clients.xlsx');
     }
 
@@ -826,7 +828,9 @@ class ClientController extends AppBaseController
      */
     public function erase()
     {
+        $count = Client::withTrashed()->count();
         Client::query()->truncate();
+        \App\Services\ActivityRecorder::note('erased', 'client', $count . ' clients');
         Flash::success('Truncate Successful');
         return back();
     }
@@ -924,7 +928,9 @@ class ClientController extends AppBaseController
         $query = Client::closed()->whereIn('id', $data['ids']);
 
         if ($data['action'] === 'restore') {
+            $names = (clone $query)->pluck('name')->implode(', ');
             $updated = $query->update(['closed_at' => null]);
+            \App\Services\ActivityRecorder::note('updated', 'client', $updated . ' taken off the closed list: ' . $names);
             $message = $updated . ' ' . \Illuminate\Support\Str::plural('client', $updated) . ' restored to the active list.';
         } else {
             $kind   = $data['action'] === 'cable_returned' ? 'cable' : 'onu';
@@ -936,7 +942,9 @@ class ClientController extends AppBaseController
                 $values[$kind . '_return_reason'] = $data['note'];
             }
 
+            $names = (clone $query)->where($kind . '_returned', 0)->pluck('name')->implode(', ');
             $updated = $query->where($kind . '_returned', 0)->update($values);
+            \App\Services\ActivityRecorder::note('updated', 'client', $updated . ' ' . strtoupper($kind) . ' marked as returned: ' . $names);
             $message = ($kind === 'cable' ? 'Cable' : 'ONU') . ' marked as returned for '
                 . $updated . ' ' . \Illuminate\Support\Str::plural('client', $updated) . '.';
         }

@@ -240,6 +240,9 @@ Route::delete('salary-advances/{advance}', [App\Http\Controllers\SalaryAdvanceCo
 Route::get('due-bills/report', [App\Http\Controllers\DueBillController::class, 'report'])->name('due-bills.report');
 Route::get('due-bills/report/export', [App\Http\Controllers\DueBillController::class, 'reportExport'])->name('due-bills.report.export');
 Route::get('due-bills/report/print', [App\Http\Controllers\DueBillController::class, 'reportPrint'])->name('due-bills.report.print');
+// Call list: who to ask for unpaid bills today, and what they said
+Route::get('due-bills/call-list', [App\Http\Controllers\BillCallListController::class, 'index'])->name('due-bills.call-list');
+Route::post('due-bills/call-list/{clientId}', [App\Http\Controllers\BillCallListController::class, 'store'])->whereNumber('clientId')->name('due-bills.call-list.store');
 // Monthly bills for many clients at once (declared before the resource so "generate" is not read as a bill id)
 Route::get('due-bills/generate', [App\Http\Controllers\DueBillController::class, 'generate'])->name('due-bills.generate');
 Route::get('due-bills/generate/preview', [App\Http\Controllers\DueBillController::class, 'generatePreview'])->name('due-bills.generate.preview');
@@ -308,6 +311,9 @@ Route::get('cash-closing', [App\Http\Controllers\CashClosingController::class, '
 Route::post('cash-closing', [App\Http\Controllers\CashClosingController::class, 'store'])->name('cash-closing.store');
 Route::post('cash-closing/start', [App\Http\Controllers\CashClosingController::class, 'start'])->name('cash-closing.start');
 Route::delete('cash-closing/{closing}', [App\Http\Controllers\CashClosingController::class, 'destroy'])->whereNumber('closing')->name('cash-closing.destroy');
+
+// Activity log (Settings): who changed what. Admins only, see config/roles.php
+Route::get('settings/activity-log', [App\Http\Controllers\ActivityLogController::class, 'index'])->name('activity-log.index');
 
 // Database backup (Settings): list, make one now, download. Admins only, see config/roles.php
 Route::get('settings/database-backup', [App\Http\Controllers\DatabaseBackupController::class, 'index'])->name('db-backups.index');

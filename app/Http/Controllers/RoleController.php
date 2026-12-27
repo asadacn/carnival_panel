@@ -72,6 +72,7 @@ class RoleController extends Controller
             'updated_at' => now(),
         ]);
         Roles::flush();
+        \App\Services\ActivityRecorder::note('created', 'role', $data['label']);
         Log::info('Panel role created', ['role' => $key, 'by' => $request->user()->id]);
 
         return redirect()->route('users.roles.index', ['role' => $key])
@@ -120,6 +121,11 @@ class RoleController extends Controller
         Roles::flush();
 
         $after = Roles::permissionsOf($role);
+        $label = fn ($keys) => implode(', ', array_map(fn ($k) => config("roles.permissions")[$k]['label'] ?? $k, $keys));
+        \App\Services\ActivityRecorder::note('updated', 'role', Roles::label($role), array_filter([
+            'switched_on'  => [null, $label(array_values(array_diff($after, $before)))],
+            'switched_off' => [null, $label(array_values(array_diff($before, $after)))],
+        ], fn ($c) => $c[1] !== ''));
         Log::info('Panel role changed', [
             'role' => $role, 'by' => $request->user()->id,
             'on' => array_values(array_diff($after, $before)), 'off' => array_values(array_diff($before, $after)),
@@ -138,6 +144,7 @@ class RoleController extends Controller
 
         DB::table('panel_roles')->where('role', $role)->delete();
         Roles::flush();
+        \App\Services\ActivityRecorder::note('updated', 'role', Roles::label($role) . ' back to its default permissions');
         Log::info('Panel role reset', ['role' => $role, 'by' => $request->user()->id]);
 
         return redirect()->route('users.roles.index', ['role' => $role])->with('success', Roles::label($role) . ' is back to its default permissions.');
@@ -157,6 +164,7 @@ class RoleController extends Controller
 
         DB::table('panel_roles')->where('role', $role)->delete();
         Roles::flush();
+        \App\Services\ActivityRecorder::note('deleted', 'role', $label);
         Log::info('Panel role deleted', ['role' => $role, 'by' => $request->user()->id]);
 
         return redirect()->route('users.roles.index')->with('success', $label . ' was deleted.');

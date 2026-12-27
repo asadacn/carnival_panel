@@ -16,7 +16,7 @@ class ClientMerger
 {
     /** Every table whose rows point at a client. */
     private const CLIENT_TABLES = [
-        'tickets', 'inventory_movements', 'client_comments', 'due_bills', 'due_bill_payments',
+        'tickets', 'inventory_movements', 'client_comments', 'due_bills', 'due_bill_payments', 'bill_followups',
         'client_wallet_transactions', 'sms_logs',
     ];
 

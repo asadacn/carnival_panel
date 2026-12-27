@@ -89,6 +89,8 @@ abstract class LocalDatabaseTestCase extends TestCase
         '2026_12_27_000003_create_panel_roles_table',
         '2026_12_27_000004_create_client_expiry_alerts_table',
         '2026_12_28_000001_create_cash_closings_table',
+        '2026_12_28_000002_create_bill_followups_table',
+        '2026_12_28_000003_create_activity_logs_table',
     ];
 
     protected static $schemaReady = false;
@@ -146,7 +148,7 @@ abstract class LocalDatabaseTestCase extends TestCase
         foreach ([
             'areas', 'inventory_movements', 'inventory_items', 'salary_payments', 'salary_advances', 'salary_slips', 'employees', 'office_expenses',
             'ticket_timelines', 'tickets', 'technicians', 'complain_types',
-            'cash_closings', 'client_expiry_alerts', 'hotspot_notifications', 'hotspot_extensions', 'hotspot_payments', 'hotspot_device_usage', 'hotspot_client_devices', 'hotspot_clients', 'client_wallet_transactions', 'due_bill_payments', 'due_bills', 'sms_logs', 'sms_campaigns', 'client_comments', 'clients', 'users',
+            'bill_followups', 'activity_logs', 'cash_closings', 'client_expiry_alerts', 'hotspot_notifications', 'hotspot_extensions', 'hotspot_payments', 'hotspot_device_usage', 'hotspot_client_devices', 'hotspot_clients', 'client_wallet_transactions', 'due_bill_payments', 'due_bills', 'sms_logs', 'sms_campaigns', 'client_comments', 'clients', 'users',
         ] as $table) {
             DB::table($table)->delete();
         }
