@@ -880,7 +880,7 @@ class DueBillController extends Controller
     {
         ['filters' => $filters, 'status' => $status, 'sort' => $sort, 'search' => $term] = $this->reportFilters($request);
 
-        $query = DueBillListQuery::withReceivers(DueBillListQuery::base()->addSelect('clients.address as client_address'));
+        $query = DueBillListQuery::withReceivers(DueBillListQuery::base());
         DueBillListQuery::applyScope($query, $filters);
         DueBillListQuery::applyStatus($query, $status);
         if ($term !== '') {
@@ -921,7 +921,7 @@ class DueBillController extends Controller
     {
         ['filters' => $filters, 'status' => $status, 'sort' => $sort, 'search' => $term] = $this->reportFilters($request);
 
-        $query = DueBillListQuery::withReceivers(DueBillListQuery::base()->addSelect('clients.address as client_address'));
+        $query = DueBillListQuery::withReceivers(DueBillListQuery::base());
         DueBillListQuery::applyScope($query, $filters);
         DueBillListQuery::applyStatus($query, $status);
         if ($term !== '') {

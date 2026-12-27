@@ -152,7 +152,9 @@ $(function () {
             if (r.client_deleted_at) { meta.push('<span class="db-tag">Deleted</span>'); }
             return '<div class="db-client"><div class="db-avatar' + (inactive ? ' is-inactive' : '') + '">' + initial + '</div>'
                 + '<div class="db-client-body"><a class="db-client-name" href="' + url('clientBills', r.client_id) + '" title="Show only the bills of ' + esc(name) + '">' + esc(name) + '</a>'
-                + '<div class="db-client-meta">' + meta.join('') + '</div></div></div>';
+                + '<div class="db-client-meta">' + meta.join('') + '</div>'
+                + (r.client_address && !/^\s*(n\/?a|-+)?\s*$/i.test(r.client_address) ? '<div class="db-client-address" title="' + esc(r.client_address) + '"><i class="fas fa-map-marker-alt me-1"></i>' + esc(r.client_address) + '</div>' : '')
+                + '</div></div>';
         },
         month: function (r) {
             return '<div class="db-month">' + esc(r.period) + '</div>' + dueLine(r);

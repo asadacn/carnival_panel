@@ -372,7 +372,9 @@ $(function () {
                 return '<div class="db-client"><div class="db-avatar' + (r.client_status && r.client_status !== 'Active' ? ' is-inactive' : '') + '">' + esc((name.trim()[0] || '?').toUpperCase()) + '</div>'
                     + '<div class="db-client-body"><a href="#" class="db-client-name" data-client="' + r.client_id + '" data-name="' + esc(name) + '" title="Report for this client only">' + esc(name) + '</a>'
                     + '<div class="db-client-meta">' + (r.client_username ? '<button type="button" class="db-id cl-copy" data-copy="' + esc(r.client_username) + '" title="Copy customer ID">' + esc(r.client_username) + ' <i class="far fa-copy"></i></button>' : '')
-                    + (r.client_contact ? '<a href="tel:' + esc(r.client_contact) + '"><i class="fas fa-phone-alt me-1"></i>' + esc(r.client_contact) + '</a>' : '') + '</div></div></div>';
+                    + (r.client_contact ? '<a href="tel:' + esc(r.client_contact) + '"><i class="fas fa-phone-alt me-1"></i>' + esc(r.client_contact) + '</a>' : '') + '</div>'
+                    + (r.client_address && !/^\s*(n\/?a|-+)?\s*$/i.test(r.client_address) ? '<div class="db-client-address" title="' + esc(r.client_address) + '"><i class="fas fa-map-marker-alt me-1"></i>' + esc(r.client_address) + '</div>' : '')
+                    + '</div></div>';
             } },
             { data: null, className: 'db-td-month', render: function (d, t, r) {
                 var due = '';

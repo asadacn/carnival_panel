@@ -98,6 +98,9 @@
     .db-client-name { font-weight:700; color:var(--db-ink); text-decoration:none; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .db-client-name:hover { color:var(--db-blue); text-decoration:underline; }
     .db-client-meta { display:flex; gap:4px 10px; flex-wrap:wrap; font-size:.78rem; color:var(--db-muted); margin-top:2px; align-items:center; }
+    /* two lines at most; the rest is in the tooltip */
+    .db-client-address { font-size:.78rem; line-height:1.35; color:var(--db-muted); margin-top:3px; overflow:hidden; overflow-wrap:anywhere;
+                         display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
     .db-client-meta a { color:inherit; text-decoration:none; }
     .db-client-meta a:hover { color:var(--db-blue); }
     .db-page button.db-id { border:0; background:#f1f5f9; color:#334155; font-weight:700; font-size:.74rem; border-radius:6px; padding:1px 7px;
@@ -188,4 +191,6 @@
     .db-table-card.is-cards tr td.dataTables_empty { grid-column:1 / -1; }
     .db-table-card.is-cards .db-reminded { display:none; }
     .db-table-card.is-cards .db-avatar { display:none; }
+    /* no tooltip on a phone, so the whole address is shown */
+    .db-table-card.is-cards .db-client-address { display:block; }
 </style>

@@ -77,6 +77,26 @@ class DueBillManagementTest extends LocalDatabaseTestCase
 
     // ── list, chips and cards ────────────────────────────────────────────────
 
+    public function test_the_client_address_is_sent_to_the_list_the_report_and_the_bill_page(): void
+    {
+        $address = 'House 12, Road <7> & Lane 3, Mirpur';
+        $bill = $this->bill($this->client(['address' => $address]), 10, 800);
+        $bare = $this->bill($this->client(), 10, 800);
+
+        $rows = collect($this->list(['status' => 'all'])['data'])->keyBy('id');
+        $this->assertSame($address, $rows[$bill->id]['client_address']); // plain text, the page escapes it
+        $this->assertNull($rows[$bare->id]['client_address']);
+
+        $this->app->forgetInstance('datatables.request');
+        $report = $this->getJson('/due-bills/report?' . http_build_query([
+            'status' => 'all', 'from' => '2026-10', 'to' => '2026-10', 'draw' => 1, 'start' => 0, 'length' => 100,
+        ]), $this->ajax())->assertOk()->json('data');
+        $this->assertSame($address, collect($report)->firstWhere('id', $bill->id)['client_address']);
+
+        $this->get('/due-bills/' . $bill->id)->assertOk()->assertSee('Address:')->assertSee($address);
+        $this->get('/due-bills/' . $bare->id)->assertOk()->assertDontSee('Address:');
+    }
+
     public function test_overdue_is_judged_by_the_due_date_and_cards_match_the_list(): void
     {
         $c = $this->client();

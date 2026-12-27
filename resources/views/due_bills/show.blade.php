@@ -442,6 +442,14 @@
                             <span class="bill-info-value">@if($bill->client)<a href="{{ route('due-bills.index', ['status' => 'all', 'client_id' => $bill->client_id]) }}">{{ $bill->client->name }}</a> <small class="text-muted">({{ $bill->client->username }})</small>@else - @endif</span>
                         </div>
                     </div>
+                    @if($bill->client && !in_array(strtoupper(trim((string) $bill->client->address)), ['', '-', 'N/A', 'NA'], true))
+                    <div>
+                        <div class="bill-info-item" style="gap:1rem;">
+                            <span class="bill-info-label">Address:</span>
+                            <span class="bill-info-value text-end" style="min-width:0; overflow-wrap:anywhere;">{{ $bill->client->address }}</span>
+                        </div>
+                    </div>
+                    @endif
                     <div>
                         <div class="bill-info-item">
                             <span class="bill-info-label">Bill Period:</span>

@@ -42,7 +42,7 @@ class DueBillListQuery
             ])
             ->addSelect([
                 'clients.name as client_name', 'clients.username as client_username',
-                'clients.contact as client_contact', 'clients.isp_code as client_isp',
+                'clients.contact as client_contact', 'clients.address as client_address', 'clients.isp_code as client_isp',
                 'clients.package as client_package', 'clients.status as client_status',
                 'clients.deleted_at as client_deleted_at',
             ])
