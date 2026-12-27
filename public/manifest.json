@@ -1,0 +1,18 @@
+{
+    "id": "/dashboard",
+    "name": "Carnival Easy Panel",
+    "short_name": "Carnival",
+    "description": "Clients, billing, tickets and hotspot for Carnival Internet staff.",
+    "lang": "en",
+    "start_url": "/dashboard",
+    "scope": "/",
+    "display": "standalone",
+    "theme_color": "#13224F",
+    "background_color": "#FFFFFF",
+    "icons": [
+        { "src": "/pwa/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "/pwa/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "/pwa/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+        { "src": "/pwa/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+}

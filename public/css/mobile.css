@@ -1,0 +1,216 @@
+/*
+ * Phone layout for the whole panel. Loaded by layouts/app.blade.php only below 768px
+ * (the <link> has a media query), so nothing here can change the desktop view.
+ *
+ * Page styles are printed after this file, which is why many rules need !important.
+ */
+
+/* ── Page edges: use the width a phone has ── */
+.main-content { padding-left: 12px !important; padding-right: 12px !important; padding-bottom: 24px; min-height: calc(100vh - 64px); }
+.main-content > .container-fluid, .main-content > .container, .main-content > .content,
+.main-content .section > .container-fluid, .main-content .section-body > .container-fluid,
+.main-content .content > .container-fluid, .main-content > div > .container-fluid,
+.main-content .container-fluid .container-fluid { padding-left: 0 !important; padding-right: 0 !important; max-width: 100%; }
+.main-content .section, .main-content .section-body, .main-content .content { padding-left: 0 !important; padding-right: 0 !important; margin-left: 0 !important; margin-right: 0 !important; }
+.main-content .container-fluid > .row, .main-content .section-body > .row { --bs-gutter-x: 1rem; }
+.main-content .row > * { min-width: 0; }
+.main-footer { padding: 14px !important; margin-top: 8px !important; font-size: 12.5px; text-align: center; }
+.main-footer .footer-left { float: none; }
+html, body { overflow-x: hidden; overflow-x: clip; }
+body { -webkit-tap-highlight-color: rgba(229, 38, 123, .12); -webkit-text-size-adjust: 100%; }
+a, button, label, select, .btn, [role="button"] { touch-action: manipulation; }
+.main-content img, .main-content video, .main-content iframe { max-width: 100%; }
+
+/* pages with their own outer box: that box gives its side space back */
+.main-content .container-lg, .main-content .container-xl,
+.payments-container, .payment-form-container, .payment-detail-container, .bill-detail-container, .expense-form-container, .expense-detail-container { padding: 8px 0 !important; }
+.payment-form-wrapper, .payment-detail-wrapper, .bill-detail-wrapper, .expense-form-wrapper, .expense-detail-wrapper { padding: 16px !important; }
+.payments-table-wrapper, .filter-card { padding: 14px !important; }
+.cs-page, .hz-detail-page, .tk-wrap { padding-left: 0 !important; padding-right: 0 !important; }
+.quick-actions-card form + .action-button, .quick-actions-card form .action-button { margin-bottom: 12px; }
+.bill-detail-wrapper .bill-info-item { padding: 9px 0; gap: 12px; }
+.bill-detail-wrapper .bill-info-value { text-align: right; }
+
+.main-content .card { margin-bottom: 14px; }
+.main-content .card > .card-header { padding: 14px; flex-wrap: wrap; gap: 8px; min-height: 0; }
+.main-content .card > .card-body, .main-content .card > form > .card-body { padding: 14px; }
+.main-content .card > .card-footer { padding: 12px 14px; }
+
+/* navy page header: less air, buttons share the row */
+.cv-band, .db-page .db-head, .gb-head { padding: 16px !important; border-radius: 18px !important; gap: 12px !important; margin-bottom: 14px !important; }
+.cv-band p, .db-page .db-head p, .gb-head p { font-size: 13.5px; line-height: 1.5 !important; }
+
+/* ── Fields and buttons: big enough for a thumb ── */
+/* 16px text also stops iPhone from zooming the page when a field is tapped */
+.main-content input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),
+.main-content select, .main-content textarea,
+.modal input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), .modal select, .modal textarea,
+.swal2-popup input:not([type=checkbox]):not([type=radio]), .swal2-popup select, .swal2-popup textarea,
+.select2-search__field, .nav-search-input { font-size: 16px !important; }
+.main-content .form-control:not(textarea), .main-content .form-select, .modal .form-control:not(textarea), .modal .form-select { min-height: 44px; }
+.main-content .input-group > .form-control, .main-content .input-group > .form-select { min-width: 0; }
+/* the theme fixes .form-control at one line, which leaves notes and SMS texts unreadable */
+.main-content textarea.form-control, .modal textarea.form-control { height: auto !important; min-height: 92px; }
+.cv-band .btn, .cv-band .btn-back { height: auto !important; min-height: 42px; line-height: 1.25 !important; }
+.main-content .btn:not(.btn-link), .modal .btn:not(.btn-link) { min-height: 42px; }
+.main-content .btn-sm:not(.btn-link), .modal .btn-sm:not(.btn-link), .main-content .action-btn, .main-content .btn-xs { min-height: 38px; min-width: 38px; }
+.main-content .form-check-input:not([role=switch]) { width: 20px; height: 20px; }
+.select2-container { max-width: 100%; }
+.select2-container .select2-selection--single { min-height: 44px; display: flex !important; align-items: center; }
+.select2-container .select2-selection--single .select2-selection__arrow { height: 42px !important; }
+.select2-results__option { padding: 11px 12px; }
+
+.main-content .hs-chip, .main-content .cx-pill, .main-content .cx-btn, .main-content .package-action, .main-content .expense-action, .main-content .cp-icon-btn,
+.main-content .delete-payment-btn, .main-content .sms-chip, .main-content [role=tablist] button, .main-content [role=group] button { min-height: 38px; }
+.main-content .package-action, .main-content .expense-action, .main-content .cp-icon-btn { min-width: 38px; }
+/* tiny copy icons keep their size but can be hit from a wider area */
+.main-content .cl-copy:not(.db-id), .main-content .zn-copy, .main-content .hz-copy-btn { position: relative; }
+.main-content .cl-copy:not(.db-id)::after, .main-content .zn-copy::after, .main-content .hz-copy-btn::after { content: ""; position: absolute; inset: -9px -7px; }
+
+/* number tiles: two in a row, numbers never run out of the tile */
+.main-content .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; margin-bottom: 16px !important; }
+.main-content .kpi-card { padding: 12px !important; gap: 10px; min-width: 0; }
+.main-content .kpi-card > .kpi-icon { width: 34px; height: 34px; }
+/* the same tiles when they sit in a bootstrap row that would stack them one per line */
+.main-content .row > [class*="col-"]:has(> .db-kpi-card), .main-content .row > [class*="col-"]:has(> .metric-card),
+.main-content .row > [class*="col-"]:has(> .client-metric-card), .main-content .row > [class*="col-"]:has(> .summary-card), .main-content .row > [class*="col-"]:has(> .sms-stat-card) { flex: 0 0 50% !important; width: 50% !important; max-width: 50%; }
+.main-content .row:has(> [class*="col-"] > .db-kpi-card), .main-content .row:has(> [class*="col-"] > .metric-card),
+.main-content .row:has(> [class*="col-"] > .client-metric-card), .main-content .row:has(> [class*="col-"] > .summary-card), .main-content .row:has(> [class*="col-"] > .sms-stat-card) { --bs-gutter-x: 10px !important; --bs-gutter-y: 10px !important; margin-bottom: 16px !important; }
+.main-content .client-metric-card, .main-content .db-kpi-card, .main-content .row .metric-card, .main-content .summary-card, .main-content .sms-stat-card { padding: 12px !important; gap: 10px !important; min-height: 0 !important; height: 100%; }
+.main-content .db-kpi-arrow { display: none; }
+.main-content .db-kpi-body { min-width: 0; }
+.main-content .db-kpi-icon, .main-content .row .metric-icon, .main-content .sms-stat-icon { width: 34px; height: 34px; border-radius: 10px; }
+.main-content .db-kpi-label, .main-content .sms-stat-label, .main-content .metric-content h6 { font-size: 11px; letter-spacing: .02em; line-height: 1.35; }
+.main-content .db-kpi-card .db-kpi-value { font-size: 1rem !important; }
+.main-content .sms-stat-value, .main-content .metric-content h3, .main-content .summary-card h3 { font-size: 1.15rem !important; white-space: normal !important; overflow-wrap: anywhere; }
+.main-content .cs-stats, .main-content .ch-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+.main-content .cs-stats > *, .main-content .ch-kpi { padding: 12px !important; }
+.main-content .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; margin-bottom: 12px !important; }
+.main-content .metrics-grid .metric-card { padding: 12px 8px !important; }
+.main-content .metrics-grid .metric-value { font-size: 1.2rem; overflow-wrap: anywhere; }
+.main-content .client-metric-row { gap: 0 !important; }
+.main-content .client-metric-icon { width: 34px; height: 34px; flex: 0 0 34px; }
+.main-content .kpi-value { font-size: 1.15rem; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+
+/* sideways strips (filter chips, tabs): smooth swipe, no visible scrollbar */
+.cl-chips, .db-chips, .tk-chips, .cp-tabs-wrap, .hs-nav-track, .nav-tabs, .db-card-tabs { scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.cl-chips::-webkit-scrollbar, .db-chips::-webkit-scrollbar, .tk-chips::-webkit-scrollbar, .cp-tabs-wrap::-webkit-scrollbar { display: none; }
+.main-content .chip-btn, .main-content .db-chip, .main-content .tk-chip { min-height: 38px; }
+
+/* ticket filters: two per line instead of ragged widths */
+.tk-filters { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tk-filters .tk-search { grid-column: 1 / -1; min-width: 0; }
+.tk-filters .form-select { width: 100% !important; }
+
+/* columns that would refuse to get narrower than their content */
+.nb-grid, .zn-page { grid-template-columns: minmax(0, 1fr) !important; }
+.zn-cards { grid-template-columns: minmax(0, 1fr) !important; }
+.upload-action-box { min-width: 0 !important; width: 100%; }
+
+.cv-tabs { overflow-x: auto; scrollbar-width: none; }
+.cv-tabs::-webkit-scrollbar { display: none; }
+.cv-tabs .cv-tab { flex: 0 0 auto; }
+
+/* choice tiles fill their grid cell */
+.dbc-methods label, .qbm-months label { display: block !important; }
+
+/* the smallest phones (320-359px) */
+@media (max-width: 359.98px) {
+    .cl-table-card.is-cards .cl-actions .cl-btn-edit .cl-btn-text { display: none !important; }
+    .main-content .db-kpi-icon, .main-content .row .metric-icon { display: none; }
+    .hb-seg > * { padding-left: 6px !important; padding-right: 6px !important; font-size: 12px; }
+}
+
+/* ── DataTables controls ── */
+.dataTables_wrapper .row > [class*="col-"] { padding-left: 0 !important; padding-right: 0 !important; }
+.dataTables_wrapper .row { margin-left: 0 !important; margin-right: 0 !important; }
+.dataTables_wrapper .dataTables_length, .dataTables_wrapper .dataTables_filter { text-align: left !important; float: none !important; margin: 0 0 10px !important; }
+.dataTables_wrapper .dataTables_filter label { display: block; width: 100%; font-size: 0; margin: 0; }
+.dataTables_wrapper .dataTables_filter input { width: 100% !important; margin: 0 !important; display: block !important; }
+.dataTables_wrapper .dataTables_length select { width: auto !important; min-width: 76px; display: inline-block; min-height: 40px; }
+.dataTables_wrapper .dataTables_info { text-align: center !important; white-space: normal !important; padding: 10px 0 8px !important; float: none !important; }
+.dataTables_wrapper .dataTables_paginate { text-align: center !important; float: none !important; }
+.pagination { flex-wrap: wrap; justify-content: center !important; gap: 4px; }
+.pagination .page-link { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px !important; }
+
+/* ── Tables ── */
+.main-content .table-responsive > .table, .main-content .table-responsive .dataTable, .modal .table-responsive > .table { min-width: 0 !important; }
+
+/* public/js/mobile-tables.js adds .m-cards to wide lists: each row becomes a card */
+table.m-cards { display: block; width: 100% !important; min-width: 0 !important; border: 0 !important; background: transparent !important; }
+table.m-cards > thead { display: none !important; }
+table.m-cards > tbody, table.m-cards > tfoot { display: block; width: 100%; }
+table.m-cards.m-none::after { content: "Nothing here yet"; display: block; padding: 18px 0; text-align: center; color: #5A6482; }
+table.m-cards > tbody > tr, table.m-cards > tfoot > tr {
+    display: block !important; width: 100%; height: auto !important; position: relative; background: #fff;
+    border: 1px solid #E3E6F0 !important; border-radius: 14px; padding: 8px 12px; margin: 0 0 10px;
+}
+table.m-cards > tfoot > tr { background: #F6F7FB; }
+table.m-cards.m-cards.m-cards > tbody > tr > *, table.m-cards.m-cards.m-cards > tfoot > tr > * {
+    display: block !important; box-sizing: border-box !important; position: relative; width: auto !important; max-width: none !important; min-width: 0 !important; height: auto !important; min-height: 36px;
+    padding: 7px 0 7px 38% !important; border: 0 !important; background: transparent !important; box-shadow: none !important;
+    text-align: right !important; white-space: normal !important; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5;
+}
+table.m-cards > tbody > tr > [data-label]::before, table.m-cards > tfoot > tr > [data-label]::before {
+    content: attr(data-label); position: absolute; left: 0; top: 8px; width: 36%; text-align: left; overflow-wrap: normal;
+    font: 700 11.5px/1.6 "Plus Jakarta Sans", "Hind Siliguri", system-ui, sans-serif; letter-spacing: .02em; color: #5A6482; text-transform: none;
+}
+table.m-cards.m-cards.m-cards.m-cards > tbody > tr > .m-title { padding: 5px 0 9px !important; margin-bottom: 4px; text-align: left !important; font-size: 15px; font-weight: 700; border-bottom: 1px solid #EEF0F6 !important; }
+table.m-cards > tbody > tr > .m-title::before, table.m-cards > tbody > tr > .m-wide::before { display: none; }
+table.m-cards.m-cards.m-cards.m-cards > tbody > tr > .m-wide { padding: 9px 0 5px !important; text-align: left !important; }
+/* a tick box sits in the card's top right corner */
+table.m-cards.m-cards.m-cards.m-cards > tbody > tr > .m-check { position: absolute; top: 8px; right: 12px; padding: 0 !important; min-height: 0; z-index: 1; }
+table.m-cards > tbody > tr > .m-check input { width: 22px; height: 22px; margin: 0; }
+table.m-cards.m-cards.m-cards.m-cards > tbody > tr > .m-check ~ .m-title { padding-right: 34px !important; }
+table.m-cards.m-cards.m-cards.m-cards > tbody > tr > .m-hide { display: none !important; }
+table.m-cards td .d-flex:not(.flex-column) { justify-content: flex-end; flex-wrap: wrap; }
+table.m-cards td.m-title .d-flex, table.m-cards td.m-wide .d-flex { justify-content: flex-start; }
+table.m-cards td.m-wide .btn-group, table.m-cards td.m-wide > div { flex-wrap: wrap; gap: 8px; }
+table.m-cards td.m-wide .btn-group > .btn { border-radius: 10px !important; margin: 0 !important; }
+/* menus inside a card must not be cut off by the old scroll box */
+.m-cards-wrap { overflow: visible !important; }
+.m-cards-wrap.table-responsive { padding: 0 !important; }
+.m-flush.m-flush { padding: 10px 10px 2px !important; }
+
+/* ── Dialogs: full width, their own scroll, buttons always reachable ── */
+.modal-dialog { margin: 8px !important; width: auto !important; max-width: none !important; }
+.modal-dialog:not(.modal-fullscreen) .modal-content { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; }
+.modal-content > form { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; margin: 0; }
+.modal-body { padding: 14px !important; overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.modal-header { padding: 14px !important; flex: 0 0 auto; }
+.modal-footer { padding: 10px 14px !important; flex: 0 0 auto; gap: 8px; }
+.modal-footer > * { margin: 0 !important; flex: 1 1 auto; }
+.modal .btn-close { min-width: 40px; min-height: 40px; }
+.swal2-popup { width: calc(100vw - 24px) !important; max-width: 440px; padding: 16px !important; }
+.swal2-html-container { margin: 12px 0 !important; }
+.swal2-actions .swal2-styled { min-height: 44px; }
+.main-content .dropdown-menu, .navbar-dropdown { max-width: calc(100vw - 24px); }
+.main-content .dropdown-item { padding-top: 10px; padding-bottom: 10px; white-space: normal; }
+.iziToast-wrapper { padding: 8px !important; }
+
+/* ── Side menu ── */
+.main-sidebar { width: min(290px, 86vw) !important; }
+body.sidebar-gone .main-sidebar { left: -300px !important; }
+.main-sidebar .sidebar-menu > li > a { min-height: 46px; }
+
+/* ── Bottom bar (layouts/mobile_nav) ── */
+.m-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 870; height: calc(60px + env(safe-area-inset-bottom, 0px)); padding: 0 4px env(safe-area-inset-bottom, 0px);
+    display: flex; background: rgba(255, 255, 255, .97); border-top: 1px solid #E3E6F0; box-shadow: 0 -8px 24px -18px rgba(15, 27, 61, .5);
+}
+.m-nav > * {
+    flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; background: none; padding: 0 2px;
+    color: #5A6482; font: 600 11.5px/1.2 "Plus Jakarta Sans", "Hind Siliguri", system-ui, sans-serif; text-decoration: none !important;
+}
+.m-nav i { font-size: 18px; line-height: 1; }
+.m-nav span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-nav .is-active { color: #C21766; }
+.m-nav .is-active i { color: #E5267B; }
+.m-nav > *:active { background: #F6F7FB; }
+body.has-m-nav .main-wrapper { padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
+/* an open row menu may reach the bottom edge: the bar steps aside instead of covering its last lines */
+.m-nav { transition: transform .15s ease; }
+body:has(.main-content .dropdown-menu.show) .m-nav { transform: translateY(110%); }
+/* bars that float at the bottom sit above it */
+body.has-m-nav .cl-selbar, body.has-m-nav .db-bulk { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); width: calc(100vw - 24px); justify-content: space-between; flex-wrap: wrap; }
+body.has-m-nav .gb-bar { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }

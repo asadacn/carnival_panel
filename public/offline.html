@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>No internet | Carnival Easy Panel</title>
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#13224F">
+    <!-- Shown by the service worker when a page cannot be reached. Keep it self-contained
+         (no CDN, no fonts) and free of any client or user data: it is stored on the device. -->
+    <style>
+        *{box-sizing:border-box}
+        body{margin:0;min-height:100vh;display:grid;place-items:center;background:#F6F7FB;color:#0F1B3D;font:400 16px/1.6 "Plus Jakarta Sans","Segoe UI",system-ui,-apple-system,sans-serif;padding:24px}
+        main{background:#fff;border:1px solid #E3E6F0;border-radius:24px;padding:40px 28px;max-width:440px;width:100%;text-align:center;display:grid;gap:14px;justify-items:center}
+        img{width:84px;height:84px}
+        h1{font-size:26px;line-height:1.2;font-weight:800;margin:0;color:#13224F}
+        p{margin:0;color:#5A6482}
+        .bn{color:#0F1B3D;font-family:"Hind Siliguri","Noto Sans Bengali","Nirmala UI",sans-serif;font-weight:600}
+        button{margin-top:8px;border:0;border-radius:12px;background:#E5267B;color:#fff;font-family:inherit;font-weight:700;font-size:16px;line-height:1.2;padding:15px 26px;min-height:48px;cursor:pointer}
+        button:hover{background:#C21766}
+        button:focus-visible{outline:3px solid #1E6FD9;outline-offset:3px}
+    </style>
+</head>
+<body>
+    <main>
+        <img src="/pwa/icon-192.png" alt="">
+        <h1>No internet connection</h1>
+        <p>The panel could not be reached. Check your Wi-Fi or mobile data. This page reloads by itself when the connection is back.</p>
+        <p class="bn">ইন্টারনেট সংযোগ নেই। ওয়াই-ফাই বা মোবাইল ডাটা দেখুন। সংযোগ ফিরলে পেজটি নিজেই খুলবে।</p>
+        <button type="button" id="retry">Try again · আবার দেখুন</button>
+    </main>
+    <script>
+        // The address bar still holds the page the user wanted, so a reload opens it.
+        document.getElementById('retry').addEventListener('click', function () { location.reload(); });
+        window.addEventListener('online', function () { location.reload(); });
+        // Wi-Fi can be connected with no internet behind it, so also ask the server itself.
+        setInterval(function () {
+            fetch('/robots.txt', { method: 'HEAD', cache: 'no-store' }).then(function (r) { if (r.ok) location.reload(); }, function () {});
+        }, 15000);
+    </script>
+</body>
+</html>

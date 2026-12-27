@@ -222,7 +222,7 @@
         </div>
         @endif
 
-        <div class="d-flex align-items-center gap-2 mt-3">
+        <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center text-center gap-2 mt-3">
             <a href="{{ route('due-bill-payments.index') }}" class="back-button" style="margin-top:0;">
                 <i class="fas fa-arrow-left"></i> Back to Payments
             </a>

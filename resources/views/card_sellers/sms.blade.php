@@ -54,6 +54,7 @@
         padding: 16px 18px; cursor: pointer; transition: all .2s; background: #fff;
         display: flex; align-items: center; gap: 14px;
     }
+    @media (max-width: 767.98px) { .cs-mode { flex-direction: column; } }
     .cs-mode-card:hover { border-color: rgba(229, 38, 123,.4); }
     .cs-mode-card.active { border-color: var(--cs-primary); background: rgba(229, 38, 123,.05); box-shadow: 0 0 0 3px rgba(229, 38, 123,.12); }
     .cs-mode-radio { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #c3cbe2; flex-shrink: 0; position: relative; transition: border-color .2s; }

@@ -26,7 +26,7 @@
     .package-search { position: relative; flex: 1 1 260px; }
     .package-search input { width: 100%; border: 1px solid #dbe3ef; border-radius: 9px; padding: .58rem 2.2rem .58rem 2.25rem; font-size: .84rem; background: #fbfcfe; }
     .package-search input:focus { outline: 0; border-color: #F0478F; box-shadow: 0 0 0 3px rgba(229, 38, 123,.12); background: #fff; }
-    .package-search i { position: absolute; left: .75rem; top: 50%; transform: translateY(-50%); color: #94a3b8; width: 16px; height: 16px; }
+    .package-search > i, .package-search > svg { position: absolute; left: .75rem; top: 50%; transform: translateY(-50%); color: #94a3b8; width: 16px; height: 16px; }
     .package-search-clear { position: absolute; right: .55rem; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: #94a3b8; padding: .2rem; display: none; }
     .package-search-clear.visible { display: inline-flex; }
     .packages-result-count { color: #94a3b8; font-size: .75rem; white-space: nowrap; }

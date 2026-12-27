@@ -145,6 +145,8 @@
 
     /* ─── Tables ─────────────────────────────────────────── */
     .cp-table-wrap { border:1px solid var(--cp-border); border-radius:12px; overflow:hidden; }
+    /* on a tablet the row buttons do not fit: let the list slide instead of cutting them off */
+    @media (min-width: 768px) and (max-width: 1199.98px) { .cp-table-wrap { overflow-x:auto; } .cp-table td, .cp-table thead th { padding-left:8px; padding-right:8px; } }
     .cp-table { width:100%; border-collapse:collapse; font-size:.86rem; }
     .cp-table thead th {
         background:#f8fafc; color:var(--cp-muted); font-size:.7rem; font-weight:800; letter-spacing:.05em; text-transform:uppercase;

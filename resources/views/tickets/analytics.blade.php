@@ -51,6 +51,8 @@
     border-radius: 12px; padding: 1.2rem 1rem; position: relative; overflow: hidden;
     transition: transform .2s, box-shadow .2s;
 }
+/* the layout's .kpi-card is a flex row (icon beside text); these tiles stack their lines */
+.analytics-wrap .kpi-card { display: block; }
 .kpi-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(15, 27, 61, .16); }
 .kpi-card::before {
     content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
@@ -160,7 +162,7 @@
 /* ── Responsive ────────────────────────────────────── */
 @media(max-width:768px) {
     .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-    .slicer-row { flex-direction: column; }
+    .slicer-row { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
 }
 </style>
 @endsection

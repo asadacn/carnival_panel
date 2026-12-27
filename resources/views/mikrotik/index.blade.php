@@ -466,6 +466,9 @@
     .mk-pill i.fa-circle { font-size:.55rem; }
     .mk-pill-ok { background:rgba(16,185,129,.12); color:#047857; }
     .mk-pill-bad { background:rgba(239,68,68,.12); color:#b91c1c; }
+    .cv-band .mk-pill-ok { background:rgba(16,185,129,.22); color:#A7F3D0; }
+    .cv-band .mk-pill-bad { background:rgba(239,68,68,.28); color:#FECACA; }
+    .cv-band .mk-pill-wait { background:rgba(255,255,255,.14); color:#E2E8F0; }
     .mk-pill-wait { background:rgba(100,116,139,.12); color:#475569; }
     .mk-kpi { background:#fff; border-radius:1rem; padding:1rem 1.2rem; box-shadow:0 1px 3px rgba(15,23,42,.06); display:flex; flex-direction:column; border-left:4px solid #E5267B; }
     .mk-kpi-red { border-left-color:#ef4444; }

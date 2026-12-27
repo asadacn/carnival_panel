@@ -154,6 +154,10 @@
                     <a class="dropdown-item has-icon" href="{{ route('profile.show') }}#password">
                         <i class="fa fa-lock text-muted"></i> {{ __('messages.change_password') }}
                     </a>
+                    {{-- hidden until the browser can install (public/pwa/pwa.js) --}}
+                    <a class="dropdown-item has-icon" href="#" role="button" data-pwa-install hidden>
+                        <i class="fas fa-download text-muted"></i> {{ __('messages.install_app') }}
+                    </a>
                     <div class="dropdown-divider my-2"></div>
                     <a href="{{ url('logout') }}"
                         class="dropdown-item has-icon text-danger fw-medium"

@@ -5,7 +5,8 @@
     <meta name="csrf-token" content="{{ csrf_token() }}"/>
     <title>@yield('title') | {{ isp_name(config('app.name')) }}</title>
     <link rel="shortcut icon" href="{{ isp_favicon() }}" type="image/x-icon">
-    <meta content='width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no' name='viewport'>
+    <meta content='width=device-width, initial-scale=1' name='viewport'>
+    @include('pwa.head')
     <!-- Bootstrap 5.1.3 -->
     {{-- <link href="{{ asset('assets/css/bootstrap.min.css') }}" rel="stylesheet" type="text/css"/> --}}
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
@@ -741,6 +742,8 @@
 
         @include('layouts.brand_theme')
     </style>
+    {{-- phone layout, only applied below 768px --}}
+    <link rel="stylesheet" href="{{ asset('css/mobile.css') }}?v={{ \App\Support\AssetVersion::current() }}" media="(max-width: 767.98px)">
 
 </head>
 <body>
@@ -776,6 +779,8 @@
     </div>
 </div>
 
+@include('layouts.mobile_nav')
+
 {{-- Profile editing lives on its own page now (/profile); the old modals posted to nowhere. --}}
 
 </body>
@@ -796,6 +801,7 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
 <script type="text/javascript" charset="utf8" src="https://cdn.datatables.net/1.11.3/js/dataTables.bootstrap5.min.js"></script>
 @include('layouts.table_loader_scripts')
+<script src="{{ asset('js/mobile-tables.js') }}?v={{ \App\Support\AssetVersion::current() }}"></script>
 @yield('page_js')
 @yield('scripts')
 @stack('scripts')

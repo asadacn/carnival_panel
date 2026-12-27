@@ -53,6 +53,9 @@ Route::get('/', function () {
 });
 
 
+// Service worker of the installable panel (PWA). A static script for everyone: no session, no cookies.
+Route::get('/sw.js', App\Http\Controllers\ServiceWorkerController::class)->name('pwa.sw')->withoutMiddleware('web');
+
 Auth::routes(['register' => false]);
 
 // role.access checks every route below against config/roles.php

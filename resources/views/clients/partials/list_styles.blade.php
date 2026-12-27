@@ -696,10 +696,10 @@
     .cl-table-card.is-cards td.c-note .cl-none { display: none; }
     .cl-table-card.is-cards td.c-actions { grid-area: actions; text-align: left; margin-top: 4px; }
     .cl-table-card.is-cards .cl-actions { display: flex; width: 100%; }
-    .cl-table-card.is-cards .cl-actions .cl-btn { flex: 1 1 auto; justify-content: center; padding: 10px 8px; font-size: .86rem; }
-    .cl-table-card.is-cards .cl-actions .cl-btn-more { flex: 0 0 52px; }
+    .cl-table-card.is-cards .cl-actions .cl-btn { flex: 1 1 auto; justify-content: center; padding: 10px 6px !important; min-width: 0; font-size: .86rem; }
+    .cl-table-card.is-cards .cl-actions .cl-btn-more { flex: 0 0 42px; }
     .cl-table-card.is-cards .cl-actions .cl-btn-note,
-    .cl-table-card.is-cards .cl-actions .cl-btn-wa { flex: 0 0 58px; }
+    .cl-table-card.is-cards .cl-actions .cl-btn-wa { flex: 0 0 46px; }
     .cl-table-card.is-cards .cl-actions .cl-btn-edit { display: inline-flex; border-radius: 0 !important; }
     .cl-table-card.is-cards .cl-actions .cl-btn-edit .cl-btn-text,
     .cl-table-card.is-cards .cl-actions .cl-btn-pay .cl-btn-text { display: inline; }

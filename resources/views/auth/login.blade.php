@@ -12,6 +12,7 @@
     <title>Login | Carnival Easy Panel</title>
     <meta name="robots" content="noindex">
     <link rel="icon" href="{{ asset('favicon.ico') }}">
+    @include('pwa.head')
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -137,6 +138,8 @@
 
         .help{font-size:13.5px;color:var(--muted);text-align:center}
         .help b{color:var(--ink);font-variant-numeric:tabular-nums}
+        .install{justify-self:center;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:0;border-radius:10px;background:transparent;color:var(--sky);font-family:inherit;font-weight:600;font-size:14px;cursor:pointer}
+        .install:hover{background:var(--bg)}
         .side-foot{font-size:12.5px;color:#9AA2BD;text-align:center}
 
         /* language */
@@ -266,6 +269,12 @@
                     <span class="l-en">No account or locked out? Ask the office admin.</span>
                     <span class="l-bn">অ্যাকাউন্ট নেই বা লগইন হচ্ছে না? অফিসের অ্যাডমিনকে জানান।</span>
                 </p>
+
+                {{-- hidden until the browser can install (public/pwa/pwa.js) --}}
+                <button type="button" class="install" data-pwa-install hidden>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+                    {{ $t('Install app', 'অ্যাপ ইনস্টল করুন') }}
+                </button>
             </form>
         </div>
 
