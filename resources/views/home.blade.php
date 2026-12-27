@@ -33,6 +33,9 @@
 @endphp
 
 <section class="section cv-dash">
+    @if (Gate::allows('users.manage') && app(\App\Services\DatabaseBackups::class)->late())
+        <a href="{{ route('db-backups.index') }}" class="d-block text-decoration-none mb-3" style="background:#FFF4E5;color:#8A4A00;border:1px solid #FFD9A8;border-radius:14px;padding:12px 16px;font-weight:600"><i class="fas fa-database me-2"></i>No good database backup in the last two days. Open Database backup.</a>
+    @endif
 
     {{-- ── HERO ─────────────────────────────────────────────────────────── --}}
     <div class="cv-hero">

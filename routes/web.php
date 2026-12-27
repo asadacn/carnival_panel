@@ -300,6 +300,20 @@ Route::post('settings/expiry-alerts', [App\Http\Controllers\ExpiryAlertControlle
 Route::post('settings/expiry-alerts/test', [App\Http\Controllers\ExpiryAlertController::class, 'test'])->name('expiry-alerts.test');
 Route::post('settings/expiry-alerts/run', [App\Http\Controllers\ExpiryAlertController::class, 'run'])->name('expiry-alerts.run');
 
+// Profit and loss: asks for the password again, like the commission box on the dashboard
+Route::get('reports/profit', [App\Http\Controllers\ProfitReportController::class, 'index'])->middleware('password.confirm')->name('reports.profit');
+
+// Cash closing (Office): count the cash box against the cash entries of the day
+Route::get('cash-closing', [App\Http\Controllers\CashClosingController::class, 'index'])->name('cash-closing.index');
+Route::post('cash-closing', [App\Http\Controllers\CashClosingController::class, 'store'])->name('cash-closing.store');
+Route::post('cash-closing/start', [App\Http\Controllers\CashClosingController::class, 'start'])->name('cash-closing.start');
+Route::delete('cash-closing/{closing}', [App\Http\Controllers\CashClosingController::class, 'destroy'])->whereNumber('closing')->name('cash-closing.destroy');
+
+// Database backup (Settings): list, make one now, download. Admins only, see config/roles.php
+Route::get('settings/database-backup', [App\Http\Controllers\DatabaseBackupController::class, 'index'])->name('db-backups.index');
+Route::post('settings/database-backup', [App\Http\Controllers\DatabaseBackupController::class, 'store'])->name('db-backups.store');
+Route::get('settings/database-backup/{name}', [App\Http\Controllers\DatabaseBackupController::class, 'download'])->where('name', 'backup-[0-9_-]+\.sql\.gz')->name('db-backups.download');
+
 // ISP Settings Management
 Route::get('isp-settings', [App\Http\Controllers\IspSettingController::class, 'index'])->name('isp-settings.index');
 Route::post('isp-settings', [App\Http\Controllers\IspSettingController::class, 'store'])->name('isp-settings.store');

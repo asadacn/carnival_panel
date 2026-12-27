@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\Cache;
  * Hotspot checks: client SMS (expiring / internet off) and owner alerts (router, line, backup,
  * new device, nightly summary). Safe to run often: every message goes out once.
  * Started in the background by the panel; Windows Task Scheduler can run it every 5 minutes too.
- * Runs ONLY the hotspot checks, never the whole Laravel schedule.
+ * Runs ONLY the hotspot checks (and, from the Windows task, that PC's daily database copy), never the
+ * whole Laravel schedule.
  */
 class HotspotTickCommand extends Command
 {
@@ -38,6 +39,11 @@ class HotspotTickCommand extends Command
         } finally {
             $lock->release();
             Cache::forget('hotspot_tick_starting');
+        }
+
+        // The Windows task on the office PC also keeps that PC's own copy of the database, once a day
+        if ($this->option('from') === 'task') {
+            $this->call('db:backup', ['--if-due' => true]);
         }
 
         return self::SUCCESS;

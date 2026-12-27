@@ -63,6 +63,7 @@ return [
         'billing.manage'    => ['label' => 'Make monthly bills, edit bills, bulk reminders', 'roles' => ['manager'], 'needs' => ['billing.collect']],
         'billing.void'      => ['label' => 'Delete bills and payments, void wallet entries', 'roles' => ['manager'], 'needs' => ['billing.collect'], 'sensitive' => true],
         'reports.view'      => ['label' => 'Billing, ticket, hotspot and expense reports', 'roles' => ['manager']],
+        'profit.view'       => ['label' => 'Profit and loss report (with the ISP commission)', 'roles' => [], 'sensitive' => true],
         'sms.send'          => ['label' => 'Send a single SMS, see SMS log',               'roles' => ['manager']],
         'sms.bulk'          => ['label' => 'Bulk SMS, voice campaigns, templates',         'roles' => ['manager'], 'needs' => ['sms.send'], 'sensitive' => true],
         'tickets.handle'    => ['label' => 'Open and handle tickets, technicians',         'roles' => ['manager', 'staff']],
@@ -72,6 +73,7 @@ return [
         'network.configure' => ['label' => 'Router API, sync token, backups',              'roles' => [], 'needs' => ['network.manage'], 'sensitive' => true],
         'expenses.add'      => ['label' => 'Record daily office expenses',                 'roles' => ['manager']],
         'expenses.manage'   => ['label' => 'Edit / delete expenses, expense report',       'roles' => ['manager'], 'needs' => ['expenses.add']],
+        'cash.close'        => ['label' => 'Daily cash closing: count the cash box', 'roles' => ['manager']],
         'setup.manage'      => ['label' => 'Packages, areas, collectors, card sellers, complaint types', 'roles' => ['manager']],
         'inventory.manage'  => ['label' => 'Inventory: add items, stock in, stock count', 'roles' => ['manager']],
         'hr.manage'         => ['label' => 'Employees, salary sheet, advances',            'roles' => ['manager'], 'sensitive' => true],
@@ -82,13 +84,13 @@ return [
 
     /* How the Roles & permissions page groups them: [label, icon, permissions]. */
     'groups' => [
-        ['label' => 'Dashboard & reports', 'icon' => 'fa-chart-line', 'permissions' => ['dashboard.view', 'reports.view']],
+        ['label' => 'Dashboard & reports', 'icon' => 'fa-chart-line', 'permissions' => ['dashboard.view', 'reports.view', 'profit.view']],
         ['label' => 'Clients', 'icon' => 'fa-users', 'permissions' => ['clients.view', 'clients.manage', 'clients.delete', 'data.transfer']],
         ['label' => 'Billing', 'icon' => 'fa-hand-holding-usd', 'permissions' => ['billing.collect', 'billing.manage', 'billing.void']],
         ['label' => 'Tickets', 'icon' => 'fa-ticket-alt', 'permissions' => ['tickets.handle', 'tickets.own']],
         ['label' => 'SMS', 'icon' => 'fa-comments', 'permissions' => ['sms.send', 'sms.bulk']],
         ['label' => 'Hotspot & network', 'icon' => 'fa-wifi', 'permissions' => ['hotspot.use', 'network.manage', 'network.configure']],
-        ['label' => 'Office & money', 'icon' => 'fa-wallet', 'permissions' => ['expenses.add', 'expenses.manage', 'hr.manage', 'inventory.manage', 'investments.manage']],
+        ['label' => 'Office & money', 'icon' => 'fa-wallet', 'permissions' => ['cash.close', 'expenses.add', 'expenses.manage', 'hr.manage', 'inventory.manage', 'investments.manage']],
         ['label' => 'Setup', 'icon' => 'fa-sliders-h', 'permissions' => ['setup.manage', 'settings.manage', 'users.manage']],
     ],
 
@@ -99,6 +101,8 @@ return [
     'routes' => [
         // users
         'users.*' => 'users.manage',
+        // a backup file holds everything, passwords too: tied to the one permission only admins can have
+        'db-backups.*' => 'users.manage',
 
         // clients
         'clients.destroy'                  => 'clients.delete',
@@ -144,6 +148,7 @@ return [
         'client-wallet.void'               => 'billing.void',
         'client-wallet.*'                  => 'billing.collect',
         'reminder-tone.*'                  => 'billing.manage',
+        'reports.profit'                   => 'profit.view',
         'reports.churn'                    => 'reports.view',
 
         // sms
@@ -194,6 +199,7 @@ return [
         'office-expenses.receipt'          => 'expenses.add',
         'office-expenses.report'           => 'reports.view',
         'office-expenses.*'                => 'expenses.manage',
+        'cash-closing.*'                   => 'cash.close',
         'investments.*'                    => 'investments.manage',
         'packages.*'                       => 'setup.manage',
         'areas.*'                          => 'setup.manage',

@@ -151,6 +151,13 @@ class ScheduledTaskController extends Controller
                 'icon'  => 'fa-magic', 'tone' => 'brand',
                 'needs' => ['Telegram bot token and chat ID (.env TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID)', 'AI key (.env GEMINI_API_KEY) for the written summary'],
             ],
+            'db:backup' => [
+                'title' => 'Database backup',
+                'title_bn' => 'ডাটাবেজ ব্যাকআপ',
+                'what'  => 'Saves a copy of the whole database on this machine. Files and the last result are in Settings → Database backup. A failure goes to Telegram.',
+                'icon'  => 'fa-database', 'tone' => 'navy',
+                'needs' => [],
+            ],
             'mikrotik:backup' => [
                 'title' => 'Router backup',
                 'title_bn' => 'রাউটার ব্যাকআপ',
@@ -181,6 +188,9 @@ class ScheduledTaskController extends Controller
                     [$tg ? 'Telegram is set' : 'Telegram bot token or chat ID missing', $tg ? 'ok' : 'bad'],
                     [$ai ? 'AI key is set: the summary is written by AI' : 'No AI key: plain numbers are sent', $ai ? 'ok' : 'warn'],
                 ];
+            case 'db:backup':
+                $late = app(\App\Services\DatabaseBackups::class)->late();
+                return [[$late ? 'No good backup in the last two days' : 'A recent backup exists', $late ? 'bad' : 'ok']];
             case 'mikrotik:backup':
                 $lastOk = IspSetting::get('mikrotik_backup_last_ok');
                 $err = IspSetting::get('mikrotik_backup_last_error');

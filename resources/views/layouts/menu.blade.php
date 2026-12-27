@@ -230,7 +230,7 @@
         @endcan
 
         {{-- Office & accounts --}}
-        @if (Gate::any(['inventory.manage', 'expenses.add', 'investments.manage', 'hr.manage']))
+        @if (Gate::any(['inventory.manage', 'expenses.add', 'cash.close', 'profit.view', 'investments.manage', 'hr.manage']))
         <li class="menu-header">@lang('menu.section_office')</li>
         @endif
 
@@ -243,6 +243,18 @@
         @can('expenses.add')
         <li class="menu-item-featured {{ Request::is('office-expenses*') ? 'active' : '' }}">
             <a href="{{ route('office-expenses.index') }}"><i class="fa fa-wallet"></i><span>@lang('menu.daily_expenses')</span></a>
+        </li>
+        @endcan
+
+        @can('profit.view')
+        <li class="menu-item-featured {{ Request::is('reports/profit*') ? 'active' : '' }}">
+            <a href="{{ route('reports.profit') }}"><i class="fa fa-balance-scale"></i><span>@lang('menu.profit_loss')</span></a>
+        </li>
+        @endcan
+
+        @can('cash.close')
+        <li class="menu-item-featured {{ Request::is('cash-closing*') ? 'active' : '' }}">
+            <a href="{{ route('cash-closing.index') }}"><i class="fa fa-cash-register"></i><span>@lang('menu.cash_closing')</span></a>
         </li>
         @endcan
 
@@ -282,6 +294,9 @@
         @can('users.manage')
         <li class="menu-item-featured {{ Request::is('users*') ? 'active' : '' }}">
             <a href="{{ route('users.index') }}"><i class="fa fa-user-shield"></i><span>@lang('menu.users_roles')</span></a>
+        </li>
+        <li class="menu-item-featured {{ Request::is('settings/database-backup*') ? 'active' : '' }}">
+            <a href="{{ route('db-backups.index') }}"><i class="fa fa-database"></i><span>@lang('menu.db_backup')</span></a>
         </li>
         @endcan
 
