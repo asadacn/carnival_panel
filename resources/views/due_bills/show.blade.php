@@ -442,11 +442,11 @@
                             <span class="bill-info-value">@if($bill->client)<a href="{{ route('due-bills.index', ['status' => 'all', 'client_id' => $bill->client_id]) }}">{{ $bill->client->name }}</a> <small class="text-muted">({{ $bill->client->username }})</small>@else - @endif</span>
                         </div>
                     </div>
-                    @if($bill->client && !in_array(strtoupper(trim((string) $bill->client->address)), ['', '-', 'N/A', 'NA'], true))
+                    @if($address = \App\Services\DueBillListQuery::address(optional($bill->client)->address))
                     <div>
                         <div class="bill-info-item" style="gap:1rem;">
                             <span class="bill-info-label">Address:</span>
-                            <span class="bill-info-value text-end" style="min-width:0; overflow-wrap:anywhere;">{{ $bill->client->address }}</span>
+                            <span class="bill-info-value text-end" style="min-width:0; overflow-wrap:anywhere;">{{ $address }}</span>
                         </div>
                     </div>
                     @endif
@@ -550,7 +550,7 @@
                             <tbody>
                                 @foreach($bill->payments as $payment)
                                 <tr>
-                                    <td>{{ $payment->payment_date->format('d-m-Y') }}</td>
+                                    <td>{{ $payment->payment_date->format('d-m-Y') }}@if($payment->counted_elsewhere)<small class="d-block text-muted">Counted on {{ $payment->counted_elsewhere->format('d M Y') }}</small>@endif</td>
                                     <td><strong>৳ {{ number_format($payment->amount, 2) }}</strong></td>
                                     <td>
                                         <span class="payment-badge {{ strtolower($payment->payment_method) }}">

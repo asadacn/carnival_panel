@@ -89,7 +89,7 @@ class BusinessSnapshot
         $byMethod = [];
         $byIsp = [];
         if (Schema::hasTable('due_bill_payments')) {
-            $payments = DB::table('due_bill_payments')->whereBetween('payment_date', [$start->toDateString(), $end->toDateString()]);
+            $payments = DB::table('due_bill_payments')->whereBetween(DB::raw(\App\Models\DueBillPayment::countedOnSql()), [$start->toDateString(), $end->toDateString()]);
             $collected = (float) (clone $payments)->sum('amount');
             $byMethod = (clone $payments)->selectRaw("COALESCE(NULLIF(payment_method, ''), 'other') AS m, SUM(amount) AS t")
                 ->groupBy('m')->pluck('t', 'm')->map(fn ($t) => round((float) $t))->all();

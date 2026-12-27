@@ -36,10 +36,7 @@ class DueBillPaymentController extends Controller
 
             // Filter by date range if provided
             if ($request->filled('from_date') && $request->filled('to_date')) {
-                $query->whereBetween('payment_date', [
-                    $request->from_date,
-                    $request->to_date
-                ]);
+                $query->countedBetween($request->from_date, $request->to_date);
             }
 
             return DataTables::of($query)
@@ -56,6 +53,10 @@ class DueBillPaymentController extends Controller
                 ->addColumn('payment_date_formatted', function ($row) {
                     return $row->payment_date ? $row->payment_date->format('M d, Y') : '-';
                 })
+                ->addColumn('counted_elsewhere', function ($row) {
+                    return $row->counted_elsewhere ? $row->counted_elsewhere->format('M d, Y') : null;
+                })
+                ->orderColumn('payment_date', DueBillPayment::countedOnSql() . ' $1, id $1')
                 ->addColumn('method_badge', function ($row) {
                     $colors = [
                         'cash' => 'success',
@@ -115,17 +116,18 @@ class DueBillPaymentController extends Controller
                 return DueBillPayment::whereIn('payment_method', DueBillPayment::CASH_METHODS);
             };
 
+            $monthStart = now()->startOfMonth()->toDateString();
+            $monthEnd = now()->endOfMonth()->toDateString();
+
             return [
                 'totalCollected' => $cash()->sum('amount'),
-                'monthCollections' => $cash()->whereMonth('payment_date', now()->month)
-                    ->whereYear('payment_date', now()->year)
+                'monthCollections' => $cash()->countedBetween($monthStart, $monthEnd)
                     ->sum('amount'),
-                'todayCollections' => $cash()->whereDate('payment_date', today())->sum('amount'),
+                'todayCollections' => $cash()->countedBetween(today()->toDateString(), today()->toDateString())->sum('amount'),
                 'totalPayments' => DueBillPayment::count(),
                 'averagePayment' => $cash()->avg('amount'),
                 'walletSettledMonth' => DueBillPayment::whereIn('payment_method', DueBillPayment::WALLET_METHODS)
-                    ->whereMonth('payment_date', now()->month)
-                    ->whereYear('payment_date', now()->year)
+                    ->countedBetween($monthStart, $monthEnd)
                     ->sum('amount'),
             ];
         });
@@ -371,13 +373,7 @@ class DueBillPaymentController extends Controller
         ]);
 
         $tracksReceiver = DueBillPayment::tracksReceiver();
-        $inRange = DueBillPayment::query()
-            ->when($request->filled('from_date'), function ($q) use ($request) {
-                $q->where('payment_date', '>=', $request->from_date);
-            })
-            ->when($request->filled('to_date'), function ($q) use ($request) {
-                $q->where('payment_date', '<=', $request->to_date);
-            });
+        $inRange = DueBillPayment::query()->countedBetween($request->from_date, $request->to_date);
 
         // Money handed to a person, so not the bills settled from advance / deposit. Always lists everyone
         // in the date range, whoever the rest of the page is filtered to.
@@ -404,7 +400,7 @@ class DueBillPaymentController extends Controller
         $totalAmount = $byMethod->sum();
 
         $payments = $query->with(['client', 'dueBill', 'receiver:id,name'])
-            ->orderByDesc('payment_date')->orderByDesc('id')
+            ->orderByRaw(DueBillPayment::countedOnSql() . ' DESC')->orderByDesc('id')
             ->paginate(50)->withQueryString();
 
         return view('due_bill_payments.report', compact(

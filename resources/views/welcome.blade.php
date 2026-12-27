@@ -264,7 +264,7 @@
             </div>
             @if (Route::has('login'))
                 @auth
-                    <a class="btn btn-navy" href="{{ route('dashboard') }}">{{ $t('Dashboard', 'ড্যাশবোর্ড') }}</a>
+                    <a class="btn btn-navy" href="{{ route('dashboard') }}">@can('dashboard.view'){{ $t('Dashboard', 'ড্যাশবোর্ড') }}@else{{ $t('Open panel', 'প্যানেল খুলুন') }}@endcan</a>
                 @else
                     <a class="btn btn-navy" href="{{ route('login') }}">{{ $t('Login', 'লগইন') }}</a>
                 @endauth

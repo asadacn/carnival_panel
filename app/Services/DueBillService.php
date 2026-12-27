@@ -240,11 +240,15 @@ class DueBillService
 
             $advance = null;
             if ($excess > 0) {
+                // the wallet ledger has one date, so there the written date goes into the note
+                $paidOn = $data['payment_date'] ?? null;
+                $entryDay = DueBillPayment::countsOnEntryDay();
+                $written = $entryDay && $paidOn && !now()->isSameDay($paidOn) ? ' (dated ' . \Carbon\Carbon::parse($paidOn)->format('d M Y') . ')' : '';
                 $advance = $this->wallet->receive(Client::findOrFail($bill->client_id), 'advance', $excess, [
                     'payment_method' => $method,
                     'transaction_id' => $data['transaction_id'] ?? null,
-                    'txn_date'       => $data['payment_date'] ?? null,
-                    'note'           => 'Extra received with payment of ' . $bill->month_year . ' bill',
+                    'txn_date'       => $entryDay ? null : $paidOn,
+                    'note'           => 'Extra received with payment of ' . $bill->month_year . ' bill' . $written,
                 ]);
                 $bill->refresh();
             }

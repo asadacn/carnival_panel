@@ -40,6 +40,13 @@ class CheckRolePermission
                 return response()->json(['success' => false, 'message' => $message], 403);
             }
 
+            // sign-in and the installed app open the dashboard for everyone: take them to their own page
+            if ($request->routeIs('dashboard')) {
+                $request->session()->reflash();
+
+                return redirect()->route(Roles::homeRoute($user));
+            }
+
             abort(403, $message);
         }
 

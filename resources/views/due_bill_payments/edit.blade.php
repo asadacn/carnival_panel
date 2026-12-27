@@ -134,7 +134,10 @@
 
             <div class="form-group">
                 <label for="payment_date">Payment Date <span style="color: #ef4444;">*</span></label>
-                <input type="date" name="payment_date" id="payment_date" class="form-control @error('payment_date') is-invalid @enderror" value="{{ $payment->payment_date }}" required>
+                <input type="date" name="payment_date" id="payment_date" class="form-control @error('payment_date') is-invalid @enderror" value="{{ optional($payment->payment_date)->format('Y-m-d') }}" required>
+                @if(\App\Models\DueBillPayment::countsOnEntryDay())
+                    <small class="text-muted d-block mt-1">Changes only the date written on the payment. The day it is counted in the collection stays the same.</small>
+                @endif
                 @error('payment_date')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror

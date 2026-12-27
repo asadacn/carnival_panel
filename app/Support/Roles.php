@@ -104,6 +104,24 @@ class Roles
         return null;
     }
 
+    /** Name of the first page for a user: the dashboard, or the page their work is on. */
+    public static function homeRoute($user): string
+    {
+        $pages = [
+            'dashboard.view'  => 'dashboard',
+            'billing.collect' => 'due-bills.index',
+            'clients.view'    => 'clients.index',
+            'tickets.own'     => 'tech.tickets',
+        ];
+        foreach ($pages as $permission => $route) {
+            if (static::allows($user, $permission)) {
+                return $route;
+            }
+        }
+
+        return 'profile.show';
+    }
+
     /** permission key => [role => bool], for the roles matrix. */
     public static function matrix(): array
     {

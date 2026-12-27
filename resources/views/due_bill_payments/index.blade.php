@@ -233,7 +233,7 @@
                 { data: 'bill_month', name: 'bill_month', searchable: false },
                 { data: 'amount_formatted', name: 'amount', render: function(data) { return `<span class="amount">৳ ${data}</span>`; } },
                 { data: 'payment_date_formatted', name: 'payment_date', render: function(data, type, row) {
-                    return `<div class="timestamp-cell">${data}</div>`;
+                    return `<div class="timestamp-cell">${data}${row.counted_elsewhere ? `<small class="d-block text-muted">Counted on ${row.counted_elsewhere}</small>` : ''}</div>`;
                 }},
                 { data: 'method_badge', name: 'payment_method', orderable: false, searchable: false },
                 { data: 'received_by_name', name: 'received_by_name', orderable: false, searchable: false },

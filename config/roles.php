@@ -51,6 +51,7 @@ return [
      | Permission => [label, which roles hold it]. Admin always holds everything.
      */
     'permissions' => [
+        'dashboard.view'    => ['label' => 'Dashboard (business numbers, commission, Ask AI)', 'roles' => []],
         'clients.view'      => ['label' => 'See clients and their bills',                'roles' => ['manager', 'staff']],
         'clients.manage'    => ['label' => 'Add and edit clients, close / reopen',        'roles' => ['manager', 'staff']],
         'clients.delete'    => ['label' => 'Delete clients and comments, erase data',     'roles' => []],
@@ -144,10 +145,10 @@ return [
         'sMSTEMPALTES.*'                   => 'sms.bulk',
         'sms.test'                         => 'sms.bulk',
 
-        // dashboard commission unlock (revenue numbers)
-        'dashboard.commission'             => 'reports.view',
-        // dashboard "Ask AI": business numbers, so the same people who see the reports
-        'dashboard.ask'                    => 'reports.view',
+        // dashboard with its commission unlock and "Ask AI": admin only. Others who open /dashboard (after
+        // sign-in, from the installed app) are sent to their own first page, see Roles::homeRoute().
+        'dashboard'                        => 'dashboard.view',
+        'dashboard.*'                      => 'dashboard.view',
 
         // tickets
         'tickets.analytics'                => 'reports.view',
@@ -198,7 +199,6 @@ return [
      | deliberate "open to all" from a route nobody thought about.
      */
     'open_routes' => [
-        'dashboard',
         'locale.switch',
         'logout',
         'password.confirm',

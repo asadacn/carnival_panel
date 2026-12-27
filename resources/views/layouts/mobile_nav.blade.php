@@ -2,9 +2,11 @@
      Technicians have a single page, so they get no bar. --}}
 @if(auth()->check() && !auth()->user()->isTechnician())
 <nav class="m-nav d-md-none" aria-label="{{ __('messages.quick_actions') }}">
+    @can('dashboard.view')
     <a href="{{ route('dashboard') }}" class="{{ request()->is('dashboard', 'home*') ? 'is-active' : '' }}">
         <i class="fas fa-home" aria-hidden="true"></i><span>{{ __('messages.nav_home') }}</span>
     </a>
+    @endcan
     @can('clients.view')
     <a href="{{ route('clients.index') }}" class="{{ request()->is('clients', 'clients/*') ? 'is-active' : '' }}">
         <i class="fas fa-users" aria-hidden="true"></i><span>{{ __('messages.nav_clients') }}</span>

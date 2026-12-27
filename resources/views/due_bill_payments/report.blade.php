@@ -239,7 +239,7 @@
                     <tbody>
                         @forelse($payments as $p)
                             <tr>
-                                <td class="text-nowrap">{{ optional($p->payment_date)->format('d M Y') }}</td>
+                                <td class="text-nowrap">{{ optional($p->payment_date)->format('d M Y') }}@if($p->counted_elsewhere)<small class="d-block text-muted">Counted on {{ $p->counted_elsewhere->format('d M Y') }}</small>@endif</td>
                                 <td>{{ $p->client->name ?? 'Deleted client' }}<div class="small text-muted">{{ $p->client->username ?? '' }}</div></td>
                                 <td class="text-nowrap">{{ $p->dueBill->month_year ?? '—' }}</td>
                                 <td>{{ $p->method_label }}@if($p->transaction_id)<div class="small text-muted">{{ $p->transaction_id }}</div>@endif</td>

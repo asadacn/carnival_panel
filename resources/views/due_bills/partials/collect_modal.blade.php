@@ -102,6 +102,9 @@
                         <div>
                             <label class="dbc-label" for="dbcDate">Date</label>
                             <input type="date" class="form-control" id="dbcDate" name="payment_date" required>
+                            @if(\App\Models\DueBillPayment::countsOnEntryDay())
+                                <small class="text-muted d-block mt-1">Saved on the payment. The money is counted in today's collection.</small>
+                            @endif
                         </div>
                     </div>
 

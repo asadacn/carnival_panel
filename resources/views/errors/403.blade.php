@@ -34,7 +34,7 @@
         <p class="bn">এই পেজটি আপনার রোলের জন্য খোলা নেই। দরকার হলে অ্যাডমিনকে জানান।</p>
         <div class="row">
             @auth
-                <a class="pri" href="{{ route('dashboard') }}">Go to dashboard</a>
+                <a class="pri" href="{{ route(\App\Support\Roles::homeRoute(auth()->user())) }}">@can('dashboard.view') Go to dashboard @else Go to my page @endcan</a>
             @else
                 <a class="pri" href="{{ route('login') }}">Sign in</a>
             @endauth

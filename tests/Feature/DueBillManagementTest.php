@@ -95,6 +95,11 @@ class DueBillManagementTest extends LocalDatabaseTestCase
 
         $this->get('/due-bills/' . $bill->id)->assertOk()->assertSee('Address:')->assertSee($address);
         $this->get('/due-bills/' . $bare->id)->assertOk()->assertDontSee('Address:');
+
+        // printed report: under the name, and placeholders are left out
+        $this->bill($this->client(['address' => 'n/a']), 10, 800);
+        $print = $this->get('/due-bills/report/print?from=2026-10&to=2026-10')->assertOk()->assertSee($address);
+        $this->assertSame(1, substr_count($print->getContent(), '<div class="addr">'));
     }
 
     public function test_overdue_is_judged_by_the_due_date_and_cards_match_the_list(): void
@@ -452,6 +457,73 @@ class DueBillManagementTest extends LocalDatabaseTestCase
         $list = $this->getJson('/due-bill-payments?draw=1&start=0&length=10', $this->ajax())->assertOk()->json('data');
         $this->assertContains('Rahim Collector', array_column($list, 'received_by_name'));
         $this->get('/due-bill-payments/' . DueBillPayment::where('received_by', $rahim->id)->value('id'))->assertOk()->assertSee('Rahim Collector');
+    }
+
+    public function test_a_managers_payment_date_is_kept_but_the_money_counts_on_the_entry_day(): void
+    {
+        // today is 2026-11-09
+        $admin = auth()->user();
+        $manager = User::forceCreate(['name' => 'Mina Manager', 'email' => 'm' . uniqid() . '@example.test', 'password' => 'x', 'role' => 'manager', 'is_active' => true]);
+        $pay = ['payment_method' => 'cash', 'amount' => 500, 'send_sms' => 0];
+        $mine = $this->bill($this->client(), 10, 500);
+        $adminBill = $this->bill($this->client(), 10, 500);
+        $report = function (string $from, string $to) {
+            return (float) $this->get("/due-bill-payments/report?from_date={$from}&to_date={$to}")->assertOk()->viewData('totalAmount');
+        };
+
+        // manager writes 20 October (another counted_on sent by the browser is ignored)
+        $this->actingAs($manager)->postJson("/due-bills/{$mine->id}/collect", $pay + ['payment_date' => '2026-10-20', 'counted_on' => '2026-10-20'])->assertOk();
+        $p = DueBillPayment::where('due_bill_id', $mine->id)->firstOrFail();
+        $this->assertSame(['2026-10-20', '2026-11-09'], [$p->payment_date->toDateString(), $p->counted_on->toDateString()]);
+        $this->assertEquals(500, $report('2026-11-09', '2026-11-09'));
+        $this->assertEquals(0, $report('2026-10-01', '2026-10-31'));
+        $this->get('/due-bill-payments/report')->assertSee('20 Oct 2026')->assertSee('Counted on 09 Nov 2026');
+        $this->get('/due-bills')->assertOk()->assertSee("counted in today's collection", false);
+
+        // an admin's date is also the day it counts
+        $this->actingAs($admin)->postJson("/due-bills/{$adminBill->id}/collect", $pay + ['payment_date' => '2026-10-20'])->assertOk();
+        $this->assertEquals(500, $report('2026-10-01', '2026-10-31'));
+        $this->get('/due-bills')->assertOk()->assertDontSee("counted in today's collection", false);
+
+        // the other figures agree: bills page tiles, cash book, monthly numbers
+        $this->assertSame(['today' => 500.0, 'today_count' => 1, 'month' => 500.0], \App\Services\DueBillListQuery::collections());
+        $cash = $this->get('/due-bill-payments')->assertOk();
+        $this->assertEquals([500, 500], [$cash->viewData('todayCollections'), $cash->viewData('monthCollections')]);
+
+        // list filter
+        $this->app->forgetInstance('datatables.request');
+        $rows = $this->getJson('/due-bill-payments?draw=1&start=0&length=10&from_date=2026-11-09&to_date=2026-11-09'
+            . '&columns[0][data]=payment_date_formatted&columns[0][name]=payment_date&columns[0][orderable]=true&order[0][column]=0&order[0][dir]=desc', $this->ajax())->assertOk()->json('data');
+        $this->assertSame([$p->id], array_column($rows, 'id'));
+        $this->assertSame('Nov 09, 2026', $rows[0]['counted_elsewhere']);
+
+        // the manager edits dates: neither payment moves to another day
+        $edit = ['amount' => 500, 'payment_method' => 'cash'];
+        $q = DueBillPayment::where('due_bill_id', $adminBill->id)->firstOrFail();
+        $this->actingAs($manager);
+        $this->put("/due-bill-payments/{$p->id}", $edit + ['payment_date' => '2026-09-01'])->assertSessionHasNoErrors();
+        $this->put("/due-bill-payments/{$q->id}", $edit + ['payment_date' => '2026-11-09'])->assertSessionHasNoErrors();
+        $this->assertSame(['2026-09-01', '2026-11-09'], [$p->fresh()->payment_date->toDateString(), $p->fresh()->counted_on->toDateString()]);
+        $this->assertSame(['2026-11-09', '2026-10-20'], [$q->fresh()->payment_date->toDateString(), $q->fresh()->counted_on->toDateString()]);
+        $this->get("/due-bill-payments/{$p->id}/edit")->assertOk()->assertSee('value="2026-09-01"', false);
+
+        // an admin changing the date does move it
+        $this->actingAs($admin)->put("/due-bill-payments/{$p->id}", $edit + ['payment_date' => '2026-09-02'])->assertSessionHasNoErrors();
+        $this->assertSame('2026-09-02', $p->fresh()->counted_on->toDateString());
+        $this->assertNull($p->fresh()->counted_elsewhere);
+    }
+
+    public function test_extra_money_a_manager_backdates_is_advance_received_today(): void
+    {
+        $bill = $this->bill($this->client(), 10, 500);
+        $this->actingAs(User::forceCreate(['name' => 'Mina', 'email' => 'm' . uniqid() . '@example.test', 'password' => 'x', 'role' => 'manager', 'is_active' => true]))
+            ->postJson("/due-bills/{$bill->id}/collect", [
+                'amount' => 700, 'payment_method' => 'cash', 'payment_date' => '2026-10-20', 'keep_excess_as_advance' => 1, 'send_sms' => 0,
+            ])->assertOk();
+
+        $tx = DB::table('client_wallet_transactions')->where('client_id', $bill->client_id)->first();
+        $this->assertStringStartsWith('2026-11-09', $tx->txn_date);
+        $this->assertStringContainsString('dated 20 Oct 2026', $tx->note);
     }
 
     public function test_a_bill_paid_from_advance_says_so_and_counts_for_nobody(): void

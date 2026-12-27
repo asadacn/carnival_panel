@@ -22,6 +22,9 @@
         th { background: #f1f5f9; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
         td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
         tfoot td { font-weight: 800; border-top: 2px solid #0f172a; }
+        .bills th, .bills td { padding: 5px 4px; }
+        .bills th.client { width: 34%; } /* name and address: a wide column keeps the rows low */
+        .addr { font-size: 10.5px; color: #475569; overflow-wrap: anywhere; }
         .due { color: #b91c1c; font-weight: 700; }
         .note { background: #fffbeb; border: 1px solid #fde68a; padding: 8px 10px; border-radius: 8px; margin: 10px 0; }
         @media print {
@@ -81,9 +84,9 @@
     @if($truncated)
         <div class="note">Only the first {{ number_format($limit) }} bills are printed. Narrow the report, or use "Download Excel" for every bill.</div>
     @endif
-    <table>
+    <table class="bills">
         <thead>
-            <tr><th>#</th><th>Client</th><th>ID</th><th>Phone</th><th>Month</th><th>Due date</th><th class="n">Bill</th><th class="n">Paid</th><th class="n">Due</th><th>Status</th><th>Received by</th></tr>
+            <tr><th>#</th><th class="client">Client</th><th>ID</th><th>Phone</th><th>Month</th><th>Due date</th><th class="n">Bill</th><th class="n">Paid</th><th class="n">Due</th><th>Status</th><th>Received by</th></tr>
         </thead>
         <tbody>
             @foreach($bills as $i => $b)
@@ -94,7 +97,7 @@
                 @endphp
                 <tr>
                     <td>{{ $i + 1 }}</td>
-                    <td>{{ $b->client_name ?? 'Deleted client' }}</td>
+                    <td>{{ $b->client_name ?? 'Deleted client' }}@if($address = \App\Services\DueBillListQuery::address($b->client_address))<div class="addr">{{ $address }}</div>@endif</td>
                     <td>{{ $b->client_username }}</td>
                     <td>{{ $b->client_contact }}</td>
                     <td>{{ $b->month_year }}</td>

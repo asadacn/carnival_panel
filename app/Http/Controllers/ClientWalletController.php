@@ -206,12 +206,7 @@ class ClientWalletController extends Controller
     protected function cashBook(?string $from, ?string $to): array
     {
         $billCash = DueBillPayment::whereIn('payment_method', DueBillPayment::CASH_METHODS)
-            ->when($from, function ($q) use ($from) {
-                $q->whereDate('payment_date', '>=', $from);
-            })
-            ->when($to, function ($q) use ($to) {
-                $q->whereDate('payment_date', '<=', $to);
-            })
+            ->countedBetween($from, $to)
             ->sum('amount');
 
         $ledger = Tx::active()

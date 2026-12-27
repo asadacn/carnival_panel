@@ -326,6 +326,9 @@
                 <div class="form-group">
                     <label for="payment_date" class="form-label">Payment Date <span class="text-danger">*</span></label>
                     <input type="date" name="payment_date" id="payment_date" class="form-control @error('payment_date') is-invalid @enderror" value="{{ date('Y-m-d') }}" required>
+                    @if(\App\Models\DueBillPayment::countsOnEntryDay())
+                        <small class="text-muted d-block mt-1">Saved on the payment. The money is counted in today's collection.</small>
+                    @endif
                     @error('payment_date')
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror

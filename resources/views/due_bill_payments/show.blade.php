@@ -188,7 +188,7 @@
 
             <div class="payment-info-item">
                 <span class="payment-info-label"><i class="fas fa-calendar"></i> Payment Date</span>
-                <span class="payment-info-value">{{ $payment->payment_date->format('d-m-Y') }}</span>
+                <span class="payment-info-value">{{ $payment->payment_date->format('d-m-Y') }}@if($payment->counted_elsewhere)<small class="d-block text-muted">Counted on {{ $payment->counted_elsewhere->format('d M Y') }}</small>@endif</span>
             </div>
 
             <div class="payment-info-item">

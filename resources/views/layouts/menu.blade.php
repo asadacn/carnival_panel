@@ -89,13 +89,14 @@
                 <i class="fas fa-clipboard-list"></i><span>@lang('menu.my_tickets')</span>
             </a>
         </li>
-        @else
+        @endif
+        @can('dashboard.view')
         <li class="side-menus menu-item-featured {{ Request::is('home*', 'dashboard') ? 'active' : '' }}">
             <a class="nav-link" href="{{route('dashboard')}}">
                 <i class="fas fa-chart-line"></i><span>@lang('menu.dashboard')</span>
             </a>
         </li>
-        @endif
+        @endcan
 
         {{-- Customers & support --}}
         @if (Gate::any(['clients.view', 'tickets.handle']))

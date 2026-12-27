@@ -25,6 +25,7 @@ class DueBillPayment extends Model
 
     protected $casts = [
         'payment_date' => 'date',
+        'counted_on' => 'date',
         'amount' => 'decimal:2',
     ];
 
@@ -48,6 +49,21 @@ class DueBillPayment extends Model
 
     protected static function booted()
     {
+        // counted_on is decided here, never taken from the browser. Only an admin can move money to another
+        // day: what anyone else enters is counted on the day of the entry, whatever date they write on it.
+        static::creating(function (DueBillPayment $payment) {
+            if (self::tracksCountedOn()) {
+                $payment->counted_on = self::mayMoveCollections() ? $payment->payment_date : now()->toDateString();
+            }
+        });
+        static::updating(function (DueBillPayment $payment) {
+            if ($payment->isDirty('payment_date') && self::tracksCountedOn()) {
+                $payment->counted_on = self::mayMoveCollections()
+                    ? $payment->payment_date
+                    : ($payment->getRawOriginal('counted_on') ?: $payment->getRawOriginal('payment_date'));
+            }
+        });
+
         // Deleting a payment that was funded from the wallet must give the money back.
         static::deleting(function (DueBillPayment $payment) {
             if ($payment->isWalletFunded()) {
@@ -80,6 +96,51 @@ class DueBillPayment extends Model
         }
 
         return self::$tracksReceiver;
+    }
+
+    /** @var bool */
+    private static $tracksCountedOn = false;
+
+    /** False until the counted_on migration has run: everything is counted on the payment date, as before. */
+    public static function tracksCountedOn(): bool
+    {
+        if (!self::$tracksCountedOn) {
+            self::$tracksCountedOn = Schema::hasColumn('due_bill_payments', 'counted_on');
+        }
+
+        return self::$tracksCountedOn;
+    }
+
+    /** Admins, and work with nobody signed in (scheduled tasks, imports). */
+    private static function mayMoveCollections(): bool
+    {
+        $user = auth()->user();
+
+        return !$user || $user->isPanelAdmin();
+    }
+
+    /** The signed-in user's payment dates do not move the money to another day (shown as a hint on the forms). */
+    public static function countsOnEntryDay(): bool
+    {
+        return self::tracksCountedOn() && !self::mayMoveCollections();
+    }
+
+    /**
+     * SQL for the day a payment counts in collection figures: use this, not payment_date, in every report.
+     */
+    public static function countedOnSql(): string
+    {
+        return self::tracksCountedOn()
+            ? 'COALESCE(due_bill_payments.counted_on, due_bill_payments.payment_date)'
+            : 'due_bill_payments.payment_date';
+    }
+
+    /** The day it was counted, only when that is not the date written on the payment. */
+    public function getCountedElsewhereAttribute(): ?\Illuminate\Support\Carbon
+    {
+        $counted = $this->counted_on;
+
+        return $counted && $this->payment_date && !$counted->isSameDay($this->payment_date) ? $counted : null;
     }
 
     /** Who took the money; null for payments made before this was recorded. */
@@ -135,10 +196,16 @@ class DueBillPayment extends Model
     }
 
     /**
-     * Get payments within date range
+     * Payments counted from / up to a day (either end may be empty)
      */
-    public function scopeInDateRange($query, $fromDate, $toDate)
+    public function scopeCountedBetween($query, $fromDate, $toDate)
     {
-        return $query->whereBetween('payment_date', [$fromDate, $toDate]);
+        return $query
+            ->when($fromDate, function ($q) use ($fromDate) {
+                $q->whereRaw(self::countedOnSql() . ' >= ?', [$fromDate]);
+            })
+            ->when($toDate, function ($q) use ($toDate) {
+                $q->whereRaw(self::countedOnSql() . ' <= ?', [$toDate]);
+            });
     }
 }

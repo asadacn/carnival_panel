@@ -49,21 +49,23 @@ class DashboardPageTest extends LocalDatabaseTestCase
             ->assertSee('/ month');
     }
 
-    public function test_staff_sees_operations_but_no_revenue_or_commission()
+    /** Admin only: everyone else is taken to the page their work is on, and the menu does not offer it. */
+    public function test_nobody_but_an_admin_sees_the_dashboard()
     {
-        $this->actingAs($this->user('staff'));
+        foreach (['manager' => 'due-bills.index', 'staff' => 'clients.index', 'technician' => 'tech.tickets'] as $role => $home) {
+            $this->actingAs($this->user($role));
+            $this->get(route('dashboard'))->assertRedirect(route($home));
+            $this->getJson(route('dashboard'))->assertStatus(403);
+            $this->postJson(route('dashboard.commission'), ['password' => 'secret-pass', 'totalRevenue' => 600])->assertStatus(403);
+            $this->postJson(route('dashboard.ask'), ['question' => 'collection koto?'])->assertStatus(403);
+        }
 
-        $this->get(route('dashboard'))
-            ->assertOk()
-            ->assertSee('Needs attention')
-            ->assertSee('Rahim Uddin')
-            ->assertDontSee('Commission is password protected')
-            ->assertDontSee('/ month')
-            ->assertDontSee('passwordModal', false)
-            ->assertDontSee('Bulk SMS');        // quick action hidden without sms.bulk
+        $this->actingAs($this->user('manager'));
+        $this->get(route('due-bills.index'))->assertOk()->assertDontSee('href="' . route('dashboard') . '"', false);
+        $this->get(route('users.index'))->assertStatus(403)->assertSee(route('due-bills.index'))->assertDontSee('Go to dashboard');
 
-        $this->postJson(route('dashboard.commission'), ['password' => 'secret-pass', 'totalRevenue' => 600])
-            ->assertStatus(403);
+        $this->actingAs($this->user('admin'));
+        $this->get(route('due-bills.index'))->assertOk()->assertSee('href="' . route('dashboard') . '"', false);
     }
 
     public function test_commission_unlock_still_works_for_admin()

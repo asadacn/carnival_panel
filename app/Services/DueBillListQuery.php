@@ -49,6 +49,14 @@ class DueBillListQuery
             ->selectRaw('(SELECT COUNT(*) FROM due_bill_payments p WHERE p.due_bill_id = due_bills.id) AS payments_count');
     }
 
+    /** A client's address for display, or null when it is empty or only a placeholder such as "N/A". */
+    public static function address(?string $address): ?string
+    {
+        $address = trim((string) $address);
+
+        return in_array(strtoupper($address), ['', '-', 'N/A', 'NA'], true) ? null : $address;
+    }
+
     /**
      * Adds received_by_names: who took the money for each bill ("Rahim, Karim"; "From advance" when the
      * wallet paid). Null when nothing is paid, or the payment is older than this record keeping.
@@ -432,12 +440,14 @@ class DueBillListQuery
         $today = now()->toDateString();
         $monthStart = now()->startOfMonth()->toDateString();
 
+        $day = DueBillPayment::countedOnSql();
+
         $row = DueBillPayment::query()
             ->whereIn('payment_method', DueBillPayment::CASH_METHODS)
-            ->where('payment_date', '>=', $monthStart)
-            ->selectRaw('COALESCE(SUM(amount), 0) AS month_total,
-                         COALESCE(SUM(CASE WHEN payment_date = ? THEN amount ELSE 0 END), 0) AS today_total,
-                         SUM(CASE WHEN payment_date = ? THEN 1 ELSE 0 END) AS today_count', [$today, $today])
+            ->countedBetween($monthStart, null)
+            ->selectRaw("COALESCE(SUM(amount), 0) AS month_total,
+                         COALESCE(SUM(CASE WHEN {$day} = ? THEN amount ELSE 0 END), 0) AS today_total,
+                         SUM(CASE WHEN {$day} = ? THEN 1 ELSE 0 END) AS today_count", [$today, $today])
             ->first();
 
         return [
