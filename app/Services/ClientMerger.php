@@ -17,7 +17,7 @@ class ClientMerger
     /** Every table whose rows point at a client. */
     private const CLIENT_TABLES = [
         'tickets', 'inventory_movements', 'client_comments', 'due_bills', 'due_bill_payments', 'bill_followups',
-        'client_wallet_transactions', 'sms_logs',
+        'client_wallet_transactions', 'sms_logs', 'payment_claims', 'ticket_ratings',
     ];
 
     /** Fields copied from the pending record when the existing client has none. */

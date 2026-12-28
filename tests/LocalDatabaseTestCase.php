@@ -95,6 +95,8 @@ abstract class LocalDatabaseTestCase extends TestCase
         '2026_12_28_000005_create_push_subscriptions_table',
         '2026_12_29_000001_add_reply_mention_ticket_to_chat_messages',
         '2026_12_29_000002_add_chat_tools',
+        '2026_12_30_000001_create_payment_claims_table',
+        '2026_12_30_000002_create_ticket_ratings_table',
     ];
 
     protected static $schemaReady = false;
@@ -150,7 +152,7 @@ abstract class LocalDatabaseTestCase extends TestCase
         // Start every test from empty billing tables, whatever an earlier run left behind.
         // Rolled back with the transaction, so nothing is lost for good.
         foreach ([
-            'chat_tasks', 'chat_reactions', 'push_subscriptions', 'chat_reads', 'chat_messages', 'chat_conversations',
+            'payment_claims', 'ticket_ratings', 'chat_tasks', 'chat_reactions', 'push_subscriptions', 'chat_reads', 'chat_messages', 'chat_conversations',
             'areas', 'inventory_movements', 'inventory_items', 'salary_payments', 'salary_advances', 'salary_slips', 'employees', 'office_expenses',
             'ticket_timelines', 'tickets', 'technicians', 'complain_types',
             'bill_followups', 'activity_logs', 'cash_closings', 'client_expiry_alerts', 'hotspot_notifications', 'hotspot_extensions', 'hotspot_payments', 'hotspot_device_usage', 'hotspot_client_devices', 'hotspot_clients', 'client_wallet_transactions', 'due_bill_payments', 'due_bills', 'sms_logs', 'sms_campaigns', 'client_comments', 'clients', 'users',

@@ -67,8 +67,15 @@ Route::prefix('portal')->name('portal.')->group(function () {
     Route::middleware('client.portal')->group(function () {
         Route::get('/', [App\Http\Controllers\ClientPortalController::class, 'home'])->name('home');
         Route::post('complain', [App\Http\Controllers\ClientPortalController::class, 'complain'])->middleware('throttle:10,1,portal-complain')->name('complain');
+        Route::post('check', [App\Http\Controllers\ClientPortalController::class, 'check'])->middleware('throttle:10,1,portal-check')->name('check');
+        Route::post('paid', [App\Http\Controllers\ClientPortalController::class, 'paid'])->middleware('throttle:10,1,portal-paid')->name('paid');
+        Route::get('rate/{ticket}', [App\Http\Controllers\ClientPortalController::class, 'rate'])->whereNumber('ticket')->name('rate');
     });
 });
+
+// Stars for a closed ticket: the link in the SMS, no sign-in
+Route::get('r/{token}', [App\Http\Controllers\TicketRatingController::class, 'show'])->where('token', '[A-Za-z0-9]{10}')->middleware('throttle:30,1,rating')->name('rating.show');
+Route::post('r/{token}', [App\Http\Controllers\TicketRatingController::class, 'store'])->where('token', '[A-Za-z0-9]{10}')->middleware('throttle:30,1,rating')->name('rating.store');
 
 // role.access checks every route below against config/roles.php
 Route::middleware(['auth', 'role.access'])->group(function () {
@@ -223,6 +230,7 @@ Route::get('mikrotik/backups/{name}', [App\Http\Controllers\MikrotikDashboardCon
 Route::get('mikrotik/live',[App\Http\Controllers\MikrotikController::class, 'live'])->name('mikrotik.live');
 Route::post('mikrotik/api', [App\Http\Controllers\MikrotikController::class, 'saveApi'])->name('mikrotik.api');
 
+Route::get('/tickets/ratings', [App\Http\Controllers\TicketRatingController::class, 'report'])->name('tickets.ratings');
 Route::get('/tickets/analytics', [App\Http\Controllers\TicketAnalyticsController::class, 'index'])->name('tickets.analytics');
 Route::resource('complain-types', App\Http\Controllers\ComplainTypeController::class);
 
@@ -279,6 +287,9 @@ Route::get('due-bills/report', [App\Http\Controllers\DueBillController::class, '
 Route::get('due-bills/report/export', [App\Http\Controllers\DueBillController::class, 'reportExport'])->name('due-bills.report.export');
 Route::get('due-bills/report/print', [App\Http\Controllers\DueBillController::class, 'reportPrint'])->name('due-bills.report.print');
 // Call list: who to ask for unpaid bills today, and what they said
+Route::get('payment-claims', [App\Http\Controllers\PaymentClaimController::class, 'index'])->name('payment-claims.index');
+Route::post('payment-claims/{id}/approve', [App\Http\Controllers\PaymentClaimController::class, 'approve'])->whereNumber('id')->name('payment-claims.approve');
+Route::post('payment-claims/{id}/reject', [App\Http\Controllers\PaymentClaimController::class, 'reject'])->whereNumber('id')->name('payment-claims.reject');
 Route::get('due-bills/call-list', [App\Http\Controllers\BillCallListController::class, 'index'])->name('due-bills.call-list');
 Route::post('due-bills/call-list/{clientId}', [App\Http\Controllers\BillCallListController::class, 'store'])->whereNumber('clientId')->name('due-bills.call-list.store');
 // Monthly bills for many clients at once (declared before the resource so "generate" is not read as a bill id)

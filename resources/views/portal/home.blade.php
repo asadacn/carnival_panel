@@ -47,6 +47,9 @@
         .demo .v{flex:1;min-width:0}
         .copy{flex:none;border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:7px 12px;font-family:inherit;font-weight:600;font-size:14px;color:var(--navy);cursor:pointer}
         .note{background:#FFF6E0;color:#6B4A00;border-radius:10px;padding:11px 13px;font-size:14.5px;margin-top:14px}
+        .claims{list-style:none;margin:14px 0 0;padding:0}.claims li{border-top:1px solid var(--line);padding:10px 0}.claims small{display:block;color:var(--muted);font-size:14px}
+        #first:focus,#allGood:focus{outline:0}
+        .checks{margin:0 0 14px;padding-left:22px}.checks li{margin-bottom:8px;padding-left:4px}
         .two{display:flex;gap:10px;flex-wrap:wrap}.two .btn{flex:1 1 150px}
 @endsection
 @section('body')
@@ -112,7 +115,40 @@
                 </div>
             </details>
         @endforeach
+        @if ($claims !== null)
+        <div id="paid" style="margin-top:20px">
+            <h2>টাকা পাঠিয়েছেন? TrxID দিন</h2>
+            @if (session('portal_paid'))<div class="good" role="status">{{ session('portal_paid') }}</div>@endif
+            @if ($errors->paid->any())<div class="err" role="alert">{{ $errors->paid->first() }}</div>@endif
+            <form method="POST" action="{{ route('portal.paid') }}" onsubmit="this.querySelector('button').disabled=true">
+                @csrf
+                <input type="hidden" name="c" value="{{ $client->id }}">
+                @if (count($guides) > 1)
+                    <label class="f" for="pmethod">কোথা থেকে পাঠিয়েছেন?</label>
+                    <select class="in" id="pmethod" name="method" required>
+                        <option value="">বেছে নিন</option>
+                        @foreach ($guides as $key => $g)<option value="{{ $key }}" @if (old('method') === $key) selected @endif>{{ $g['label'] }} ({{ $g['label_en'] }})</option>@endforeach
+                    </select><p></p>
+                @else
+                    <input type="hidden" name="method" value="{{ array_key_first($guides) }}">
+                @endif
+                <label class="f" for="trx">TrxID</label>
+                <input class="in" id="trx" name="trx_id" value="{{ old('trx_id') }}" maxlength="400" autocomplete="off" autocapitalize="characters" placeholder="যেমন 9A7B6C5D4E" required>
+                <p class="muted">টাকা পাঠানোর পর যে এসএমএস এসেছে সেখানে আছে। পুরো এসএমএসটি কপি করে দিলেও হবে।</p>
+                <label class="f" for="pamount">কত টাকা পাঠিয়েছেন</label>
+                <input class="in" id="pamount" name="amount" inputmode="decimal" value="{{ old('amount', $due > 0 ? $due : '') }}" maxlength="12" required><p></p>
+                <label class="f" for="psender">যে নম্বর থেকে পাঠিয়েছেন</label>
+                <input class="in" id="psender" name="sender" inputmode="tel" value="{{ old('sender', $phone) }}" maxlength="20"><p></p>
+                <button class="btn full">জমা দিন</button>
+            </form>
+            @if ($claims->isNotEmpty())
+                <ul class="claims">@foreach ($claims as $cl)<li><b>{{ $cl->trx_id }}</b>, {{ $money($cl->amount) }}<small @if ($cl->status === 'rejected') class="late" style="color:var(--bad)" @endif>{{ $cl->status === 'pending' ? 'অফিস মিলিয়ে দেখছে' : $cl->reason }}</small></li>@endforeach</ul>
+            @endif
+        </div>
+        <p class="muted" style="margin:16px 0 10px">সমস্যা হলে সরাসরি জানান:</p>
+        @else
         <p style="margin:16px 0 10px">টাকা পাঠানোর পর ট্রানজেকশন আইডি (TrxID) আমাদের জানান। অফিস মিলিয়ে নিলে এখানে বিল পরিশোধিত দেখাবে।</p>
+        @endif
         <div class="two">
             @if ($wa)<a class="btn line" target="_blank" rel="noopener" href="https://wa.me/88{{ $wa }}?text={{ rawurlencode("বিল পরিশোধ করেছি।\nগ্রাহক আইডি: " . $client->username . "\nটাকা: \nTrxID: ") }}">WhatsApp-এ জানান</a>@endif
             @if ($officePhone)<a class="btn line" href="tel:{{ $tel($officePhone) }}">কল করুন</a>@endif
@@ -151,14 +187,18 @@
         <h2>সমস্যা জানান</h2>
         @if (session('portal_ok'))<div class="good" role="status">{{ session('portal_ok') }}</div>@endif
         @if ($errors->any())<div class="err" role="alert">{{ $errors->first() }}</div>@endif
+        @if ($toRate)
+            <p>টিকেট #{{ $toRate->id }} সমাধান হয়েছে। <a href="{{ route('portal.rate', $toRate->id) }}"><b>কাজ কেমন হয়েছে জানান</b></a></p>
+        @endif
         @if ($client->closed_at)
             <p class="muted">এই সংযোগটি বন্ধ আছে। আবার চালু করতে অফিসে কল করুন।</p>
         @elseif ($openTicket)
             <p><b>অভিযোগ #{{ $openTicket->id }}</b> নিয়ে কাজ চলছে। {{ $ticketText($openTicket) }}</p>
             <p class="muted">নতুন কিছু জানাতে অফিসে কল করুন।</p>
         @else
-            <form method="POST" action="{{ route('portal.complain') }}" onsubmit="this.querySelector('button').disabled=true">
+            <form method="POST" action="{{ route('portal.complain') }}" id="complain" data-check="{{ route('portal.check') }}">
                 @csrf
+                <input type="hidden" name="tried" value="">
                 <input type="hidden" name="c" value="{{ $client->id }}">
                 <label class="f" for="problem">কী সমস্যা?</label>
                 <select class="in" id="problem" name="problem" required>
@@ -171,6 +211,13 @@
                 <p></p>
                 <button class="btn full">অভিযোগ পাঠান</button>
             </form>
+            <div id="first" tabindex="-1" hidden>
+                <p id="firstText" style="font-weight:600"></p>
+                <ol class="checks" id="firstChecks"></ol>
+                <div class="two"><button type="button" class="btn" id="stillBad">ঠিক হয়নি, অভিযোগ পাঠান</button><button type="button" class="btn line" id="nowGood">ঠিক হয়ে গেছে</button></div>
+                <button type="button" class="link" id="changeIt">লেখা বদলান</button>
+            </div>
+            <div class="good" id="allGood" role="status" tabindex="-1" hidden>শুনে ভালো লাগল। কোনো অভিযোগ পাঠানো হয়নি, আবার সমস্যা হলে এখানেই জানাবেন।</div>
         @endif
         @php $old = $tickets->reject(fn ($t) => $openTicket && $t->id === $openTicket->id); @endphp
         @if ($old->isNotEmpty())
@@ -186,6 +233,35 @@
 @endsection
 @section('js')
 <script>
+(function () {
+    var form = document.getElementById('complain');
+    if (!form) return;
+    var el = function (id) { return document.getElementById(id); }, button = form.querySelector('button'), label = button.textContent;
+    var send = function () { button.disabled = true; el('stillBad').disabled = true; form.submit(); };   // submit() does not come back here
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (button.disabled) return;
+        button.disabled = true; button.textContent = 'একটু অপেক্ষা করুন…';
+        var stop = window.AbortController ? new AbortController() : null;
+        if (stop) setTimeout(function () { stop.abort(); }, 15000);
+        // no answer for whatever reason: the complaint simply goes out
+        fetch(form.dataset.check, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: stop ? stop.signal : undefined })
+            .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+            .then(function (d) {
+                if (!d.answer) return send();
+                el('firstText').textContent = d.answer.message;
+                el('firstChecks').textContent = '';
+                d.answer.checks.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; el('firstChecks').appendChild(li); });
+                button.disabled = false; button.textContent = label;
+                form.hidden = true; el('first').hidden = false; el('first').focus();
+            }).catch(send);
+    });
+    el('stillBad').addEventListener('click', function () { form.elements.tried.value = '1'; send(); });
+    el('nowGood').addEventListener('click', function () { el('first').hidden = true; el('allGood').hidden = false; el('allGood').focus(); });
+    el('changeIt').addEventListener('click', function () { el('first').hidden = true; form.hidden = false; });
+    // back button: the page can come back with its buttons still off
+    window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+})();
 document.querySelectorAll('.copy').forEach(function (b) {
     b.addEventListener('click', function () {
         var text = b.dataset.copy, done = function () { b.textContent = 'কপি হয়েছে'; setTimeout(function () { b.textContent = 'কপি'; }, 1600); };

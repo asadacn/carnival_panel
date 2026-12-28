@@ -31,6 +31,7 @@ class ActivityRecorder
         Models\Client::class                  => ['client', 'Client'],
         Models\ClientComment::class           => ['comment', 'Client comment'],
         Models\BillFollowup::class            => ['call', 'Bill call'],
+        Models\PaymentClaim::class            => ['payment_claim', 'Portal payment'],
         Models\HotspotPayment::class          => ['hotspot_payment', 'Hotspot renewal'],
         Models\HotspotClient::class           => ['hotspot_client', 'Hotspot client'],
         Models\HotspotExtension::class        => ['hotspot_extension', 'Hotspot extension'],

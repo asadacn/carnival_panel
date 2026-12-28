@@ -44,6 +44,16 @@
             <div class="nt-time">From <input type="number" name="repeat_count" min="2" max="10" value="{{ $v('repeat_count') }}" aria-label="Number of tickets" required> tickets in <input type="number" name="repeat_days" min="7" max="90" value="{{ $v('repeat_days') }}" aria-label="Number of days" required> days</div>
         </section>
         <section class="nt-card">
+            <h2>Rating after a solved ticket</h2>
+            <p>The client gives 1 to 5 stars. See them under Tickets, <a href="{{ route('tickets.ratings') }}">Ratings</a>.</p>
+            <label class="nt-line"><input type="checkbox" name="rating_sms" value="1" @if ($v('rating_sms')) checked @endif> <span>Put the link in the "solved" SMS <small>The SMS then counts as 2 parts instead of 1. When off, clients can still rate in their portal</small></span></label>
+        </section>
+        <section class="nt-card">
+            <h2>First answer in the client portal</h2>
+            <p>Before a complaint becomes a ticket, the client sees a few things to check. Sending the complaint stays possible.</p>
+            <label class="nt-line"><input type="checkbox" name="portal_ai" value="1" @if ($v('portal_ai')) checked @endif> <span>Let the AI fit the checks to what the client wrote <small>{{ $aiReady ? 'Only the text goes to the AI, without phone numbers and without who it is. When off, a fixed list is shown' : 'Needs an AI key in .env. Until then a fixed list is shown' }}</small></span></label>
+        </section>
+        <section class="nt-card">
             <h2>Voice messages as text</h2>
             <p>Under each voice message in Team Chat the AI writes what is said, so it can be read and searched.</p>
             <label class="nt-line"><input type="checkbox" name="voice_text" value="1" @if ($v('voice_text')) checked @endif> <span>Write every voice message out <small>{{ $canHear ? 'The recording is sent to Google Gemini. When off, it can still be done for one message from its menu' : 'Needs a Gemini key in .env and the chat migration' }}</small></span></label>

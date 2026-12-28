@@ -9,6 +9,8 @@ return [
     'monthly_bills' => 'মাসিক বিল তৈরি',
     'payments' => 'পেমেন্ট',
     'call_list' => 'বকেয়া কল লিস্ট',
+    'portal_payments' => 'TrxID চেক',
+    'ticket_ratings' => 'রেটিং',
     'team_chat' => 'টিম চ্যাট',
     'billing_report' => 'বিলিং রিপোর্ট',
     'advance_deposit' => 'অগ্রিম ও জামানত',

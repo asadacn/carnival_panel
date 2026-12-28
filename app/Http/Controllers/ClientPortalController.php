@@ -5,14 +5,18 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\ComplainType;
 use App\Models\Isp;
+use App\Models\PaymentClaim;
 use App\Models\Ticket;
 use App\Services\ClientPortal;
 use App\Services\ClientProfileService;
 use App\Services\OutageWatch;
+use App\Services\PaymentClaims;
 use App\Services\PaymentGuide;
+use App\Services\PortalHelper;
 use App\Services\RepeatComplaints;
 use App\Services\SmsGateway;
 use App\Services\TicketNotifier;
+use App\Services\TicketRatings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -105,7 +109,64 @@ class ClientPortalController extends Controller
             'tickets'  => Ticket::with(['complainType', 'technician'])->where('client_id', $client->id)->latest('id')->limit(5)->get(),
             'openTicket' => $this->openTicket($client),
             'problems' => self::PROBLEMS,
+            'claims'   => PaymentClaims::ready()
+                ? PaymentClaim::where('client_id', $client->id)->where(fn ($q) => $q->where('status', PaymentClaim::PENDING)
+                    ->orWhere(fn ($q) => $q->where('status', PaymentClaim::REJECTED)->where('decided_at', '>=', now()->subDays(14))))->latest('id')->limit(5)->get()
+                : null,
+            'phone'    => PaymentGuide::cleanNumber($this->portal->phone($request)),
+            'toRate'   => app(TicketRatings::class)->toRate($client->id),
         ]);
+    }
+
+    /** "I have paid": the TrxID waits for the office, no bill changes yet. */
+    public function paid(Request $request, PaymentGuide $guide, PaymentClaims $claims)
+    {
+        abort_unless(PaymentClaims::ready(), 404);
+        $client = $this->chosen($request);
+        $digits = array_combine(['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'], range(0, 9));
+        $trx = PaymentClaims::cleanTrx(strtr((string) $request->input('trx_id'), $digits));
+        $amount = str_replace([',', '৳', ' '], '', strtr((string) $request->input('amount'), $digits));
+        $sender = PaymentGuide::cleanNumber(strtr((string) $request->input('sender'), $digits));
+        $methods = array_keys($guide->forClient(Isp::forCode($client->isp_code), (string) $client->username, 0));
+        $back = redirect()->to(route('portal.home', ['c' => $client->id]) . '#paid');
+
+        $problem = null;
+        if (!in_array($request->input('method'), $methods, true)) {
+            $problem = 'বিকাশ নাকি নগদ, তা বেছে নিন।';
+        } elseif (!$trx) {
+            $problem = 'TrxID ঠিক নেই। বিকাশ বা নগদের এসএমএস থেকে দেখে লিখুন, যেমন 9A7B6C5D4E।';
+        } elseif (!is_numeric($amount) || (float) $amount < 1 || (float) $amount > 100000) {
+            $problem = 'কত টাকা পাঠিয়েছেন তা লিখুন।';
+        }
+        $problem = $problem ?: $claims->submit($client, $request->input('method'), $trx, round((float) $amount, 2), $sender ?: null);
+        if ($problem) {
+            return $back->withInput($request->only('method', 'trx_id', 'amount', 'sender'))->withErrors(['paid' => $problem], 'paid');
+        }
+
+        return $back->with('portal_paid', "TrxID {$trx} পেয়েছি। অফিস মিলিয়ে নিলে বিল পরিশোধিত দেখাবে।");
+    }
+
+    /** What to look at before sending the complaint. {answer: null} = send it. */
+    public function check(Request $request, PortalHelper $helper)
+    {
+        $client = $this->chosen($request);
+        $data = $request->validate(['problem' => 'required|in:' . implode(',', array_keys(self::PROBLEMS)), 'details' => 'nullable|string|max:1000']);
+        if ($client->closed_at || $this->openTicket($client)) {
+            return response()->json(['answer' => null]);
+        }
+        $answer = $helper->answer($client, $data['problem'], self::PROBLEMS[$data['problem']][0], (string) ($data['details'] ?? ''));
+
+        return response()->json(['answer' => $answer ? ['message' => $answer['message'], 'checks' => $answer['checks']] : null]);
+    }
+
+    /** From the portal to the same page as the link in the SMS. */
+    public function rate(Request $request, TicketRatings $ratings, $ticket)
+    {
+        abort_unless(TicketRatings::ready(), 404);
+        $ticket = Ticket::whereIn('client_id', $request->attributes->get('portal_clients')->pluck('id'))
+            ->whereIn('status', Ticket::STATUS_GROUPS['closed'])->findOrFail($ticket);
+
+        return redirect()->route('rating.show', $ratings->row($ticket)->token);
     }
 
     public function complain(Request $request, TicketNotifier $notifier, OutageWatch $outage)
@@ -141,6 +202,10 @@ class ClientPortalController extends Controller
             'opened_at'        => now(),
         ]);
         $ticket->timeline()->create(['action' => 'Ticket Created', 'performed_by' => 'Client portal', 'note' => $label]);
+        $shown = app(PortalHelper::class)->shown($client);
+        if ($shown && $request->boolean('tried')) {
+            $ticket->timeline()->create(['action' => 'Client was asked to check first', 'performed_by' => 'Client portal', 'note' => \Illuminate\Support\Str::limit(implode(' / ', $shown), 900)]);
+        }
         $ticket->load('complainType')->setRelation('client', $client);
 
         app(RepeatComplaints::class)->check($ticket);

@@ -45,7 +45,7 @@ class TicketCloser
         if ($client && $sendSms) {
             $notifier = app(TicketNotifier::class);
             $smsText = trim(preg_replace('/\s+/u', ' ', (string) $smsText));
-            $sent = $notifier->sms($client, $smsText !== '' ? Str::limit($smsText, 300, '') : $notifier->closedSms($ticket));
+            $sent = $notifier->sms($client, ($smsText !== '' ? Str::limit($smsText, 300, '') : $notifier->closedSms($ticket)) . app(TicketRatings::class)->smsLine($ticket));
 
             if ($sent === null) {
                 $problems[] = 'the client has no phone number, so no SMS was sent';

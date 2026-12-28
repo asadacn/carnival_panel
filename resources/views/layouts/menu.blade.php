@@ -141,6 +141,9 @@
                     <a class="nav-link" href="{{ route('technicians') }}"><i class="fa fa-tools"></i><span>@lang('menu.technicians')</span></a>
                 </li>
                 @can('reports.view')
+                <li class="{{ Request::is('tickets/ratings') ? 'active' : '' }}">
+                    <a class="nav-link" href="{{ route('tickets.ratings') }}"><i class="fa fa-star"></i><span>@lang('menu.ticket_ratings')</span></a>
+                </li>
                 <li class="{{ Request::is('tickets/analytics') ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('tickets.analytics') }}"><i class="fa fa-chart-pie"></i><span>@lang('menu.ticket_analytics')</span></a>
                 </li>
@@ -160,7 +163,7 @@
         @endif
 
         @if (Gate::any(['billing.collect', 'setup.manage']))
-        <li class="dropdown menu-item-featured {{ Request::is('due-bills*', 'due-bill-payments*', 'client-wallet*', 'collectors*', 'billing/reminder-tone*') ? 'active' : '' }}">
+        <li class="dropdown menu-item-featured {{ Request::is('due-bills*', 'payment-claims*', 'due-bill-payments*', 'client-wallet*', 'collectors*', 'billing/reminder-tone*') ? 'active' : '' }}">
             <a href="{{ Gate::allows('billing.collect') ? route('due-bills.index') : route('collectors.index') }}" class="nav-link has-dropdown">
                 <i class="fa fa-file-invoice-dollar"></i><span>@lang('menu.billing_collections')</span>
             </a>
@@ -171,6 +174,10 @@
                 </li>
                 <li class="{{ Request::is('due-bills/call-list*') ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('due-bills.call-list') }}"><i class="fa fa-phone"></i><span>@lang('menu.call_list')</span></a>
+                </li>
+                <li class="{{ Request::is('payment-claims*') ? 'active' : '' }}">
+                    @php $claimsWaiting = \App\Services\PaymentClaims::waiting(); @endphp
+                    <a class="nav-link" href="{{ route('payment-claims.index') }}"><i class="fa fa-mobile-alt"></i><span>@lang('menu.portal_payments')</span>@if ($claimsWaiting)<span class="chat-menu-badge">{{ $claimsWaiting }}</span>@endif</a>
                 </li>
                 @can('billing.manage')
                 <li class="{{ Request::is('due-bills/generate*') ? 'active' : '' }}">

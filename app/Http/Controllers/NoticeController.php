@@ -36,6 +36,7 @@ class NoticeController extends Controller
             'promised' => $this->notices->promisedToday(),
             'last'     => $this->notices->lastRuns(),
             'alive'    => ScheduleMonitor::schedulerAlive(),
+            'aiReady'  => app(\App\Services\AiClient::class)->enabled(),
             'canHear'  => \App\Services\ChatTools::canHear(),
             'smsReady' => trim((string) config('services.mram.api_key')) !== '' && trim((string) config('services.mram.sender_id')) !== '',
             'telegramReady' => trim((string) config('services.telegram.bot_token')) !== '' && trim((string) config('services.telegram.chat_id')) !== '',
@@ -52,7 +53,7 @@ class NoticeController extends Controller
         ]);
         $data['repeat_count'] = (int) $data['repeat_count'];
         $data['repeat_days'] = (int) $data['repeat_days'];
-        foreach (['summary_push', 'summary_telegram', 'promise_push', 'promise_sms', 'repeat_on', 'voice_text'] as $switch) {
+        foreach (['summary_push', 'summary_telegram', 'promise_push', 'promise_sms', 'repeat_on', 'rating_sms', 'portal_ai', 'voice_text'] as $switch) {
             $data[$switch] = $request->boolean($switch);
         }
         $this->settings->save($data);

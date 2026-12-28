@@ -22,6 +22,8 @@ class NoticeSettings
         'repeat_on'        => true,       // same client complaining again and again
         'repeat_count'     => 3,
         'repeat_days'      => 30,
+        'rating_sms'       => true,       // link to rate the work in the "solved" SMS (makes it 2 SMS parts)
+        'portal_ai'        => true,       // client portal: the AI picks the first checks for what a client wrote
         'voice_text'       => true,       // team chat: voice messages are written out by the AI
     ];
 

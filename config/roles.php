@@ -150,6 +150,7 @@ return [
         'due-bill-payments.*'              => 'billing.collect',
         'client-wallet.void'               => 'billing.void',
         'client-wallet.*'                  => 'billing.collect',
+        'payment-claims.*'                 => 'billing.collect',
         'reminder-tone.*'                  => 'billing.manage',
         'reports.profit'                   => 'profit.view',
         'reports.churn'                    => 'reports.view',
@@ -175,6 +176,7 @@ return [
 
         // tickets
         'tickets.analytics'                => 'reports.view',
+        'tickets.ratings'                  => 'reports.view',
         'tech.tickets'                     => 'tickets.own',
         'chat.*'                           => 'chat.use',
         'tickets.*'                        => 'tickets.handle',
