@@ -122,6 +122,18 @@ class TeamChat
             return [];
         }
         $seen = Cache::many($ids->map(fn ($id) => 'chat.seen.' . $id)->all());
+        // cache cleared (every update of the hosted panel): the last time they read or wrote here is close enough
+        $unknown = $ids->filter(fn ($id) => empty($seen['chat.seen.' . $id]))->values();
+        if ($unknown->isNotEmpty()) {
+            $read = DB::table('chat_reads')->whereIn('user_id', $unknown)->groupBy('user_id')->selectRaw('user_id, MAX(updated_at) AS at')->pluck('at', 'user_id');
+            $wrote = DB::table('chat_messages')->whereIn('user_id', $unknown)->groupBy('user_id')->selectRaw('user_id, MAX(created_at) AS at')->pluck('at', 'user_id');
+            foreach ($unknown as $id) {
+                $last = max((string) $read->get($id), (string) $wrote->get($id));
+                if ($last !== '') {
+                    $seen['chat.seen.' . $id] = Carbon::parse($last)->getTimestamp();
+                }
+            }
+        }
         $out = [];
         $now = Carbon::now()->getTimestamp();
         foreach ($ids as $id) {

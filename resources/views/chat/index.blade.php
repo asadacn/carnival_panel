@@ -64,11 +64,12 @@
             </span>
             <div class="ch-head-text">
                 <h2>{{ $current['title'] }}</h2>
-                <p>{{ $current['sub'] }}<span id="chHeadPresence"></span></p>
+                <p><span id="chHeadPresence"></span>{{ $current['sub'] }}</p>
             </div>
             @if ($current['type'] === 'direct')
                 @foreach ($current['calls'] as $call)<a class="ch-icon ch-call" href="tel:{{ $call['tel'] }}" title="Call {{ $call['phone'] }}" aria-label="Call {{ $call['name'] }}"><i class="fas fa-phone-alt"></i></a>@endforeach
             @endif
+            @if ($current['type'] === 'team')<button type="button" class="ch-icon" id="chMembers" title="Who is online" aria-label="Who is online"><i class="fas fa-user-clock"></i></button>@endif
             <button type="button" class="ch-icon" id="chPhotos" title="Photos in this chat" aria-label="Photos in this chat"><i class="fas fa-images"></i></button>
             @if ($current['link'])<a class="ch-headbtn" href="{{ $current['link'] }}"><i class="fas fa-external-link-alt"></i> <span>{{ $current['link_label'] }}</span></a>@endif
         </header>

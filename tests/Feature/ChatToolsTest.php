@@ -82,6 +82,18 @@ class ChatToolsTest extends LocalDatabaseTestCase
         return [$this->user('technician', ['technician_id' => $t->id]), $t];
     }
 
+    public function test_last_seen_survives_a_cleared_cache(): void
+    {
+        [$a, $b] = [$this->user('manager'), $this->user('staff')];
+        $this->send($a, $this->team(), 'salam');
+        $this->travel(3)->hours();
+        \Illuminate\Support\Facades\Cache::flush();
+        $p = app(TeamChat::class)->presence([$a->id, $b->id]);
+        $this->assertFalse($p[$a->id]['on']);
+        $this->assertEqualsWithDelta(3 * 3600, $p[$a->id]['ago'], 5);
+        $this->assertNull($p[$b->id]['ago'], 'never here');
+    }
+
     public function test_reactions(): void
     {
         [$a, $b] = [$this->user('manager'), $this->user('staff')];
@@ -217,6 +229,28 @@ class ChatToolsTest extends LocalDatabaseTestCase
         $this->assertContains($ids[20], array_column($far, 'id'));
         $this->assertTrue(end($far)['gap']);
         $this->get(route('chat.index', ['c' => $team, 'm' => $ids[20]]))->assertOk()->assertSee('"target":' . $ids[20], false);
+    }
+
+    public function test_voice_text_in_urdu_letters_is_asked_again(): void
+    {
+        config(['services.ai.provider' => 'gemini', 'services.gemini.api_key' => 'k']);
+        $answers = ['کیراں گھمائیسو نکی؟', 'কিরাং ঘুমাইছো নাকি? router অন', 'ये क्या', 'ये क्या', 'Bhai kemon aso', 'কীتا খবর ভাই, line ঠিক হইছে'];
+        Http::swap(new \Illuminate\Http\Client\Factory());
+        Http::fake(function () use (&$answers) {
+            return Http::response(['candidates' => [['content' => ['parts' => [['text' => json_encode(['text' => array_shift($answers), 'spoken' => 'bangla'])]]]]]]);
+        });
+        $boss = $this->user('manager');
+        app(NoticeSettings::class)->save(['voice_text' => false]);
+        $id = $this->actingAs($boss)->post(route('chat.send', $this->team()), ['voice' => UploadedFile::fake()->createWithContent('v', "\x1A\x45\xDF\xA3abc"), 'seconds' => 4], ['Accept' => 'application/json'])->json('message.id');
+        ChatMessage::whereKey($id)->update(['transcript' => 'کیراں']);
+        $this->postJson(route('chat.text', $id), ['again' => true])->assertOk()->assertJsonPath('message.voice.text', 'কিরাং ঘুমাইছো নাকি? router অন');
+        $this->postJson(route('chat.text', $id), ['again' => true])->assertStatus(422);
+        $this->assertStringContainsString('ঘুমাইছো', ChatMessage::find($id)->transcript, 'a bad answer does not replace a good one');
+        $this->postJson(route('chat.text', $id), ['again' => true])->assertOk()->assertJsonPath('message.voice.text', 'কীتا খবর ভাই, line ঠিক হইছে');
+        $this->assertFalse(ChatTools::wrongScript('লাইন কাটা। ঠিক আছে॥ ONU 5', true));
+        $this->assertTrue(ChatTools::wrongScript('Bhai line thik hoise na', true));
+        $this->assertFalse(ChatTools::wrongScript('The router is off', false));
+        $this->assertFalse(ChatTools::wrongScript('01712345678', true));
     }
 
     public function test_voice_messages_are_written_out(): void

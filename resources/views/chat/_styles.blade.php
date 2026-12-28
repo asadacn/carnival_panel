@@ -78,6 +78,7 @@
     .ch-msg .ch-bubble .ch-card-go a{padding:5px 11px;border:1px solid var(--cv-line);border-radius:9px;color:var(--cv-navy);font-size:12.5px;font-weight:700;text-decoration:none}
     .ch-chip{display:inline-block;margin:5px 0 2px;padding:3px 10px;border-radius:20px;background:var(--cv-orange);color:#241400;font-size:12px;font-weight:800;text-decoration:none!important}
     .ch-msg.is-mine .ch-bubble a.ch-chip,.ch-msg .ch-bubble a.ch-chip{color:#241400}
+    .ch-ago{display:block;margin-top:1px;color:var(--cv-muted);font-size:11.5px;font-weight:400}
     .ch-found{white-space:normal!important}
     .ch-said{margin:2px 0 4px;padding:6px 10px;border-radius:9px;background:rgba(19,34,79,.06);font-size:13.5px;max-width:420px}
     .ch-msg.is-mine .ch-said{background:rgba(255,255,255,.13)}

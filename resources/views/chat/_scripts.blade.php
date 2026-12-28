@@ -271,7 +271,7 @@
             B.tools && !m.task && ['task', 'fa-tasks', 'Give as a task'],
             B.canPin && ['pin', 'fa-thumbtack', m.pinned ? 'Unpin' : 'Pin to the top'],
             B.tools && B.current.type !== 'direct' && ['readers', 'fa-eye', 'Who has read it'],
-            B.canHear && m.voice && m.voice.text == null && ['text', 'fa-align-left', 'Write it out as text'],
+            B.canHear && m.voice && ['text', 'fa-align-left', m.voice.text == null ? 'Write it out as text' : 'Write it out again'],
             m.can_del && ['del', 'fa-trash', 'Delete']
         ].filter(Boolean);
     }
@@ -310,7 +310,7 @@
             task: function () { taskForm(m); },
             pin: function () { ask('POST', msgUrl(id, 'pin'), {on: !m.pinned}).catch(oops); },
             readers: function () { showReaders(id); },
-            text: function () { ask('POST', msgUrl(id, 'text')).catch(oops); },
+            text: function () { ask('POST', msgUrl(id, 'text'), {again: m.voice.text != null}).catch(oops); },
             del: function () {
                 if (confirm('Delete this message for everyone?')) ask('DELETE', B.urls.delete + '/' + id).then(function () { markDeleted(id); }).catch(oops);
             }
@@ -475,20 +475,30 @@
         var d = Math.round(h / 24);
         return 'Last seen ' + d + (d === 1 ? ' day' : ' days') + ' ago';
     }
+    function seenHtml(id) { return online(id) ? '<span class="ch-on">Online</span>' : esc(lastSeen(id) || 'Not seen yet'); }
+    // office group: everybody with how long ago they were here, latest first
+    function drawMembers() {
+        var ago = function (p) { var x = B.presence[p.id]; return x && x.ago != null ? x.ago : Infinity; };
+        dialogBody.innerHTML = '<div class="ch-members">' + B.people.slice().sort(function (a, b) { var x = ago(a), y = ago(b); return x === y ? 0 : x - y; }).map(function (p) {
+            return '<a class="ch-item" href="' + B.urls.direct + '/' + p.id + '"><span class="ch-avatar is-direct">' + esc(p.name.charAt(0).toUpperCase()) + dot(p.id) + '</span>' +
+                '<span class="ch-item-text"><b>' + esc(p.name) + '</b><p>' + esc(p.role) + ' · ' + seenHtml(p.id) + '</p></span></a>';
+        }).join('') + '</div>';
+    }
+    if ($('chMembers')) $('chMembers').addEventListener('click', function () { showDialog('Who is online', ''); drawMembers(); });
     function drawHeadPresence() {
         var el = $('chHeadPresence'), av = $('chHeadAvatar'), c = B.current, html = '', dotFor = null;
         if (c.type === 'direct') {
             var t = lastSeen(c.other);
-            if (t) html = ' · ' + (online(c.other) ? '<span class="ch-on">Online</span>' : esc(t));
+            if (t) html = (online(c.other) ? '<span class="ch-on">Online</span>' : esc(t)) + ' · ';
             dotFor = c.other;
         } else if (c.type === 'team') {
             var n = B.people.filter(function (p) { return online(p.id); }).length;
-            html = ' · <span class="ch-on">' + (n + 1) + ' online</span>';      // + yourself
+            html = '<span class="ch-on">' + (n + 1) + ' online</span> · ';      // + yourself
         } else if (c.type === 'ticket' && c.watch && c.watch.length) {
             var on = c.watch.some(online);
             var seen = c.watch.map(lastSeen).filter(Boolean)[0];
-            if (on) html = ' · <span class="ch-on">Technician online</span>';
-            else if (seen) html = ' · Technician ' + esc(seen.charAt(0).toLowerCase() + seen.slice(1));
+            if (on) html = '<span class="ch-on">Technician online</span> · ';
+            else if (seen) html = 'Technician ' + esc(seen.charAt(0).toLowerCase() + seen.slice(1)) + ' · ';
             dotFor = on ? c.watch.filter(online)[0] : null;
         }
         el.innerHTML = html;
@@ -507,7 +517,7 @@
             return '<a role="listitem" class="ch-item' + (c.id === B.current.id ? ' is-on' : '') + (c.unread ? ' has-unread' : '') + '" href="' + B.urls.index + '?c=' + c.id + '">' +
                 '<span class="ch-avatar is-' + c.type + '">' + avatar + '</span>' +
                 '<span class="ch-item-text"><span class="ch-item-top"><b>' + esc(c.title) + '</b><time>' + esc(shortWhen(c.at)) + '</time></span>' +
-                '<p>' + esc(c.last || c.sub) + '</p></span>' +
+                '<p>' + esc(c.last || c.sub) + '</p>' + (c.other ? '<small class="ch-ago">' + seenHtml(c.other) + '</small>' : '') + '</span>' +
                 (c.mention && c.id !== B.current.id ? '<span class="ch-badge ch-you" title="Someone mentioned you">@</span>' : '') +
                 (c.unread ? '<span class="ch-badge">' + (c.unread > 99 ? '99+' : c.unread) + '</span>' : '') + '</a>';
         }).join('') : (q.length > 1 ? '' : '<p class="ch-none">No chat found.</p>');
@@ -521,11 +531,10 @@
         // online people first
         rows = rows.slice().sort(function (a, b) { return (online(b.id) ? 1 : 0) - (online(a.id) ? 1 : 0); });
         var html = rows.map(function (p) {
-            var seen = lastSeen(p.id);
             return '<a role="listitem" class="ch-item" href="' + B.urls.direct + '/' + p.id + '">' +
                 '<span class="ch-avatar is-direct">' + esc(p.name.charAt(0).toUpperCase()) + dot(p.id) + '</span>' +
                 '<span class="ch-item-text"><span class="ch-item-top"><b>' + esc(p.name) + '</b></span><p>' + esc(p.role) +
-                (seen ? ' · ' + (online(p.id) ? '<span class="ch-on">Online</span>' : esc(seen)) : '') + '</p></span></a>';
+                ' · ' + seenHtml(p.id) + '</p></span></a>';
         }).join('');
         if (inline) {
             if (rows.length) list.insertAdjacentHTML('beforeend', '<div class="ch-sep">People</div>' + html);
@@ -715,6 +724,7 @@
                 if (j.seen !== seenUpTo) { seenUpTo = j.seen; drawSeen(); }
                 B.presence = j.presence || {};
                 drawHeadPresence();
+                if (dialog.open && dialogBody.querySelector('.ch-members')) drawMembers();
                 if (!list.hidden || find.value) drawList(j.chats); else { B.chats = j.chats; drawPeople('', false); }
             })
             .catch(function () { failures++; })

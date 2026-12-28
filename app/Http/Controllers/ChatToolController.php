@@ -64,7 +64,7 @@ class ChatToolController extends Controller
     public function text(Request $request, $messageId)
     {
         $m = $this->message($request, $messageId);
-        if ($m->transcript === null && !$this->tools->writeOut($m)) {
+        if (($m->transcript === null || $request->boolean('again')) && !$this->tools->writeOut($m)) {
             return response()->json(['message' => 'It could not be written out now. Try again later.'], 422);
         }
 
