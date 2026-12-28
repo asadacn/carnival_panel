@@ -9,6 +9,7 @@ return [
     'monthly_bills' => 'Monthly Bills',
     'payments' => 'Payments',
     'call_list' => 'Call List',
+    'team_chat' => 'Team Chat',
     'billing_report' => 'Billing Report',
     'advance_deposit' => 'Advance & Deposit',
     'sms_messaging' => 'SMS / Messaging',

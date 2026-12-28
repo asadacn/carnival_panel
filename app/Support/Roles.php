@@ -245,6 +245,7 @@ class Roles
             'setup.manage'       => 'packages.index',
             'investments.manage' => 'investments.index',
             'settings.manage'    => 'isp-settings.index',
+            'chat.use'           => 'chat.index',
         ];
         // an admin holds everything, but works from the dashboard, not the technician page
         if (static::normalize($role) === static::ADMIN) {

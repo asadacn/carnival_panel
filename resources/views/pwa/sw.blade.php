@@ -76,3 +76,19 @@ async function staticFile(event) {
     }
     return response;
 }
+
+// Team chat notifications (shown by the page with registration.showNotification): a tap opens the chat.
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const url = (event.notification.data && event.notification.data.url) || '/chat';
+    event.waitUntil((async () => {
+        const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of open) {
+            if (new URL(client.url).origin === self.location.origin && 'focus' in client) {
+                await client.focus();
+                return client.navigate ? client.navigate(url) : undefined;
+            }
+        }
+        return self.clients.openWindow(url);
+    })());
+});

@@ -145,6 +145,14 @@
                 @if($ticket->timeline_count)<span class="badge bg-light text-dark border">{{ $ticket->timeline_count }}</span>@endif
             </button>
 
+            @if(\App\Services\TeamChat::ready())
+            @can('chat.use')
+            <a href="{{ route('chat.ticket', $ticket->id) }}" class="btn btn-sm btn-outline-secondary" title="Chat with the technician about this ticket">
+                <i class="fas fa-comment-dots me-1"></i>Chat
+            </a>
+            @endcan
+            @endif
+
             <div class="dropdown">
                 <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="dropdown" aria-expanded="false" title="More">
                     <i class="fas fa-ellipsis-v"></i>

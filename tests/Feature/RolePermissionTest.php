@@ -56,11 +56,11 @@ class RolePermissionTest extends LocalDatabaseTestCase
         $this->assertTrue(Roles::roleHas('manager', 'billing.void'));
         $this->assertFalse(Roles::roleHas('staff', 'billing.void'));
         // office staff: clients and tickets only
-        foreach (['clients.view', 'clients.manage', 'tickets.handle'] as $p) {
+        foreach (['clients.view', 'clients.manage', 'tickets.handle', 'chat.use'] as $p) {
             $this->assertTrue(Roles::roleHas('staff', $p), "staff should have $p");
         }
         foreach (array_keys(config('roles.permissions')) as $p) {
-            if (!in_array($p, ['clients.view', 'clients.manage', 'tickets.handle'], true)) {
+            if (!in_array($p, ['clients.view', 'clients.manage', 'tickets.handle', 'chat.use'], true)) {
                 $this->assertFalse(Roles::roleHas('staff', $p), "staff should not have $p");
             }
         }

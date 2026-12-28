@@ -9,6 +9,7 @@ return [
     'monthly_bills' => 'মাসিক বিল তৈরি',
     'payments' => 'পেমেন্ট',
     'call_list' => 'বকেয়া কল লিস্ট',
+    'team_chat' => 'টিম চ্যাট',
     'billing_report' => 'বিলিং রিপোর্ট',
     'advance_deposit' => 'অগ্রিম ও জামানত',
     'sms_messaging' => 'এসএমএস / মেসেজিং',

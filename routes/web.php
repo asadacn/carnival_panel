@@ -220,6 +220,17 @@ Route::get('/technicians', TechnicianManager::class)->name('technicians');
 // technician accounts: the tickets assigned to them, on their phone
 Route::get('/my-tickets', App\Http\Livewire\TechTickets::class)->name('tech.tickets');
 
+// Team chat: office group, one-to-one, and one thread per ticket (App\Services\TeamChat)
+Route::get('chat', [App\Http\Controllers\ChatController::class, 'index'])->name('chat.index');
+Route::get('chat/feed', [App\Http\Controllers\ChatController::class, 'feed'])->name('chat.feed');
+Route::get('chat/unread', [App\Http\Controllers\ChatController::class, 'unread'])->name('chat.unread');
+Route::get('chat/ticket/{ticketId}', [App\Http\Controllers\ChatController::class, 'ticket'])->whereNumber('ticketId')->name('chat.ticket');
+Route::get('chat/with/{userId}', [App\Http\Controllers\ChatController::class, 'direct'])->whereNumber('userId')->name('chat.direct');
+Route::get('chat/{conversationId}/messages', [App\Http\Controllers\ChatController::class, 'older'])->whereNumber('conversationId')->name('chat.older');
+Route::post('chat/{conversationId}/messages', [App\Http\Controllers\ChatController::class, 'send'])->whereNumber('conversationId')->middleware('throttle:60,1')->name('chat.send');
+Route::delete('chat/messages/{messageId}', [App\Http\Controllers\ChatController::class, 'destroy'])->whereNumber('messageId')->name('chat.destroy');
+Route::get('chat/files/{messageId}', [App\Http\Controllers\ChatController::class, 'file'])->whereNumber('messageId')->name('chat.file');
+
 // Employees & salary
 Route::post('employees/{employee}/toggle-status', [App\Http\Controllers\EmployeeController::class, 'toggleStatus'])->name('employees.toggle-status');
 Route::resource('employees', App\Http\Controllers\EmployeeController::class);

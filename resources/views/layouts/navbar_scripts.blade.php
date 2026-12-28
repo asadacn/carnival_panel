@@ -450,3 +450,66 @@
     }
 })();
 </script>
+<script>
+// Team chat: unread count on every page, and a pop-up (or a phone/desktop notification when the
+// panel is in the background) for a new message. Polling, because the hosted panel has no websockets.
+(function () {
+    'use strict';
+    var btn = document.getElementById('chatNavBtn');
+    if (!btn) return;
+    var url = btn.getAttribute('data-unread-url'), timer = null;
+    var KEY = 'panelChatNotified';
+
+    window.panelChatBadge = function (n) {
+        document.querySelectorAll('[data-chat-badge]').forEach(function (b) {
+            b.hidden = !n;
+            b.textContent = n > 99 ? '99+' : n;
+        });
+    };
+
+    function tell(latest) {
+        var last = +(localStorage.getItem(KEY) || 0);
+        if (!latest || latest.id <= last) return;
+        localStorage.setItem(KEY, latest.id);              // other open tabs do not repeat it
+        // already on screen in the open chat
+        if (window.panelChatOpen && !document.hidden && new RegExp('[?&]c=' + window.panelChatOpen + '(&|$)').test(latest.href)) return;
+        var title = latest.from + (latest.chat && latest.chat !== latest.from ? ' · ' + latest.chat : '');
+        if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+            var opts = {body: latest.text, tag: 'panel-chat', renotify: true, icon: '/pwa/icon-192.png', badge: '/pwa/icon-192.png', data: {url: latest.href}};
+            var plain = function () {
+                try {
+                    var n = new Notification(title, opts);
+                    n.onclick = function () { window.focus(); location.href = latest.href; };
+                } catch (e) { /* the badge still shows */ }
+            };
+            // phones only allow notifications through the service worker (resources/views/pwa/sw.blade.php)
+            if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+                navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification(title, opts); }).catch(plain);
+            } else {
+                plain();
+            }
+        } else if (!document.hidden && window.iziToast) {
+            iziToast.show({
+                title: title, message: String(latest.text).replace(/[<>&]/g, ''), position: 'bottomRight', timeout: 6000,
+                color: '#fff', icon: 'fas fa-comment-dots', iconColor: '#E5267B',
+                buttons: [['<button>Open</button>', function () { location.href = latest.href; }, true]]
+            });
+        }
+    }
+
+    function poll() {
+        clearTimeout(timer);
+        fetch(url, {headers: {'Accept': 'application/json'}, credentials: 'same-origin'})
+            .then(function (r) { if (!r.ok) throw r; return r.json(); })
+            .then(function (j) {
+                if (!window.panelChatOpen) window.panelChatBadge(j.unread);   // the chat page counts by itself
+                if (localStorage.getItem(KEY) === null && j.latest) localStorage.setItem(KEY, j.latest.id);   // first visit: no flood
+                tell(j.latest);
+            })
+            .catch(function () {})
+            .finally(function () { timer = setTimeout(poll, document.hidden ? 60000 : 25000); });
+    }
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+    setTimeout(poll, 1200);
+})();
+</script>

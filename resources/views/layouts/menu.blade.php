@@ -97,6 +97,14 @@
             </a>
         </li>
         @endcan
+        @can('chat.use')
+        <li class="side-menus menu-item-featured {{ Request::is('chat*') ? 'active' : '' }}">
+            <a class="nav-link" href="{{ route('chat.index') }}">
+                <i class="fas fa-comment-dots"></i><span>@lang('menu.team_chat')</span>
+                <span class="chat-menu-badge" data-chat-badge hidden></span>
+            </a>
+        </li>
+        @endcan
 
         {{-- Customers & support --}}
         @if (Gate::any(['clients.view', 'tickets.handle']))

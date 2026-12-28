@@ -1,0 +1,170 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\ChatConversation;
+use App\Models\ChatMessage;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Services\TeamChat;
+use App\Support\Roles;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+
+/** Team chat page (/chat) and the small JSON calls its page and the navbar poll. */
+class ChatController extends Controller
+{
+    private $chat;
+
+    public function __construct(TeamChat $chat)
+    {
+        $this->chat = $chat;
+    }
+
+    public function index(Request $request)
+    {
+        if (!TeamChat::ready()) {
+            return view('chat.index', ['ready' => false]);
+        }
+        $me = $request->user();
+        $current = $request->filled('c') ? ChatConversation::find((int) $request->query('c')) : $this->chat->team();
+        abort_unless($current && $this->chat->canSee($me, $current), 404);
+
+        return view('chat.index', [
+            'ready'    => true,
+            'chats'    => $this->chat->summaries($me, $current->id),
+            'people'   => $this->chat->people($me)->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'role' => Roles::label($u->role)])->all(),
+            'current'  => $this->header($current, $me),
+            'messages' => $this->chat->messages($current, $me),
+            'seen'     => $this->chat->seenUpTo($current, $me),
+        ]);
+    }
+
+    /** Opens (and makes, the first time) the chat of a ticket. */
+    public function ticket(Request $request, $ticketId)
+    {
+        abort_unless(TeamChat::ready(), 404);
+        $ticket = Ticket::find((int) $ticketId);
+        abort_unless($this->chat->canSeeTicket($request->user(), $ticket), 403);
+
+        return redirect()->route('chat.index', ['c' => $this->chat->forTicket($ticket)->id]);
+    }
+
+    public function direct(Request $request, $userId)
+    {
+        abort_unless(TeamChat::ready(), 404);
+        $other = User::find((int) $userId);
+        abort_unless($other && $other->id !== $request->user()->id && TeamChat::canChat($other), 404);
+
+        return redirect()->route('chat.index', ['c' => $this->chat->direct($request->user(), $other)->id]);
+    }
+
+    /** The open chat page asks every few seconds: new messages here, and the list on the left. */
+    public function feed(Request $request)
+    {
+        abort_unless(TeamChat::ready(), 404);
+        $me = $request->user();
+        $c = $this->conversation($request, (int) $request->query('c'));
+        $messages = $this->chat->messages($c, $me, max(0, (int) $request->query('after')));
+        if ($request->boolean('read')) {
+            $this->chat->markRead($me, $c);
+        }
+
+        return response()->json([
+            'messages' => $messages,
+            'seen'     => $this->chat->seenUpTo($c, $me),
+            'deleted'  => ChatMessage::where('conversation_id', $c->id)->where('deleted_at', '>=', now()->subMinutes(2))->pluck('id'),
+            'chats'    => $this->chat->summaries($me, $c->id),
+        ]);
+    }
+
+    public function older(Request $request, $conversationId)
+    {
+        $c = $this->conversation($request, (int) $conversationId);
+
+        return response()->json(['messages' => $this->chat->messages($c, $request->user(), null, max(1, (int) $request->query('before')))]);
+    }
+
+    public function send(Request $request, $conversationId)
+    {
+        $c = $this->conversation($request, (int) $conversationId);
+        $request->validate([
+            'body'  => 'nullable|string|max:' . TeamChat::MAX_TEXT,
+            'photo' => 'nullable|file|image|mimes:jpeg,jpg,png,webp,gif|max:8192',
+        ], [
+            'photo.image' => 'Only photos can be sent.',
+            'photo.max'   => 'The photo is too big (8 MB at most).',
+        ]);
+        if (trim((string) $request->input('body')) === '' && !$request->hasFile('photo')) {
+            return response()->json(['message' => 'Write something or add a photo.'], 422);
+        }
+        $m = $this->chat->send($request->user(), $c, $request->input('body'), $request->file('photo'));
+
+        return response()->json(['message' => $this->chat->present($m->load('user'), $request->user())]);
+    }
+
+    public function destroy(Request $request, $messageId)
+    {
+        $m = ChatMessage::findOrFail((int) $messageId);
+        $this->conversation($request, (int) $m->conversation_id);
+        abort_unless($this->chat->canDelete($request->user(), $m), 403);
+        $this->chat->delete($m);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Photos are kept off the public folder and handed out only to people in that chat. */
+    public function file(Request $request, $messageId)
+    {
+        $m = ChatMessage::findOrFail((int) $messageId);
+        $this->conversation($request, (int) $m->conversation_id);
+        abort_unless($m->file_path && !$m->isDeleted() && Storage::disk(TeamChat::DISK)->exists($m->file_path), 404);
+
+        return response()->file(Storage::disk(TeamChat::DISK)->path($m->file_path), [
+            'Cache-Control' => 'private, max-age=86400',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** Navbar badge on every page. */
+    public function unread(Request $request)
+    {
+        if (!TeamChat::ready()) {
+            return response()->json(['unread' => 0, 'latest' => null]);
+        }
+
+        return response()->json($this->chat->unreadSummary($request->user()));
+    }
+
+    private function conversation(Request $request, int $id): ChatConversation
+    {
+        abort_unless(TeamChat::ready(), 404);
+        $c = ChatConversation::find($id);
+        abort_unless($c && $this->chat->canSee($request->user(), $c), 404);
+
+        return $c;
+    }
+
+    private function header(ChatConversation $c, User $me): array
+    {
+        $row = ['id' => $c->id, 'type' => $c->type, 'title' => $this->chat->title($c, $me), 'sub' => '', 'link' => null, 'link_label' => null, 'phone' => null];
+        if ($c->isTeam()) {
+            $row['sub'] = 'Everyone in the office and the technicians';
+        } elseif ($c->isDirect()) {
+            $other = User::find($c->otherUserId($me->id));
+            $row['sub'] = $other ? Roles::label($other->role) : '';
+            $row['phone'] = $other->phone ?? null;
+        } elseif ($t = $c->ticket) {
+            $row['sub'] = trim(optional($t->complainType)->name . ($t->technician ? ' · Technician: ' . $t->technician->name : ' · No technician yet') . ($t->is_closed ? ' · Closed' : ''), ' ·');
+            if (Roles::allows($me, 'tickets.handle')) {
+                $row['link'] = route('tickets.live', ['q' => $t->id, 'status' => 'all']);
+                $row['link_label'] = 'Open ticket';
+            } elseif (Roles::allows($me, 'tickets.own')) {
+                $row['link'] = route('tech.tickets');
+                $row['link_label'] = 'My tickets';
+            }
+        }
+
+        return $row;
+    }
+}

@@ -68,6 +68,7 @@ return [
         'sms.bulk'          => ['label' => 'Bulk SMS, voice campaigns, templates',         'roles' => ['manager'], 'needs' => ['sms.send'], 'sensitive' => true],
         'tickets.handle'    => ['label' => 'Open and handle tickets, technicians',         'roles' => ['manager', 'staff']],
         'tickets.own'       => ['label' => 'My tickets: work on the tickets assigned to me (technician phone page)', 'roles' => ['technician'], 'locked' => 'Belongs to the Technician role, whose accounts are linked to a technician.'],
+        'chat.use'          => ['label' => 'Team chat: office group, one-to-one, ticket chats', 'roles' => ['manager', 'staff', 'technician']],
         'hotspot.use'       => ['label' => 'Hotspot clients: add, renew, extend',          'roles' => ['manager']],
         'network.manage'    => ['label' => 'Hotspot zones and settings, router dashboard, device allow / block', 'roles' => ['manager'], 'needs' => ['hotspot.use']],
         'network.configure' => ['label' => 'Router API, sync token, backups',              'roles' => [], 'needs' => ['network.manage'], 'sensitive' => true],
@@ -89,6 +90,7 @@ return [
         ['label' => 'Billing', 'icon' => 'fa-hand-holding-usd', 'permissions' => ['billing.collect', 'billing.manage', 'billing.void']],
         ['label' => 'Tickets', 'icon' => 'fa-ticket-alt', 'permissions' => ['tickets.handle', 'tickets.own']],
         ['label' => 'SMS', 'icon' => 'fa-comments', 'permissions' => ['sms.send', 'sms.bulk']],
+        ['label' => 'Team chat', 'icon' => 'fa-comment-dots', 'permissions' => ['chat.use']],
         ['label' => 'Hotspot & network', 'icon' => 'fa-wifi', 'permissions' => ['hotspot.use', 'network.manage', 'network.configure']],
         ['label' => 'Office & money', 'icon' => 'fa-wallet', 'permissions' => ['cash.close', 'expenses.add', 'expenses.manage', 'hr.manage', 'inventory.manage', 'investments.manage']],
         ['label' => 'Setup', 'icon' => 'fa-sliders-h', 'permissions' => ['setup.manage', 'settings.manage', 'users.manage']],
@@ -174,6 +176,7 @@ return [
         // tickets
         'tickets.analytics'                => 'reports.view',
         'tech.tickets'                     => 'tickets.own',
+        'chat.*'                           => 'chat.use',
         'tickets.*'                        => 'tickets.handle',
         'technicians'                      => 'tickets.handle',
         'complain-types.*'                 => 'setup.manage',

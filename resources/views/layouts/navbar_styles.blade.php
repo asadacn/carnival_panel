@@ -765,3 +765,16 @@
             .nqs-bills { opacity: 1; }
             .main-navbar .navbar-icon-btn.fullscreen-btn { display: none !important; }
         }
+
+        /* team chat: unread count on the navbar button and the menu item */
+        .main-navbar .chat-nav-btn { position: relative; }
+        .chat-nav-badge {
+            position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px;
+            border-radius: 9px; background: #E5267B; color: #fff; font-size: 10.5px; font-weight: 800;
+            line-height: 18px; text-align: center; box-shadow: 0 0 0 2px #fff;
+        }
+        .chat-menu-badge {
+            margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+            background: #E5267B; color: #fff; font-size: 11px; font-weight: 800; line-height: 20px; text-align: center;
+        }
+        .chat-nav-badge[hidden], .chat-menu-badge[hidden] { display: none !important; }

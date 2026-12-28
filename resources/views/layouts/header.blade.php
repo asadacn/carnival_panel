@@ -101,6 +101,14 @@
             </div>
         @endif
 
+        @if($authUser && Gate::allows('chat.use') && \App\Services\TeamChat::ready())
+            <a href="{{ route('chat.index') }}" class="nav-link navbar-icon-btn chat-nav-btn" id="chatNavBtn"
+               data-unread-url="{{ route('chat.unread') }}" title="Team chat" aria-label="Team chat">
+                <i class="fas fa-comment-dots"></i>
+                <span class="chat-nav-badge" data-chat-badge hidden></span>
+            </a>
+        @endif
+
         <a href="#" class="nav-link navbar-icon-btn fullscreen-btn" id="fullscreenBtn" title="Toggle Fullscreen" aria-label="Toggle Fullscreen">
             <i class="fas fa-expand-arrows-alt"></i>
         </a>

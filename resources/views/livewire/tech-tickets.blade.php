@@ -99,6 +99,9 @@
                         @if ($items->count())
                             <button type="button" class="{{ $open === 'supplies' ? 'is-on' : '' }}" wire:click="openPanel({{ $t->id }}, 'supplies')"><i class="fas fa-boxes"></i><span>Supplies</span></button>
                         @endif
+                        @if (\App\Services\TeamChat::ready() && Gate::allows('chat.use'))
+                            <a href="{{ route('chat.ticket', $t->id) }}" class="mt-chat"><i class="fas fa-comment-dots"></i><span>Chat</span></a>
+                        @endif
                         <button type="button" class="is-close {{ $open === 'close' ? 'is-on' : '' }}" wire:click="openPanel({{ $t->id }}, 'close')"><i class="fas fa-check"></i><span>Close</span></button>
                     </div>
 
@@ -205,8 +208,9 @@
         .mt-used > span{color:var(--muted);font-weight:700}
         .mt-used em{font-style:normal;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px 4px 3px 10px;display:inline-flex;align-items:center;gap:4px}
         .mt-used em button{border:0;background:#FEE4E2;color:#B42318;border-radius:50%;width:20px;height:20px;line-height:1;font-weight:800}
-        .mt-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-        .mt-actions button{height:54px;border:1px solid var(--line);background:#fff;border-radius:13px;display:grid;place-items:center;align-content:center;gap:2px;color:var(--navy);font-size:12px;font-weight:700}
+        .mt-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:6px}
+        .mt-actions .mt-chat{text-decoration:none}
+        .mt-actions button,.mt-actions .mt-chat{height:54px;border:1px solid var(--line);background:#fff;border-radius:13px;display:grid;place-items:center;align-content:center;gap:2px;color:var(--navy);font-size:12px;font-weight:700}
         .mt-actions button i{font-size:15px}
         .mt-actions button.is-on{border-color:var(--navy);background:var(--soft)}
         .mt-actions button.is-close{background:var(--brand);border-color:var(--brand);color:#fff}

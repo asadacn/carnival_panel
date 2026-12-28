@@ -67,7 +67,7 @@ class RoleEditorTest extends LocalDatabaseTestCase
 
         // on: Collect payments; off: tickets
         $this->actingAs($admin);
-        $this->save('staff', ['clients.view', 'clients.manage', 'billing.collect'])->assertRedirect(route('users.roles.index', ['role' => 'staff']))->assertSessionHas('success');
+        $this->save('staff', ['clients.view', 'clients.manage', 'billing.collect', 'chat.use'])->assertRedirect(route('users.roles.index', ['role' => 'staff']))->assertSessionHas('success');
         $this->assertSame(['billing.collect' => true, 'tickets.handle' => false], json_decode(DB::table('panel_roles')->where('role', 'staff')->value('permissions'), true));
         $this->get(route('users.roles.index', ['role' => 'staff']))->assertOk()->assertSee('CHANGED')->assertSee('Back to default');
 
@@ -124,7 +124,7 @@ class RoleEditorTest extends LocalDatabaseTestCase
 
         $this->post(route('users.roles.store'), ['label' => ' Bill collector ', 'description' => 'Collects on the road', 'color' => '#8B5CF6', 'copy_from' => 'staff'])
             ->assertRedirect(route('users.roles.index', ['role' => 'bill-collector']));
-        $this->assertSame(['clients.view', 'clients.manage', 'tickets.handle'], Roles::permissionsOf('bill-collector'));
+        $this->assertSame(['clients.view', 'clients.manage', 'tickets.handle', 'chat.use'], Roles::permissionsOf('bill-collector'));
         $this->save('bill-collector', ['billing.collect'])->assertSessionHas('success');
 
         // offered on the Users page and given to someone
@@ -161,7 +161,7 @@ class RoleEditorTest extends LocalDatabaseTestCase
         $this->actingAs($this->user('admin'));
         $this->save('staff', Roles::permissionsOf('staff'), ['label' => 'Front desk', 'color' => '#E11D48'])->assertSessionHas('success');
         $this->assertSame('Front desk', Roles::label('staff'));
-        $this->assertSame(['clients.view', 'clients.manage', 'tickets.handle'], Roles::permissionsOf('staff'));
+        $this->assertSame(['clients.view', 'clients.manage', 'tickets.handle', 'chat.use'], Roles::permissionsOf('staff'));
         $this->get(route('users.index'))->assertSee('Front desk')->assertDontSee('Office staff');
     }
 
