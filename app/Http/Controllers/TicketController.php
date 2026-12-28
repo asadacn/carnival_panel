@@ -39,6 +39,7 @@ class TicketController extends Controller
         $validated['description'] = $validated['description'] ?? '';
 
         $ticket = Ticket::create($validated);
+        app(\App\Services\RepeatComplaints::class)->check($ticket);
 
         // Send notification to client
         $this->notifyClient($ticket, 'New ticket created');

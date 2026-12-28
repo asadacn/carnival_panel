@@ -54,6 +54,8 @@ return [
     'db_backup' => 'Database Backup',
     'expiry_alerts' => 'Expiry Alerts',
     'churn' => 'Churn Tracker',
+    'client_map' => 'Client Map',
+    'daily_notices' => 'Daily Notices',
     'reminder_tone' => 'Reminder Tone',
     'my_tickets' => 'My Tickets',
 ];

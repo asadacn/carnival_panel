@@ -54,6 +54,8 @@ return [
     'db_backup' => 'ডাটাবেজ ব্যাকআপ',
     'expiry_alerts' => 'মেয়াদ শেষের এসএমএস',
     'churn' => 'গ্রাহক হারানো',
+    'client_map' => 'ক্লায়েন্ট ম্যাপ',
+    'daily_notices' => 'দৈনিক নোটিশ',
     'reminder_tone' => 'রিমাইন্ডারের ভাষা',
     'my_tickets' => 'আমার টিকেট',
 ];

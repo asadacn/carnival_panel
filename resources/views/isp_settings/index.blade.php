@@ -368,6 +368,11 @@
                         <i class="fas fa-file-invoice-dollar"></i> @lang('messages.invoice_receipt')
                     </button>
                 </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="payguide-tab" data-bs-toggle="tab" data-bs-target="#payguide" type="button" role="tab">
+                        <i class="fas fa-mobile-alt"></i> bKash / Nagad
+                    </button>
+                </li>
             </ul>
 
             <div class="tab-content" id="settingsTabContent">
@@ -584,6 +589,8 @@
                         </div>
                     </div>
                 </div>
+
+                @include('isp_settings._pay_guide')
             </div>
 
             <!-- Sticky / Bottom Submit Button -->

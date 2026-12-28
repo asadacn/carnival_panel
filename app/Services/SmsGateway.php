@@ -188,7 +188,7 @@ class SmsGateway
      * @param string|null $username    shown in the log as the client's ID
      * @param string      $messageType single | bill | bill_payment | reminder | wallet | ticket | ...
      */
-    public function sendAndLog($contacts, string $message, $clientId = null, ?string $username = null, string $messageType = 'single', string $type = self::TYPE_UNICODE): array
+    public function sendAndLog($contacts, string $message, $clientId = null, ?string $username = null, string $messageType = 'single', string $type = self::TYPE_UNICODE, ?string $logText = null): array
     {
         $result = $this->send($contacts, $message, $type);
 
@@ -198,7 +198,7 @@ class SmsGateway
             $log->client_identifier  = $username;
             $log->user_id            = auth()->id();
             $log->contact            = is_array($contacts) ? implode(',', $contacts) : (string) $contacts;
-            $log->sms                = $message;
+            $log->sms                = $logText ?? $message;   // $logText: what may be shown in the SMS log (login codes)
             $log->character_count    = mb_strlen($message, 'UTF-8');
             $log->sms_count          = self::parts($message);
             $log->message_type       = $messageType;

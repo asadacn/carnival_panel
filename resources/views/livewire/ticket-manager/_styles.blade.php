@@ -161,6 +161,18 @@
     .tk-ai-sms small { color: #64748b; font-size: .76rem; }
     @keyframes tkAiIn { from { opacity: .001; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
+    /* Clients who keep complaining */
+    .tk-again { margin: 0 0 14px; border: 1px solid #F3D9A4; border-radius: 16px; background: #FFFAEE; }
+    .tk-again summary { padding: 13px 16px; cursor: pointer; color: #6B4A00; font-size: .9rem; }
+    .tk-again summary i { margin-right: 4px; }
+    .tk-again ul { list-style: none; margin: 0; padding: 0 16px 8px; }
+    .tk-again li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid #F3E6C8; }
+    .tk-again li div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .tk-again li a { font-weight: 700; color: #13224F; }
+    .tk-again small { display: block; color: #6B5B3A; font-size: .8rem; line-height: 1.5; }
+    .tk-again-n { flex: none; min-width: 34px; text-align: center; font-weight: 800; color: #B45309; }
+    .tk-again button { flex: none; border: 1px solid #F3D9A4; background: #fff; color: #6B4A00; border-radius: 999px; padding: 4px 11px; font-size: .8rem; font-weight: 700; }
+
     /* Likely line outage banner */
     .tk-outage { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; margin: 0 0 14px; padding: 14px 16px; border-radius: 16px; background: linear-gradient(90deg, #FFF1F0, #FFF7ED); border: 1px solid #FECACA; box-shadow: 0 12px 26px -22px rgba(224,72,63,.8); animation: tkAiIn .35s ease both; }
     .tk-outage-ic { width: 42px; height: 42px; flex: none; border-radius: 13px; display: grid; place-items: center; color: #fff; background: #E0483F; box-shadow: 0 0 0 0 rgba(224,72,63,.5); animation: tkPulse 1.8s infinite; }

@@ -256,6 +256,7 @@
             <a href="#packages">{{ $t('Packages', 'প্যাকেজ') }}</a>
             <a href="#connect">{{ $t('Get connected', 'সংযোগ নিন') }}</a>
             <a href="#contact">{{ $t('Contact', 'যোগাযোগ') }}</a>
+            <a href="{{ route('portal.login') }}">{{ $t('My bill', 'আমার বিল') }}</a>
         </nav>
         <div class="nav-cta">
             <div class="lang" role="group" aria-label="Language">
@@ -292,6 +293,7 @@
                     <a class="btn btn-brand" href="#packages">{{ $t('See packages', 'প্যাকেজ দেখুন') }}
                         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
                     <a class="btn btn-line" href="tel:{{ $phone }}">{{ $t('Request a connection', 'সংযোগের জন্য কল করুন') }}</a>
+                    <a class="btn btn-line" href="{{ route('portal.login') }}">{{ $t('See my bill', 'আমার বিল দেখুন') }}</a>
                 </div>
                 <div class="trust">
                     <span>{!! $check !!}{{ $t('Local support team', 'স্থানীয় সাপোর্ট টিম') }}</span>

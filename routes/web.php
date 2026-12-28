@@ -58,6 +58,18 @@ Route::get('/sw.js', App\Http\Controllers\ServiceWorkerController::class)->name(
 
 Auth::routes(['register' => false]);
 
+// Client portal: clients see their own bills with a code sent to their phone. Nothing to do with panel users.
+Route::prefix('portal')->name('portal.')->group(function () {
+    Route::get('login', [App\Http\Controllers\ClientPortalController::class, 'login'])->name('login');
+    Route::post('login', [App\Http\Controllers\ClientPortalController::class, 'sendCode'])->middleware('throttle:20,1,portal-send')->name('code');
+    Route::post('login/verify', [App\Http\Controllers\ClientPortalController::class, 'verify'])->middleware('throttle:20,1,portal-verify')->name('verify');
+    Route::post('logout', [App\Http\Controllers\ClientPortalController::class, 'logout'])->name('logout');
+    Route::middleware('client.portal')->group(function () {
+        Route::get('/', [App\Http\Controllers\ClientPortalController::class, 'home'])->name('home');
+        Route::post('complain', [App\Http\Controllers\ClientPortalController::class, 'complain'])->middleware('throttle:10,1,portal-complain')->name('complain');
+    });
+});
+
 // role.access checks every route below against config/roles.php
 Route::middleware(['auth', 'role.access'])->group(function () {
 // My profile (every signed-in user)
@@ -86,6 +98,7 @@ Route::get('ajax/clients-quick-search', [ClientController::class, 'quickSearch']
 Route::get('clients/stats/isp', [ClientController::class, 'getIspStatistics'])->name('clients.isp.stats');
 
 // Closed Clients Cable Return Management (must be before resource)
+Route::get('clients/map', [App\Http\Controllers\ClientMapController::class, 'index'])->name('clients.map');
 Route::get('clients/closed', [ClientController::class, 'closed'])->name('clients.closed');
 Route::post('clients/closed/bulk', [ClientController::class, 'bulkClosedAction'])->name('clients.closed.bulk');
 Route::resource('clients', ClientController::class);
@@ -311,6 +324,9 @@ Route::post('settings/scheduled-tasks/script', [App\Http\Controllers\ScheduledTa
 Route::post('settings/scheduled-tasks/bill-reminders', [App\Http\Controllers\ScheduledTaskController::class, 'billReminders'])->name('scheduled-tasks.bill-reminders');
 
 // Expiry alerts (Settings): automatic SMS to ISP clients before / on / after their expiry date
+Route::get('settings/notices', [App\Http\Controllers\NoticeController::class, 'index'])->name('notices.index');
+Route::post('settings/notices', [App\Http\Controllers\NoticeController::class, 'update'])->name('notices.update');
+Route::post('settings/notices/test', [App\Http\Controllers\NoticeController::class, 'test'])->name('notices.test');
 Route::get('settings/expiry-alerts', [App\Http\Controllers\ExpiryAlertController::class, 'index'])->name('expiry-alerts.index');
 Route::post('settings/expiry-alerts', [App\Http\Controllers\ExpiryAlertController::class, 'update'])->name('expiry-alerts.update');
 Route::post('settings/expiry-alerts/test', [App\Http\Controllers\ExpiryAlertController::class, 'test'])->name('expiry-alerts.test');

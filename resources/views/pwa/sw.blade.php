@@ -84,8 +84,9 @@ self.addEventListener('push', (event) => {
     try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
     event.waitUntil((async () => {
         const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-        windows.forEach((w) => w.postMessage({ type: 'panel-chat-push', id: data.id || null }));
-        if (windows.some((w) => w.visibilityState === 'visible')) return;
+        if (data.id) windows.forEach((w) => w.postMessage({ type: 'panel-chat-push', id: data.id }));
+        // only chat messages (they carry an id) are shown by the page itself; other notices always pop up
+        if (data.id && windows.some((w) => w.visibilityState === 'visible')) return;
         await self.registration.showNotification(data.title || 'Team chat', {
             body: data.body || 'New message',
             tag: data.tag || 'panel-chat',

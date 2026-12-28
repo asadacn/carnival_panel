@@ -56,6 +56,7 @@ class Kernel extends HttpKernel
      * @var array
      */
     protected $routeMiddleware = [
+        'client.portal' => \App\Http\Middleware\ClientPortalAuth::class,
         'auth' => \App\Http\Middleware\Authenticate::class,
         'role.access' => \App\Http\Middleware\CheckRolePermission::class,
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,

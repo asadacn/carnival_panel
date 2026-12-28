@@ -217,6 +217,7 @@ return [
         'isp-settings.*'                   => 'settings.manage',
         'scheduled-tasks.*'                => 'settings.manage',
         'expiry-alerts.*'                  => 'settings.manage',
+        'notices.*'                        => 'settings.manage',
         'inventory.*'                      => 'inventory.manage',
     ],
 

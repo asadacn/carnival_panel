@@ -137,6 +137,13 @@ class ScheduledTaskController extends Controller
                 'icon'  => 'fa-bell', 'tone' => 'brand',
                 'needs' => ['Expiry alerts switched on in Settings → Expiry alerts'],
             ],
+            'panel:notices' => [
+                'title' => 'Daily notices',
+                'title_bn' => 'সকালের সারাংশ ও টাকা দেওয়ার কথা',
+                'what'  => 'Once a day each: the morning summary for the owner, and a reminder about clients who promised to pay today (notification to the collectors, SMS to the client). Times and switches are in Settings → Daily notices.',
+                'icon'  => 'fa-sun', 'tone' => 'sky',
+                'needs' => ['Phone notifications switched on in Team Chat, for whoever should get them'],
+            ],
             'clients:notify-expired' => [
                 'title' => 'Hotspot expiry alert (Telegram)',
                 'title_bn' => 'হটস্পট মেয়াদ শেষের টেলিগ্রাম',

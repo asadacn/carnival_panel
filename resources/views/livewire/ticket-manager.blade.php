@@ -47,6 +47,23 @@
         </div>
     </div>
 
+    {{-- Same client again and again (App\Services\RepeatComplaints) --}}
+    @if ($repeatClients->isNotEmpty())
+        <details class="tk-again" wire:ignore.self>
+            <summary><i class="fas fa-redo-alt"></i> <b>{{ $repeatClients->count() }} {{ $repeatClients->count() === 1 ? 'client keeps' : 'clients keep' }} complaining</b> <span>in the last {{ $repeatDays }} days: check the whole line, not only the last problem</span></summary>
+            <ul>
+                @foreach ($repeatClients as $r)
+                    <li wire:key="again-{{ $r['client']->id }}">
+                        <span class="tk-again-n">{{ $r['count'] }}×</span>
+                        <div><a href="{{ route('clients.show', $r['client']->id) }}">{{ $r['client']->name }}</a> <small>{{ $r['client']->username }} · {{ $r['client']->address }}</small>
+                            <small>{{ $r['tickets']->map(fn ($t) => $t->typeName() . ' (' . $t->created_at->format('d M') . ')')->implode(', ') }}</small></div>
+                        <button type="button" wire:click="focusTicket({{ $r['tickets']->first()->id }})">#{{ $r['tickets']->first()->id }}</button>
+                    </li>
+                @endforeach
+            </ul>
+        </details>
+    @endif
+
     {{-- Likely line outage: several "no internet" tickets from one area (App\Services\OutageWatch) --}}
     @foreach($outages as $outage)
         <div class="tk-outage" role="alert" wire:key="outage-{{ md5($outage['key']) }}">

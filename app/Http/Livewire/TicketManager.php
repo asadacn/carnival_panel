@@ -7,7 +7,9 @@ use App\Models\ComplainType;
 use App\Models\Technician;
 use App\Models\Ticket;
 use App\Models\TicketTimeline;
+use App\Services\NoticeSettings;
 use App\Services\OutageWatch;
+use App\Services\RepeatComplaints;
 use App\Services\TicketAi;
 use App\Services\TicketNotifier;
 use Illuminate\Support\Facades\Log;
@@ -335,6 +337,8 @@ class TicketManager extends Component
         // several "no internet" tickets from one area in a short time: likely a line outage
         $outage = app(OutageWatch::class)->check($ticket, (bool) $this->send_telegram);
 
+        $again = app(RepeatComplaints::class)->check($ticket, (bool) $this->send_telegram);
+
         $share = $this->sharePayload($ticket);
 
         $this->resetForm();
@@ -346,6 +350,9 @@ class TicketManager extends Component
             "Ticket #{$ticket->id} created" . ($technician ? " and assigned to {$technician->name}" : ''),
             $problems
         );
+        if ($again) {
+            $this->toast('warning', "{$client->name} has complained {$again} times in the last " . app(NoticeSettings::class)->get('repeat_days') . ' days. Have the whole line checked this time.');
+        }
         if ($outage) {
             $this->toast('warning', "Possible line outage in {$outage['label']}: {$outage['clients']} clients without internet in the last "
                 . app(OutageWatch::class)->windowMinutes() . ' minutes.' . (!empty($outage['alerted']) ? ' Telegram alert sent.' : ''));
@@ -1069,6 +1076,8 @@ class TicketManager extends Component
         return view('livewire.ticket-manager', [
             'aiEnabled'           => app(TicketAi::class)->enabled(),
             'outages'             => app(OutageWatch::class)->current(),
+            'repeatClients'       => app(RepeatComplaints::class)->current(),
+            'repeatDays'          => app(NoticeSettings::class)->get('repeat_days'),
             'outageWindow'        => app(OutageWatch::class)->windowMinutes(),
             'ncIsps'              => $ncIsps,
             'ncPackages'          => $ncPackages,

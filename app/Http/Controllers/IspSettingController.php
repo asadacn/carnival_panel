@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Isp;
 use App\Models\IspSetting;
+use App\Services\PaymentGuide;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 
@@ -133,12 +134,14 @@ class IspSettingController extends Controller
             'isp_logo'             => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:4096',
         ]);
 
+        $this->validatePayGuide($request);
+
         $uploadDir = public_path('uploads/settings');
         if (!File::isDirectory($uploadDir)) {
             File::makeDirectory($uploadDir, 0755, true, true);
         }
 
-        $data = $request->except(['_token', '_method', 'isp_logo', 'remove_logo']);
+        $data = $request->except(['_token', '_method', 'isp_logo', 'remove_logo', 'pay']);
         $data['isp_code'] = strtolower(trim($data['isp_code']));
         $data['commission_percentage'] = $request->filled('commission_percentage') ? (float) $request->commission_percentage : 40.00;
         $data['auto_push_paid_invoice'] = $request->boolean('auto_push_paid_invoice');
@@ -173,6 +176,9 @@ class IspSettingController extends Controller
 
         $isp->update($data);
         $this->savePanelUrl($request, $isp);
+        if ($request->has('pay')) {
+            app(PaymentGuide::class)->save($isp, (array) $request->input('pay'));
+        }
         Isp::clearCache();
 
         return redirect()->route('isp-settings.index', ['isp_id' => $isp->id])
@@ -219,6 +225,34 @@ class IspSettingController extends Controller
 
         return redirect()->route('isp-settings.index')
             ->with('success', 'ISP profile "' . $name . '" deleted successfully.');
+    }
+
+    /** bKash / Nagad instructions for the client portal: a wrong number here sends clients' money to a stranger. */
+    private function validatePayGuide(Request $request): void
+    {
+        $rules = [];
+        $messages = [];
+        foreach (PaymentGuide::METHODS as $method => $info) {
+            $rules["pay.$method.type"] = 'nullable|in:' . implode(',', array_keys(PaymentGuide::TYPES));
+            $rules["pay.$method.biller"] = 'nullable|string|max:100';
+            $rules["pay.$method.steps"] = 'nullable|string|max:2000';
+            $rules["pay.$method.number"] = ['nullable', 'string', 'max:20'];
+            $on = $request->boolean("pay.$method.on");
+            $billPay = $request->input("pay.$method.type") === 'bill_pay';
+            if ($on) {
+                $rules['pay.' . $method . ($billPay ? '.biller' : '.number')] = ['required', 'string', 'max:100'];
+                $messages["pay.$method.biller.required"] = "{$info['label_en']}: write the name clients pick in the app.";
+                $messages["pay.$method.number.required"] = "{$info['label_en']}: write the number clients pay to, or switch it off.";
+            }
+            if ($request->filled("pay.$method.number")) {
+                $rules["pay.$method.number"][] = function ($attribute, $value, $fail) use ($info) {
+                    if (PaymentGuide::cleanNumber($value) === '') {
+                        $fail("{$info['label_en']}: the number must be one mobile number like 01712345678.");
+                    }
+                };
+            }
+        }
+        $request->validate($rules, $messages);
     }
 
     /**

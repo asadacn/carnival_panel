@@ -1,0 +1,190 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Client;
+use App\Models\ComplainType;
+use App\Models\Isp;
+use App\Models\Ticket;
+use App\Services\ClientPortal;
+use App\Services\ClientProfileService;
+use App\Services\OutageWatch;
+use App\Services\PaymentGuide;
+use App\Services\RepeatComplaints;
+use App\Services\SmsGateway;
+use App\Services\TicketNotifier;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+
+/** Client portal (/portal): a client's own bills, payments, expiry, how to pay, and complaints. */
+class ClientPortalController extends Controller
+{
+    /**
+     * What a client can pick: [text, complaint type names to look for (first match wins), priority].
+     * The office's own list is long and technical, so it is not shown to clients.
+     */
+    public const PROBLEMS = [
+        'no_internet' => ['ইন্টারনেট নেই', ['No Internet'], 'high'],
+        'red_light'   => ['ONU-তে লাল বাতি জ্বলছে', ['Red Light', 'Signal Loss'], 'high'],
+        'slow'        => ['ইন্টারনেট স্লো', ['Slow Speed', 'Slow Internet'], 'medium'],
+        'drop'        => ['বারবার লাইন কেটে যায়', ['Connection Drop'], 'medium'],
+        'wifi'        => ['ওয়াইফাই পাসওয়ার্ড পরিবর্তন', ['Wifi Password'], 'low'],
+        'bill'        => ['বিল বা পেমেন্ট সমস্যা', ['Billing'], 'medium'],
+        'move'        => ['লাইন অন্য জায়গায় সরাতে চাই', ['স্থান পরিবর্তন', 'Room transfer'], 'low'],
+        'other'       => ['অন্য কিছু', ['Customer Request'], 'medium'],
+    ];
+
+    public const TICKETS_PER_DAY = 3;
+
+    private $portal;
+
+    public function __construct(ClientPortal $portal)
+    {
+        $this->portal = $portal;
+    }
+
+    public function login(Request $request)
+    {
+        if ($this->portal->phone($request)) {
+            return redirect()->route('portal.home');
+        }
+
+        return view('portal.login', ['isp' => Isp::getDefault(), 'waiting' => $request->boolean('change') ? null : $this->portal->waitingPhone($request)]);
+    }
+
+    public function sendCode(Request $request)
+    {
+        $phone = SmsGateway::normalize($request->input('phone'));
+        if (!$phone) {
+            return redirect()->route('portal.login', ['change' => 1])->withInput()->withErrors(['phone' => 'সঠিক মোবাইল নম্বর দিন, যেমন 01712345678।']);
+        }
+        if ($problem = $this->portal->start($request, $phone)) {
+            $same = $this->portal->waitingPhone($request) === $phone;
+
+            return redirect()->route('portal.login', $same ? [] : ['change' => 1])->withInput()->withErrors(['phone' => $problem]);
+        }
+
+        return redirect()->route('portal.login');
+    }
+
+    public function verify(Request $request)
+    {
+        $code = preg_replace('/\D/', '', strtr((string) $request->input('code'), ['০' => 0, '১' => 1, '২' => 2, '৩' => 3, '৪' => 4, '৫' => 5, '৬' => 6, '৭' => 7, '৮' => 8, '৯' => 9]));
+        if (!$this->portal->verify($request, $code)) {
+            return redirect()->route('portal.login')->withErrors(['code' => 'কোডটি ঠিক নয় অথবা সময় শেষ। আবার দেখুন বা নতুন কোড নিন।']);
+        }
+
+        return redirect()->route('portal.home');
+    }
+
+    public function logout()
+    {
+        $this->portal->forget();
+
+        return redirect()->route('portal.login');
+    }
+
+    public function home(Request $request, ClientProfileService $profile, PaymentGuide $guide)
+    {
+        $clients = $request->attributes->get('portal_clients');
+        $client = $this->chosen($request);
+        $billing = $profile->billing($client);
+        $isp = Isp::forCode($client->isp_code);
+        $due = (float) $billing['total_due'];
+        $amount = $due > 0 ? $due : (float) ($billing['package_price'] ?? 0);
+
+        return view('portal.home', [
+            'clients'  => $clients,
+            'client'   => $client,
+            'isp'      => $isp,
+            'billing'  => $billing,
+            'due'      => $due,
+            'amount'   => $amount,
+            'guides'   => $guide->forClient($isp, (string) $client->username, $amount),
+            'tickets'  => Ticket::with(['complainType', 'technician'])->where('client_id', $client->id)->latest('id')->limit(5)->get(),
+            'openTicket' => $this->openTicket($client),
+            'problems' => self::PROBLEMS,
+        ]);
+    }
+
+    public function complain(Request $request, TicketNotifier $notifier, OutageWatch $outage)
+    {
+        $client = $this->chosen($request);
+        $back = redirect()->to(route('portal.home', ['c' => $client->id]) . '#help');
+        $data = $request->validate([
+            'problem' => 'required|in:' . implode(',', array_keys(self::PROBLEMS)),
+            'details' => 'nullable|string|max:1000',
+        ], ['problem.*' => 'কী সমস্যা তা বেছে নিন।', 'details.max' => 'বিস্তারিত একটু ছোট করে লিখুন।']);
+
+        if ($client->closed_at) {
+            return $back->withErrors(['problem' => 'এই সংযোগটি বন্ধ আছে। অফিসে কল করুন।']);
+        }
+        if ($open = $this->openTicket($client)) {
+            return $back->withErrors(['problem' => "আপনার একটি অভিযোগ (#{$open->id}) চলমান আছে। নতুন কিছু জানাতে অফিসে কল করুন।"]);
+        }
+        if (Ticket::where('client_id', $client->id)->where('created_at', '>=', now()->subDay())->count() >= self::TICKETS_PER_DAY) {
+            return $back->withErrors(['problem' => 'আজ আর অনলাইনে অভিযোগ দেওয়া যাবে না। অফিসে কল করুন।']);
+        }
+        if (!Cache::add('portal-ticket:' . $client->id, 1, 30)) {   // double tap
+            return $back;
+        }
+
+        [$label, $names, $priority] = self::PROBLEMS[$data['problem']];
+        $details = trim((string) ($data['details'] ?? ''));
+        $ticket = Ticket::create([
+            'client_id'        => $client->id,
+            'complain_type_id' => $this->typeId($names),
+            'description'      => 'ক্লায়েন্ট পোর্টাল থেকে: ' . $label . ($details !== '' ? "\n" . $details : ''),
+            'priority'         => $priority,
+            'status'           => 'pending',
+            'opened_at'        => now(),
+        ]);
+        $ticket->timeline()->create(['action' => 'Ticket Created', 'performed_by' => 'Client portal', 'note' => $label]);
+        $ticket->load('complainType')->setRelation('client', $client);
+
+        app(RepeatComplaints::class)->check($ticket);
+        // no SMS to the client: the page already says it was received
+        app()->terminating(function () use ($ticket, $client, $notifier, $outage) {
+            try {
+                $notifier->telegramGroup($notifier->groupText($ticket, $client));
+                $outage->check($ticket);
+            } catch (\Throwable $e) {
+                Log::warning('Client portal ticket notice failed: ' . $e->getMessage(), ['ticket_id' => $ticket->id]);
+            }
+        });
+
+        return $back->with('portal_ok', "আপনার অভিযোগ (#{$ticket->id}) পেয়েছি। শীঘ্রই আমাদের টিম যোগাযোগ করবে।");
+    }
+
+    /** The connection picked with ?c=; never one that is not on this phone number. */
+    private function chosen(Request $request): Client
+    {
+        $clients = $request->attributes->get('portal_clients');
+        if (!$request->filled('c')) {
+            return $clients->first();
+        }
+        $client = $clients->firstWhere('id', (int) $request->input('c'));
+        abort_unless($client, 404);
+
+        return $client;
+    }
+
+    private function openTicket(Client $client): ?Ticket
+    {
+        return Ticket::with(['complainType', 'technician'])->where('client_id', $client->id)->active()->latest('id')->first();
+    }
+
+    private function typeId(array $names): ?int
+    {
+        foreach ($names as $name) {
+            // the newer types have a Bangla name too, so the last match is the better one
+            $id = ComplainType::where('name', 'like', "%$name%")->orderByDesc('id')->value('id');
+            if ($id) {
+                return (int) $id;
+            }
+        }
+
+        return null;
+    }
+}

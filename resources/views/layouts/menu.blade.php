@@ -112,12 +112,15 @@
         @endif
 
         @can('clients.view')
-        <li class="menu-item-featured {{ Request::is('clients') || Request::is('clients/*') && !Request::is('clients/closed*') ? 'active' : '' }}">
+        <li class="menu-item-featured {{ Request::is('clients') || Request::is('clients/*') && !Request::is('clients/closed*', 'clients/map') ? 'active' : '' }}">
             <a href="{{ route('clients.index') }}"><i class="fa fa-users"></i><span>@lang('models/clients.plural')</span></a>
         </li>
 
         <li class="menu-item-featured {{ Request::is('clients/closed*') ? 'active' : '' }}">
             <a href="{{ route('clients.closed') }}"><i class="fas fa-user-slash"></i><span>@lang('menu.closed_clients')</span></a>
+        </li>
+        <li class="menu-item-featured {{ Request::is('clients/map') ? 'active' : '' }}">
+            <a href="{{ route('clients.map') }}"><i class="fas fa-map-marked-alt"></i><span>@lang('menu.client_map')</span></a>
         </li>
         @endcan
 
@@ -320,6 +323,9 @@
         </li>
         <li class="menu-item-featured {{ Request::is('settings/expiry-alerts*') ? 'active' : '' }}">
             <a href="{{ route('expiry-alerts.index') }}"><i class="fa fa-bell"></i><span>@lang('menu.expiry_alerts')</span></a>
+        </li>
+        <li class="menu-item-featured {{ Request::is('settings/notices*') ? 'active' : '' }}">
+            <a href="{{ route('notices.index') }}"><i class="fa fa-sun"></i><span>@lang('menu.daily_notices')</span></a>
         </li>
         <li class="menu-item-featured {{ Request::is('settings/scheduled-tasks*') ? 'active' : '' }}">
             <a href="{{ route('scheduled-tasks.index') }}"><i class="fa fa-clock"></i><span>@lang('menu.scheduled_tasks')</span></a>

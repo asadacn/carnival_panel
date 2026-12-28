@@ -67,6 +67,12 @@
                     <b>{{ $c->name ?? 'Client deleted' }}</b>
                     <small>{{ $c && $c->username ? 'ID ' . $c->username : 'ID pending' }}@if ($c && $c->package) · {{ $c->package }}@endif</small>
                     @if ($c && $c->address)<p><i class="fas fa-map-marker-alt"></i> {{ $c->address }}</p>@endif
+                    @if ($c)
+                        @php $located = (bool) \App\Support\Geo::parse($c->gps_location); @endphp
+                        <button type="button" class="mt-locate {{ $located ? 'is-set' : '' }}" onclick="mtLocate(this, {{ $t->id }}, {{ $located ? 'true' : 'false' }})">
+                            <i class="fas {{ $located ? 'fa-check' : 'fa-crosshairs' }}"></i> <span>{{ $located ? 'Location saved. Save again' : 'I am at the house: save location' }}</span>
+                        </button>
+                    @endif
                 </div>
 
                 @if (trim((string) $t->description) !== '')
@@ -236,11 +242,35 @@
         .mt-toasts{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2000;display:grid;gap:8px;width:min(92vw,520px)}
         .mt-toast{padding:12px 16px;border-radius:14px;color:#fff;font-weight:600;font-size:14px;box-shadow:0 16px 30px -16px rgba(0,0,0,.5);animation:mtIn .25s ease both}
         .mt-toast.is-success{background:#16A36A}.mt-toast.is-warning{background:#E07B0B}.mt-toast.is-error{background:#E0483F}.mt-toast.is-info{background:var(--navy)}
+        .mt-locate{display:inline-flex;align-items:center;gap:8px;min-height:40px;margin-top:8px;padding:8px 14px;border:1.5px dashed #F0A7C8;border-radius:11px;background:#FEF4F9;color:#B81860;font-size:13px;font-weight:700}
+        .mt-locate.is-set{border:1.5px solid #CDEBD8;background:#F0FAF4;color:#137A3E}
+        .mt-locate:disabled{opacity:.7}
         @keyframes mtIn{from{opacity:.001;transform:translateY(6px)}to{opacity:1;transform:none}}
         @media (prefers-reduced-motion:reduce){.mt-page *{animation:none!important}}
     </style>
 
     <script>
+        // asks the phone for a few seconds and keeps the most accurate reading
+        window.mtLocate = function (btn, ticketId, had) {
+            if (btn.disabled) return;
+            var say = function (m) { window.dispatchEvent(new CustomEvent('mt-toast', { detail: { type: 'error', message: m } })); };
+            if (!navigator.geolocation || !window.isSecureContext) { say('This phone cannot share its location here. Open the panel with https://.'); return; }
+            if (had && !confirm('Are you at the client\'s house now? This replaces the saved location.')) return;
+            var label = btn.querySelector('span'), before = label.textContent, best = null, done = false, watch;
+            btn.disabled = true; label.textContent = 'Finding your location…';
+            function finish(err) {
+                if (done) return; done = true;
+                navigator.geolocation.clearWatch(watch);
+                btn.disabled = false; label.textContent = before;
+                if (!best) { say(err && err.code === 1 ? 'Location is blocked. Allow it for this site in the browser settings.' : 'No location found. Turn GPS on, go outside and try again.'); return; }
+                window.livewire.find(btn.closest('[wire\\:id]').getAttribute('wire:id')).call('saveLocation', ticketId, best.latitude, best.longitude, best.accuracy);
+            }
+            watch = navigator.geolocation.watchPosition(function (p) {
+                if (!best || p.coords.accuracy < best.accuracy) best = p.coords;
+                if (best.accuracy <= 15) finish();
+            }, finish, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+            setTimeout(finish, 12000);
+        };
         window.addEventListener('mt-toast', function (e) {
             var box = document.getElementById('mtToasts');
             if (!box) return;
