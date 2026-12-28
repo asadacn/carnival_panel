@@ -773,9 +773,10 @@
             border-radius: 9px; background: #E5267B; color: #fff; font-size: 10.5px; font-weight: 800;
             line-height: 18px; text-align: center; box-shadow: 0 0 0 2px #fff;
         }
-        .chat-menu-badge {
-            margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
-            background: #E5267B; color: #fff; font-size: 11px; font-weight: 800; line-height: 20px; text-align: center;
+        /* the theme stretches every span in the menu to full width and recolours the open item's */
+        #sidebar-wrapper .sidebar-menu li > a > .chat-menu-badge {
+            flex: none; width: auto; margin: 0 0 0 auto; color: #fff !important; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+            background: #E5267B; font-size: 11px; font-weight: 800; line-height: 20px; text-align: center;
         }
         .chat-nav-badge[hidden], .chat-menu-badge[hidden] { display: none !important; }
         .chat-push-bar {
