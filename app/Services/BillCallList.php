@@ -24,11 +24,13 @@ class BillCallList
         return Schema::hasTable('bill_followups');
     }
 
-    public function rows(): Collection
+    /** @param int[]|null $clientIds only these clients (a collector's own) */
+    public function rows(?array $clientIds = null): Collection
     {
         $today = Carbon::today();
         $bills = DueBill::with('client')->whereIn('status', ['unpaid', 'partially_paid', 'overdue'])
             ->whereColumn('amount', '>', 'paid_amount')->whereHas('client')
+            ->when($clientIds !== null, fn ($q) => $q->whereIn('client_id', $clientIds))
             ->orderBy('year')->orderBy('month')->orderBy('id')->get()->groupBy('client_id');
         $calls = BillFollowup::with('user')->whereIn('client_id', $bills->keys())->orderByDesc('id')->get()->groupBy('client_id');
 

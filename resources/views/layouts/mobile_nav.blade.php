@@ -7,6 +7,11 @@
         <i class="fas fa-home" aria-hidden="true"></i><span>{{ __('messages.nav_home') }}</span>
     </a>
     @endcan
+    @if (!auth()->user()->isPanelAdmin() && Gate::allows('collection.own'))
+    <a href="{{ route('collection.mine') }}" class="{{ request()->is('my-collection*') ? 'is-active' : '' }}">
+        <i class="fas fa-hand-holding-usd" aria-hidden="true"></i><span>কালেকশন</span>
+    </a>
+    @endif
     @can('clients.view')
     <a href="{{ route('clients.index') }}" class="{{ request()->is('clients', 'clients/*') ? 'is-active' : '' }}">
         <i class="fas fa-users" aria-hidden="true"></i><span>{{ __('messages.nav_clients') }}</span>

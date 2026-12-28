@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CashClosing;
 use App\Models\ClientWalletTransaction;
 use App\Models\DueBillPayment;
+use App\Models\FieldHandover;
 use App\Models\HotspotPayment;
 use App\Models\OfficeExpense;
 use App\Models\User;
@@ -19,6 +20,8 @@ use Illuminate\Validation\ValidationException;
  * Only payment method "cash" counts: bill payments, advance / deposit received, hotspot renewals in;
  * expenses (salaries are expenses too) and refunds out. A closing covers every day since the one before
  * it, so a holiday needs no closing of its own.
+ *
+ * Cash a collector took on the road is not in the box: it counts on the day the office takes it over.
  *
  * Entries of a day that is already closed can still be added, edited or deleted. All closings together
  * must equal all entries up to the last closed day; any gap is shown in the next closing as "changes in
@@ -138,12 +141,23 @@ class CashBox
 
     private function bills(string $from, string $to)
     {
-        return DueBillPayment::query()->whereRaw(DueBillPayment::countedOnSql() . ' BETWEEN ? AND ?', [$from, $to]);
+        return $this->notOnTheRoad(DueBillPayment::query()->whereRaw(DueBillPayment::countedOnSql() . ' BETWEEN ? AND ?', [$from, $to]));
     }
 
     private function wallet(string $from, string $to, string $type)
     {
-        return ClientWalletTransaction::query()->active()->where('type', $type)->whereBetween('txn_date', [$from, $to]);
+        return $this->notOnTheRoad(ClientWalletTransaction::query()->active()->where('type', $type)->whereBetween('txn_date', [$from, $to]));
+    }
+
+    private function notOnTheRoad($query)
+    {
+        // not cash (corrected to bKash later): never was in anybody's hand, counts as online like the others
+        return FieldCollections::ready() ? $query->where(fn ($q) => $q->whereNull('field_collection_id')->orWhere('payment_method', '!=', 'cash')) : $query;
+    }
+
+    private function handedIn(string $from, string $to)
+    {
+        return FieldHandover::query()->whereBetween('handed_on', [$from, $to]);
     }
 
     private function hotspot(string $from, string $to)
@@ -163,13 +177,18 @@ class CashBox
 
             return ['label' => $label, 'count' => (int) $r->n, 'amount' => round((float) $r->total, 2)];
         };
+        $road = [];
+        if (FieldCollections::ready()) {
+            $r = $this->handedIn($from, $to)->toBase()->selectRaw('COUNT(*) as n, COALESCE(SUM(amount), 0) as total')->first();
+            $road = $r->n ? [['label' => 'Handed in by collectors', 'count' => (int) $r->n, 'amount' => round((float) $r->total, 2)]] : [];
+        }
 
         return [
-            'in' => [
+            'in' => array_merge([
                 $line('Bill payments', $this->bills($from, $to)),
                 $line('Advance and deposit', $this->wallet($from, $to, ClientWalletTransaction::TYPE_RECEIVED)),
                 $line('Hotspot renewals', $this->hotspot($from, $to)),
-            ],
+            ], $road),
             'out' => [
                 $line('Expenses and salaries', $this->expenses($from, $to)),
                 $line('Advance and deposit given back', $this->wallet($from, $to, ClientWalletTransaction::TYPE_REFUNDED)),
@@ -193,6 +212,12 @@ class CashBox
         $add('in', $this->hotspot($from, $to), 'received_by');
         $add('out', $this->expenses($from, $to), 'created_by');
         $add('out', $this->wallet($from, $to, ClientWalletTransaction::TYPE_REFUNDED), 'created_by');
+
+        if (FieldCollections::ready()) {
+            foreach ($this->handedIn($from, $to)->toBase()->groupBy('user_id')->selectRaw('user_id as who, SUM(amount) as total')->get() as $r) {
+                $sums[(int) $r->who]['in'] = ($sums[(int) $r->who]['in'] ?? 0) + (float) $r->total;
+            }
+        }
 
         $names = User::whereIn('id', array_keys($sums))->pluck('name', 'id');
         $out = [];

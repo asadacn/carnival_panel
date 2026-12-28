@@ -39,6 +39,7 @@ class CashClosingController extends Controller
             'position' => $open ? $this->box->position($last, $until) : null,
             'late'     => $last && !$open ? $this->box->lateChanges($last) : 0,
             'closings' => $last ? CashClosing::with('closer')->orderByDesc('closed_on')->paginate(20)->fragment('history') : null,
+            'onRoad'   => \App\Services\FieldCollections::ready() ? array_sum(app(\App\Services\FieldCollections::class)->inHand()) : 0,
             'isAdmin'  => $request->user()->isPanelAdmin(),
         ]);
     }

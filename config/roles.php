@@ -45,6 +45,12 @@ return [
             'description' => 'Field technician on a phone: sees only the tickets assigned to them, adds notes and supplies used, and closes them.',
             'color' => '#0FA3B1',
         ],
+        'collector' => [
+            'label' => 'Collector',
+            'label_bn' => 'কালেক্টর',
+            'description' => 'Collects bills on the road with a phone: sees only the clients given to them, takes cash and hands it in at the office.',
+            'color' => '#C2571A',
+        ],
     ],
 
     /*
@@ -60,6 +66,7 @@ return [
         'clients.delete'    => ['label' => 'Delete clients and comments, erase data',     'roles' => [], 'needs' => ['clients.view'], 'sensitive' => true],
         'data.transfer'     => ['label' => 'Import and export client / hotspot data',     'roles' => ['manager'], 'needs' => ['clients.view'], 'sensitive' => true],
         'billing.collect'   => ['label' => 'Collect payments, advance and deposit',       'roles' => ['manager']],
+        'collection.own'    => ['label' => 'My collection: take cash from the clients given to me (collector phone page)', 'roles' => ['collector']],
         'billing.manage'    => ['label' => 'Make monthly bills, edit bills, bulk reminders', 'roles' => ['manager'], 'needs' => ['billing.collect']],
         'billing.void'      => ['label' => 'Delete bills and payments, void wallet entries', 'roles' => ['manager'], 'needs' => ['billing.collect'], 'sensitive' => true],
         'reports.view'      => ['label' => 'Billing, ticket, hotspot and expense reports', 'roles' => ['manager']],
@@ -68,7 +75,7 @@ return [
         'sms.bulk'          => ['label' => 'Bulk SMS, voice campaigns, templates',         'roles' => ['manager'], 'needs' => ['sms.send'], 'sensitive' => true],
         'tickets.handle'    => ['label' => 'Open and handle tickets, technicians',         'roles' => ['manager', 'staff']],
         'tickets.own'       => ['label' => 'My tickets: work on the tickets assigned to me (technician phone page)', 'roles' => ['technician'], 'locked' => 'Belongs to the Technician role, whose accounts are linked to a technician.'],
-        'chat.use'          => ['label' => 'Team chat: office group, one-to-one, ticket chats', 'roles' => ['manager', 'staff', 'technician']],
+        'chat.use'          => ['label' => 'Team chat: office group, one-to-one, ticket chats', 'roles' => ['manager', 'staff', 'technician', 'collector']],
         'hotspot.use'       => ['label' => 'Hotspot clients: add, renew, extend',          'roles' => ['manager']],
         'network.manage'    => ['label' => 'Hotspot zones and settings, router dashboard, device allow / block', 'roles' => ['manager'], 'needs' => ['hotspot.use']],
         'network.configure' => ['label' => 'Router API, sync token, backups',              'roles' => [], 'needs' => ['network.manage'], 'sensitive' => true],
@@ -87,7 +94,7 @@ return [
     'groups' => [
         ['label' => 'Dashboard & reports', 'icon' => 'fa-chart-line', 'permissions' => ['dashboard.view', 'reports.view', 'profit.view']],
         ['label' => 'Clients', 'icon' => 'fa-users', 'permissions' => ['clients.view', 'clients.manage', 'clients.delete', 'data.transfer']],
-        ['label' => 'Billing', 'icon' => 'fa-hand-holding-usd', 'permissions' => ['billing.collect', 'billing.manage', 'billing.void']],
+        ['label' => 'Billing', 'icon' => 'fa-hand-holding-usd', 'permissions' => ['billing.collect', 'collection.own', 'billing.manage', 'billing.void']],
         ['label' => 'Tickets', 'icon' => 'fa-ticket-alt', 'permissions' => ['tickets.handle', 'tickets.own']],
         ['label' => 'SMS', 'icon' => 'fa-comments', 'permissions' => ['sms.send', 'sms.bulk']],
         ['label' => 'Team chat', 'icon' => 'fa-comment-dots', 'permissions' => ['chat.use']],
@@ -150,6 +157,8 @@ return [
         'due-bill-payments.*'              => 'billing.collect',
         'client-wallet.void'               => 'billing.void',
         'client-wallet.*'                  => 'billing.collect',
+        'collection.*'                     => 'collection.own',
+        'field-collection.*'               => 'billing.collect',
         'payment-claims.*'                 => 'billing.collect',
         'reminder-tone.*'                  => 'billing.manage',
         'reports.profit'                   => 'profit.view',

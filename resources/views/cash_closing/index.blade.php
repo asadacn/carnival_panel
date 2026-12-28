@@ -53,6 +53,7 @@
                     <div class="cc-total"><dt>Should be in the box</dt><dd>{{ $tk($p['expected']) }}</dd></div>
                 </dl>
                 <p class="cc-muted">bKash, Nagad, bank and other: {{ $tk($p['online']) }}. That money is not in the box.</p>
+                @if ($onRoad > 0)<p class="cc-muted">Collectors still hold {{ $tk($onRoad) }}. Take it over on <a href="{{ route('field-collection.index') }}">Field collection</a> before you count.</p>@endif
             </div>
 
             <div class="cc-card">

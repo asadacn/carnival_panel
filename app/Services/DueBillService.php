@@ -276,6 +276,51 @@ class DueBillService
         return $result;
     }
 
+    /**
+     * Money for whatever the client owes: oldest bill first, the rest as advance. No SMS; the caller sends one.
+     * $data keys: payment_method, payment_date, transaction_id, notes
+     *
+     * @return array{payment_ids: int[], advance: float, wallet_id: ?int}
+     */
+    public function collectForClient(Client $client, float $amount, array $data): array
+    {
+        $left = round($amount, 2);
+        if ($left <= 0) {
+            throw new DueBillException('Enter an amount above zero.');
+        }
+
+        return DB::transaction(function () use ($client, $left, $data) {
+            $ids = [];
+            $walletId = null;
+            $open = DueBill::where('client_id', $client->id)->whereIn('status', self::OPEN_STATUSES)->orderBy('year')->orderBy('month')->orderBy('id')->get();
+            foreach ($open as $bill) {
+                $part = min($left, round((float) $bill->amount - (float) $bill->paid_amount, 2));
+                if ($part <= 0) {
+                    continue;
+                }
+                $ids[] = (int) $this->collect($bill, ['amount' => $part] + $data, ['send_sms' => false])['payment']->id;
+                $left = round($left - $part, 2);
+                if ($left <= 0) {
+                    break;
+                }
+            }
+            if ($left > 0) {
+                if (!$this->wallet->isReady()) {
+                    throw new DueBillException('This is more than the client owes, and advance is not set up yet.');
+                }
+                // the wallet has one date: whoever cannot move money to another day books it today
+                $walletId = (int) $this->wallet->receive($client, 'advance', $left, [
+                    'payment_method' => $data['payment_method'] ?? 'cash',
+                    'transaction_id' => $data['transaction_id'] ?? null,
+                    'txn_date'       => DueBillPayment::countsOnEntryDay() ? null : ($data['payment_date'] ?? null),
+                    'note'           => $data['notes'] ?? null,
+                ])['transaction']->id;
+            }
+
+            return ['payment_ids' => $ids, 'advance' => max(0, $left), 'wallet_id' => $walletId];
+        });
+    }
+
     // ── SMS texts ────────────────────────────────────────────────────────────
 
     protected function ispTexts(Client $client): array

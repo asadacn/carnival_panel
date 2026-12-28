@@ -96,7 +96,7 @@
     $failedEdit = $errors->any() && !$failedCreate;
     $value = fn ($field) => $failedEdit ? old($field) : ($role[$field] ?? '');
     $homeLabels = [
-        'dashboard' => 'Dashboard', 'due-bills.index' => 'Due bills', 'clients.index' => 'Clients', 'tech.tickets' => 'My tickets',
+        'dashboard' => 'Dashboard', 'due-bills.index' => 'Due bills', 'clients.index' => 'Clients', 'tech.tickets' => 'My tickets', 'collection.mine' => 'My collection',
         'tickets.live' => 'Tickets', 'hotspot.hub' => 'Hotspot', 'office-expenses.index' => 'Daily expenses', 'inventory.index' => 'Inventory',
         'employees.index' => 'Employees', 'due-bills.report' => 'Billing report', 'sms_log' => 'SMS log', 'mikrotik.index' => 'Router',
         'packages.index' => 'Packages', 'investments.index' => 'Investments', 'isp-settings.index' => 'ISP settings', 'profile.show' => 'My profile',

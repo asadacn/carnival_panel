@@ -9,6 +9,8 @@ return [
     'monthly_bills' => 'Monthly Bills',
     'payments' => 'Payments',
     'call_list' => 'Call List',
+    'field_collection' => 'Field Collection',
+    'my_collection' => 'My Collection',
     'portal_payments' => 'TrxID Check',
     'ticket_ratings' => 'Ratings',
     'team_chat' => 'Team Chat',

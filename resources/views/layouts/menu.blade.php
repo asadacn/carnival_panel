@@ -90,6 +90,13 @@
             </a>
         </li>
         @endif
+        @if (auth()->user() && !auth()->user()->isPanelAdmin() && Gate::allows('collection.own'))
+        <li class="side-menus menu-item-featured {{ Request::is('my-collection*') ? 'active' : '' }}">
+            <a class="nav-link" href="{{ route('collection.mine') }}">
+                <i class="fas fa-hand-holding-usd"></i><span>@lang('menu.my_collection')</span>
+            </a>
+        </li>
+        @endif
         @can('dashboard.view')
         <li class="side-menus menu-item-featured {{ Request::is('home*', 'dashboard') ? 'active' : '' }}">
             <a class="nav-link" href="{{route('dashboard')}}">
@@ -163,7 +170,7 @@
         @endif
 
         @if (Gate::any(['billing.collect', 'setup.manage']))
-        <li class="dropdown menu-item-featured {{ Request::is('due-bills*', 'payment-claims*', 'due-bill-payments*', 'client-wallet*', 'collectors*', 'billing/reminder-tone*') ? 'active' : '' }}">
+        <li class="dropdown menu-item-featured {{ Request::is('due-bills*', 'payment-claims*', 'field-collection*', 'due-bill-payments*', 'client-wallet*', 'collectors*', 'billing/reminder-tone*') ? 'active' : '' }}">
             <a href="{{ Gate::allows('billing.collect') ? route('due-bills.index') : route('collectors.index') }}" class="nav-link has-dropdown">
                 <i class="fa fa-file-invoice-dollar"></i><span>@lang('menu.billing_collections')</span>
             </a>
@@ -174,6 +181,9 @@
                 </li>
                 <li class="{{ Request::is('due-bills/call-list*') ? 'active' : '' }}">
                     <a class="nav-link" href="{{ route('due-bills.call-list') }}"><i class="fa fa-phone"></i><span>@lang('menu.call_list')</span></a>
+                </li>
+                <li class="{{ Request::is('field-collection*') ? 'active' : '' }}">
+                    <a class="nav-link" href="{{ route('field-collection.index') }}"><i class="fa fa-motorcycle"></i><span>@lang('menu.field_collection')</span></a>
                 </li>
                 <li class="{{ Request::is('payment-claims*') ? 'active' : '' }}">
                     @php $claimsWaiting = \App\Services\PaymentClaims::waiting(); @endphp

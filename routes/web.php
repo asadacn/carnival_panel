@@ -287,6 +287,14 @@ Route::get('due-bills/report', [App\Http\Controllers\DueBillController::class, '
 Route::get('due-bills/report/export', [App\Http\Controllers\DueBillController::class, 'reportExport'])->name('due-bills.report.export');
 Route::get('due-bills/report/print', [App\Http\Controllers\DueBillController::class, 'reportPrint'])->name('due-bills.report.print');
 // Call list: who to ask for unpaid bills today, and what they said
+Route::get('my-collection', [App\Http\Controllers\MyCollectionController::class, 'index'])->name('collection.mine');
+Route::post('my-collection/{clientId}/pay', [App\Http\Controllers\MyCollectionController::class, 'pay'])->whereNumber('clientId')->name('collection.pay');
+Route::post('my-collection/{clientId}/visit', [App\Http\Controllers\MyCollectionController::class, 'visit'])->whereNumber('clientId')->name('collection.visit');
+Route::get('field-collection', [App\Http\Controllers\FieldCollectionController::class, 'index'])->name('field-collection.index');
+Route::get('field-collection/clients', [App\Http\Controllers\FieldCollectionController::class, 'clientsPage'])->name('field-collection.clients');
+Route::post('field-collection/clients', [App\Http\Controllers\FieldCollectionController::class, 'assign'])->name('field-collection.assign');
+Route::post('field-collection/receive/{user}', [App\Http\Controllers\FieldCollectionController::class, 'receive'])->whereNumber('user')->name('field-collection.receive');
+Route::delete('field-collection/handover/{id}', [App\Http\Controllers\FieldCollectionController::class, 'undo'])->whereNumber('id')->name('field-collection.undo');
 Route::get('payment-claims', [App\Http\Controllers\PaymentClaimController::class, 'index'])->name('payment-claims.index');
 Route::post('payment-claims/{id}/approve', [App\Http\Controllers\PaymentClaimController::class, 'approve'])->whereNumber('id')->name('payment-claims.approve');
 Route::post('payment-claims/{id}/reject', [App\Http\Controllers\PaymentClaimController::class, 'reject'])->whereNumber('id')->name('payment-claims.reject');

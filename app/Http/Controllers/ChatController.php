@@ -85,6 +85,7 @@ class ChatController extends Controller
     /** The open chat page asks every few seconds: new messages here, and the list on the left. */
     public function feed(Request $request)
     {
+        session()->reflash();      // asked in the background: must not use up another page's "saved" message
         abort_unless(TeamChat::ready(), 404);
         $me = $request->user();
         $c = $this->conversation($request, (int) $request->query('c'));
@@ -193,6 +194,7 @@ class ChatController extends Controller
     /** Navbar badge on every page. */
     public function unread(Request $request)
     {
+        session()->reflash();      // asked in the background: must not use up another page's "saved" message
         if (!TeamChat::ready()) {
             return response()->json(['unread' => 0, 'latest' => null]);
         }

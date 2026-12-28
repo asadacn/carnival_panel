@@ -230,6 +230,7 @@ class Roles
         $pages = [
             'tickets.own'        => 'tech.tickets',
             'dashboard.view'     => 'dashboard',
+            'collection.own'     => 'collection.mine',
             'billing.collect'    => 'due-bills.index',
             'clients.view'       => 'clients.index',
             'tickets.handle'     => 'tickets.live',

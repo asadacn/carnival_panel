@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Client;
 use App\Models\ClientWalletTransaction;
-use App\Models\DueBill;
 use App\Models\DueBillPayment;
 use App\Models\PaymentClaim;
 use Illuminate\Support\Collection;
@@ -175,40 +174,12 @@ class PaymentClaims
     /** Oldest bill first, the rest into the advance wallet. Returns [bills touched, advance]. */
     private function book(Client $client, PaymentClaim $claim, float $amount): array
     {
-        if ($amount <= 0) {
-            throw new DueBillException('Enter an amount above zero.');
-        }
-        $paidOn = $claim->created_at->toDateString();
-        $data = ['payment_method' => $claim->method, 'payment_date' => $paidOn, 'transaction_id' => $claim->trx_id, 'notes' => 'Reported in the client portal'];
-        $left = $amount;
-        $count = 0;
-        $open = DueBill::where('client_id', $client->id)->whereIn('status', DueBillService::OPEN_STATUSES)->orderBy('year')->orderBy('month')->orderBy('id')->get();
-        foreach ($open as $bill) {
-            $part = min($left, round((float) $bill->amount - (float) $bill->paid_amount, 2));
-            if ($part <= 0) {
-                continue;
-            }
-            $this->bills->collect($bill, ['amount' => $part] + $data, ['send_sms' => false]);
-            $left = round($left - $part, 2);
-            $count++;
-            if ($left <= 0) {
-                break;
-            }
-        }
-        if ($left > 0) {
-            if (!$this->wallet->isReady()) {
-                throw new DueBillException('This is more than the client owes, and advance is not set up yet.');
-            }
-            // the wallet has one date: whoever cannot move money to another day books it today
-            $this->wallet->receive($client, 'advance', $left, [
-                'payment_method' => $claim->method,
-                'transaction_id' => $claim->trx_id,
-                'txn_date'       => DueBillPayment::countsOnEntryDay() ? null : $paidOn,
-                'note'           => 'Reported in the client portal',
-            ]);
-        }
+        $r = $this->bills->collectForClient($client, $amount, [
+            'payment_method' => $claim->method, 'payment_date' => $claim->created_at->toDateString(),
+            'transaction_id' => $claim->trx_id, 'notes' => 'Reported in the client portal',
+        ]);
 
-        return [$count, max(0, $left)];
+        return [count($r['payment_ids']), $r['advance']];
     }
 
     public function reject(PaymentClaim $claim, string $reason, int $userId): PaymentClaim
