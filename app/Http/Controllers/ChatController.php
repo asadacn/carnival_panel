@@ -29,11 +29,14 @@ class ChatController extends Controller
         $me = $request->user();
         $current = $request->filled('c') ? ChatConversation::find((int) $request->query('c')) : $this->chat->team();
         abort_unless($current && $this->chat->canSee($me, $current), 404);
+        $this->chat->touch($me);
+        $people = $this->chat->people($me);
 
         return view('chat.index', [
             'ready'    => true,
             'chats'    => $this->chat->summaries($me, $current->id),
-            'people'   => $this->chat->people($me)->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'role' => Roles::label($u->role)])->all(),
+            'people'   => $people->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'role' => Roles::label($u->role)])->all(),
+            'presence' => $this->chat->presence($people->pluck('id')),
             'current'  => $this->header($current, $me),
             'messages' => $this->chat->messages($current, $me),
             'seen'     => $this->chat->seenUpTo($current, $me),
@@ -65,6 +68,7 @@ class ChatController extends Controller
         abort_unless(TeamChat::ready(), 404);
         $me = $request->user();
         $c = $this->conversation($request, (int) $request->query('c'));
+        $this->chat->touch($me);
         $messages = $this->chat->messages($c, $me, max(0, (int) $request->query('after')));
         if ($request->boolean('read')) {
             $this->chat->markRead($me, $c);
@@ -75,6 +79,7 @@ class ChatController extends Controller
             'seen'     => $this->chat->seenUpTo($c, $me),
             'deleted'  => ChatMessage::where('conversation_id', $c->id)->where('deleted_at', '>=', now()->subMinutes(2))->pluck('id'),
             'chats'    => $this->chat->summaries($me, $c->id),
+            'presence' => $this->chat->presence($this->chat->people($me)->pluck('id')),
         ]);
     }
 
@@ -132,6 +137,7 @@ class ChatController extends Controller
         if (!TeamChat::ready()) {
             return response()->json(['unread' => 0, 'latest' => null]);
         }
+        $this->chat->touch($request->user());
 
         return response()->json($this->chat->unreadSummary($request->user()));
     }
@@ -147,7 +153,8 @@ class ChatController extends Controller
 
     private function header(ChatConversation $c, User $me): array
     {
-        $row = ['id' => $c->id, 'type' => $c->type, 'title' => $this->chat->title($c, $me), 'sub' => '', 'link' => null, 'link_label' => null, 'phone' => null];
+        $row = ['id' => $c->id, 'type' => $c->type, 'title' => $this->chat->title($c, $me), 'sub' => '', 'link' => null, 'link_label' => null, 'phone' => null,
+            'other' => $c->otherUserId($me->id), 'watch' => $this->chat->ticketPeople($c->ticket)];
         if ($c->isTeam()) {
             $row['sub'] = 'Everyone in the office and the technicians';
         } elseif ($c->isDirect()) {

@@ -132,13 +132,49 @@
             .finally(function () { btn.disabled = false; });
     });
 
+    // ── who is online ────────────────────────────────────────────────
+    function online(id) { var p = B.presence[id]; return !!(p && p.on); }
+    function dot(id) { return online(id) ? '<span class="ch-dot" title="Online"></span>' : ''; }
+    function lastSeen(id) {
+        var p = B.presence[id];
+        if (!p || p.ago == null) return '';
+        if (p.on) return 'Online';
+        var m = Math.round(p.ago / 60);
+        if (m < 60) return 'Last seen ' + Math.max(m, 1) + ' min ago';
+        var h = Math.round(m / 60);
+        if (h < 24) return 'Last seen ' + h + ' h ago';
+        var d = Math.round(h / 24);
+        return 'Last seen ' + d + (d === 1 ? ' day' : ' days') + ' ago';
+    }
+    function drawHeadPresence() {
+        var el = $('chHeadPresence'), av = $('chHeadAvatar'), c = B.current, html = '', dotFor = null;
+        if (c.type === 'direct') {
+            var t = lastSeen(c.other);
+            if (t) html = ' · ' + (online(c.other) ? '<span class="ch-on">Online</span>' : esc(t));
+            dotFor = c.other;
+        } else if (c.type === 'team') {
+            var n = B.people.filter(function (p) { return online(p.id); }).length;
+            html = ' · <span class="ch-on">' + (n + 1) + ' online</span>';      // + yourself
+        } else if (c.type === 'ticket' && c.watch && c.watch.length) {
+            var on = c.watch.some(online);
+            var seen = c.watch.map(lastSeen).filter(Boolean)[0];
+            if (on) html = ' · <span class="ch-on">Technician online</span>';
+            else if (seen) html = ' · Technician ' + esc(seen.charAt(0).toLowerCase() + seen.slice(1));
+            dotFor = on ? c.watch.filter(online)[0] : null;
+        }
+        el.innerHTML = html;
+        var old = av.querySelector('.ch-dot');
+        if (old) old.remove();
+        if (dotFor && online(dotFor)) av.insertAdjacentHTML('beforeend', dot(dotFor));
+    }
+
     // ── list on the left ─────────────────────────────────────────────
     function drawList(chats) {
         B.chats = chats;
         var q = find.value.trim().toLowerCase();
         var rows = chats.filter(function (c) { return !q || (c.title + ' ' + c.sub).toLowerCase().indexOf(q) !== -1; });
         list.innerHTML = rows.length ? rows.map(function (c) {
-            var avatar = c.icon ? '<i class="fas ' + c.icon + '"></i>' : esc(c.initial);
+            var avatar = (c.icon ? '<i class="fas ' + c.icon + '"></i>' : esc(c.initial)) + (c.other ? dot(c.other) : '');
             return '<a role="listitem" class="ch-item' + (c.id === B.current.id ? ' is-on' : '') + (c.unread ? ' has-unread' : '') + '" href="' + B.urls.index + '?c=' + c.id + '">' +
                 '<span class="ch-avatar is-' + c.type + '">' + avatar + '</span>' +
                 '<span class="ch-item-text"><span class="ch-item-top"><b>' + esc(c.title) + '</b><time>' + esc(shortWhen(c.at)) + '</time></span>' +
@@ -151,10 +187,14 @@
     }
     function drawPeople(q, inline) {
         var rows = B.people.filter(function (p) { return !q || (p.name + ' ' + p.role).toLowerCase().indexOf(q) !== -1; });
+        // online people first
+        rows = rows.slice().sort(function (a, b) { return (online(b.id) ? 1 : 0) - (online(a.id) ? 1 : 0); });
         var html = rows.map(function (p) {
+            var seen = lastSeen(p.id);
             return '<a role="listitem" class="ch-item" href="' + B.urls.direct + '/' + p.id + '">' +
-                '<span class="ch-avatar is-direct">' + esc(p.name.charAt(0).toUpperCase()) + '</span>' +
-                '<span class="ch-item-text"><span class="ch-item-top"><b>' + esc(p.name) + '</b></span><p>' + esc(p.role) + '</p></span></a>';
+                '<span class="ch-avatar is-direct">' + esc(p.name.charAt(0).toUpperCase()) + dot(p.id) + '</span>' +
+                '<span class="ch-item-text"><span class="ch-item-top"><b>' + esc(p.name) + '</b></span><p>' + esc(p.role) +
+                (seen ? ' · ' + (online(p.id) ? '<span class="ch-on">Online</span>' : esc(seen)) : '') + '</p></span></a>';
         }).join('');
         if (inline) {
             if (rows.length) list.insertAdjacentHTML('beforeend', '<div class="ch-sep">People</div>' + html);
@@ -242,7 +282,9 @@
                     if (b) b.outerHTML = '<div class="ch-bubble is-deleted"><i class="fas fa-ban"></i> Message deleted</div>';
                 });
                 if (j.seen !== seenUpTo) { seenUpTo = j.seen; drawSeen(); }
-                if (!list.hidden || find.value) drawList(j.chats); else B.chats = j.chats;
+                B.presence = j.presence || {};
+                drawHeadPresence();
+                if (!list.hidden || find.value) drawList(j.chats); else { B.chats = j.chats; drawPeople('', false); }
             })
             .catch(function () { failures++; })
             .finally(function () {
@@ -266,6 +308,7 @@
     append(B.messages);
     $('chOlder').hidden = B.messages.length < 60;
     drawList(B.chats);
+    drawHeadPresence();
     toBottom();
     if (!coarse) text.focus();
     setTimeout(poll, 1500);

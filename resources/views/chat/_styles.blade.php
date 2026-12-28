@@ -22,6 +22,10 @@
     .ch-item.has-unread p{color:var(--cv-ink);font-weight:600}
     .ch-badge{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--cv-brand);color:#fff;font-size:11px;font-weight:800;display:inline-grid;place-items:center}
     .ch-avatar{width:42px;height:42px;flex:0 0 42px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--cv-sky);font-size:16px}
+    .ch-avatar{position:relative}
+    .ch-dot{position:absolute;right:-1px;bottom:-1px;width:13px;height:13px;border-radius:50%;background:#22B573;border:2px solid #fff}
+    .ch-head .ch-dot{width:11px;height:11px}
+    .ch-on{color:#16A34A;font-weight:700}
     .ch-avatar.is-team{background:var(--cv-brand)}
     .ch-avatar.is-ticket{background:var(--cv-orange)}
     .ch-sep{font-size:10.5px;font-weight:800;letter-spacing:.1em;color:#9AA2BD;text-transform:uppercase;padding:10px 10px 4px}

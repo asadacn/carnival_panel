@@ -14,6 +14,7 @@
         'chats'    => $chats,
         'people'   => $people,
         'seen'     => $seen,
+        'presence' => (object) $presence,
         'me'       => auth()->id(),
         'urls'     => [
             'feed'   => route('chat.feed'),
@@ -40,12 +41,12 @@
     <section class="ch-main" aria-label="Messages">
         <header class="ch-head">
             <a href="{{ route('chat.index') }}" class="ch-icon ch-back" aria-label="Back to chats"><i class="fas fa-arrow-left"></i></a>
-            <span class="ch-avatar is-{{ $current['type'] }}">
+            <span class="ch-avatar is-{{ $current['type'] }}" id="chHeadAvatar">
                 @if ($current['type'] === 'team')<i class="fas fa-users"></i>@elseif ($current['type'] === 'ticket')<i class="fas fa-ticket-alt"></i>@else{{ mb_strtoupper(mb_substr($current['title'], 0, 1)) }}@endif
             </span>
             <div class="ch-head-text">
                 <h2>{{ $current['title'] }}</h2>
-                <p>{{ $current['sub'] }}</p>
+                <p>{{ $current['sub'] }}<span id="chHeadPresence"></span></p>
             </div>
             @if ($current['phone'])<a class="ch-icon" href="tel:{{ $current['phone'] }}" title="Call"><i class="fas fa-phone-alt"></i></a>@endif
             @if ($current['link'])<a class="ch-headbtn" href="{{ $current['link'] }}"><i class="fas fa-external-link-alt"></i> <span>{{ $current['link_label'] }}</span></a>@endif

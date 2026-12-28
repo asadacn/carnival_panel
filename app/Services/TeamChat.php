@@ -10,6 +10,7 @@ use App\Support\Roles;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -30,6 +31,9 @@ class TeamChat
     public const PAGE = 60;
     public const MAX_TEXT = 2000;
     public const DISK = 'local';
+
+    /** Seen this recently = online (the navbar asks every 25 s, every 60 s from a background tab). */
+    public const ONLINE_SECONDS = 90;
 
     private const CLOSED = ['closed', 'resolved'];
 
@@ -77,6 +81,57 @@ class TeamChat
         }
 
         return $c->isTicket() && $this->canSeeTicket($user, $c->ticket);
+    }
+
+    // ── Who is online ────────────────────────────────────────────────────────
+
+    /**
+     * The panel was open for this user just now. Kept in the cache, not the database: it changes
+     * every few seconds and losing it (cache cleared) only means "last seen" is unknown for a while.
+     */
+    public function touch(User $user): void
+    {
+        $key = 'chat.seen.' . $user->id;
+        $now = Carbon::now()->getTimestamp();
+        $prev = (int) Cache::get($key, 0);
+        if ($now - $prev >= 20) {
+            Cache::put($key, $now, now()->addDays(60));
+        }
+    }
+
+    /**
+     * @return array<int, array{at: ?string, on: bool}> user id => last seen (ISO time, null when not
+     * known) and whether that counts as online (decided here: phone clocks can be wrong)
+     */
+    public function presence($userIds): array
+    {
+        $ids = collect($userIds)->map(fn ($id) => (int) $id)->filter()->unique()->values();
+        if ($ids->isEmpty()) {
+            return [];
+        }
+        $seen = Cache::many($ids->map(fn ($id) => 'chat.seen.' . $id)->all());
+        $out = [];
+        $now = Carbon::now()->getTimestamp();
+        foreach ($ids as $id) {
+            $at = $seen['chat.seen.' . $id] ?? null;
+            $out[$id] = [
+                'at' => $at ? Carbon::createFromTimestamp((int) $at)->toIso8601String() : null,
+                'on' => $at && $now - (int) $at <= self::ONLINE_SECONDS,
+                'ago' => $at ? max(0, $now - (int) $at) : null,      // seconds; the page does not trust its own clock
+            ];
+        }
+
+        return $out;
+    }
+
+    /** Technician accounts working on a ticket (whose being online matters in its chat). */
+    public function ticketPeople(?Ticket $ticket): array
+    {
+        if (!$ticket || !$ticket->technician_id) {
+            return [];
+        }
+
+        return User::where('technician_id', $ticket->technician_id)->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 
     // ── Finding / opening chats ──────────────────────────────────────────────
@@ -262,6 +317,7 @@ class TeamChat
                 'last'    => $m ? (((int) $m->user_id === (int) $me->id ? 'You' : Str::before((string) optional($m->user)->name, ' ')) . ': ' . $this->preview($m)) : ($c->isTeam() ? 'Everyone in the office' : ''),
                 'at'      => $m ? $m->created_at->toIso8601String() : null,
                 'ticket'  => $c->isTicket() ? $c->ticket_id : null,
+                'other'   => $c->isDirect() ? $c->otherUserId($me->id) : null,
             ];
         })->sortByDesc(fn ($row) => [$row['at'] ? 1 : 0, $row['at']])->values()->all();
     }

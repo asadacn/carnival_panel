@@ -165,6 +165,33 @@ class TeamChatTest extends LocalDatabaseTestCase
         $this->assertContains($m->id, $this->actingAs($b)->getJson(route('chat.feed', ['c' => $conv->id]))->json('deleted'));
     }
 
+    public function test_who_is_online_and_last_seen(): void
+    {
+        $a = $this->user('manager');
+        $b = $this->user('staff');
+        $never = $this->user('staff');
+        $team = app(TeamChat::class)->team();
+
+        // b has the panel open (the navbar asks for unread messages)
+        $this->actingAs($b)->getJson(route('chat.unread'))->assertOk();
+        $p = $this->actingAs($a)->getJson(route('chat.feed', ['c' => $team->id]))->assertOk()->json('presence');
+        $this->assertTrue($p[$b->id]['on']);
+        $this->assertSame(['at' => null, 'on' => false, 'ago' => null], $p[$never->id]);
+        $this->assertArrayNotHasKey($a->id, $p, 'you are not in your own list');
+
+        // two minutes later: no longer online, last seen about 2 minutes ago
+        Carbon::setTestNow(now()->addMinutes(2));
+        $p = app(TeamChat::class)->presence([$b->id]);
+        Carbon::setTestNow();
+        $this->assertFalse($p[$b->id]['on']);
+        $this->assertEqualsWithDelta(120, $p[$b->id]['ago'], 5);
+
+        // the chat page knows the other person of a direct chat and the technician of a ticket
+        $this->actingAs($a)->get(route('chat.direct', $b->id));
+        $conv = ChatConversation::where('type', 'direct')->first();
+        $this->actingAs($a)->get(route('chat.index', ['c' => $conv->id]))->assertOk()->assertSee('"other":' . $b->id, false);
+    }
+
     public function test_chat_permission_can_be_taken_away(): void
     {
         $staff = $this->user('staff');
