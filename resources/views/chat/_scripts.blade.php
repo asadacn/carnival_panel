@@ -15,6 +15,46 @@
     function linkify(s) {
         return esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
     }
+    // "@Name" of people the server recognised, in already escaped text
+    function withNames(html, names) {
+        (names || []).slice().sort(function (a, b) { return b.length - a.length; }).forEach(function (n) {
+            var re = new RegExp('(^|[\\s(])(@' + esc(n.trim()).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+            html = html.replace(re, '$1<span class="ch-at">$2</span>');
+        });
+        return html;
+    }
+    function quoteHtml(q) {
+        return '<button type="button" class="ch-quote" data-to="' + q.id + '" title="Go to that message"><b>' + esc(q.user) + '</b><span>' + esc(q.text) + '</span></button>';
+    }
+    function cardHtml(c) {
+        var go = (c.tel ? '<a href="tel:' + esc(c.tel) + '">Call</a>' : '') +
+            (c.map ? '<a href="' + esc(c.map) + '" target="_blank" rel="noopener">Map</a>' : '') +
+            (c.url ? '<a href="' + esc(c.url) + '">Profile</a>' : '') +
+            (c.ticket ? '<a href="' + esc(c.ticket.url) + '">Open ticket #' + c.ticket.id + '</a>' : '');
+        return '<div class="ch-card"><div class="ch-card-top"><b>' + esc(c.name) + '</b><span class="ch-state' + (c.state === 'Active' ? '' : ' is-bad') + '">' + esc(c.state) + '</span></div>' +
+            '<small>' + esc([c.code, c.package, c.isp].filter(Boolean).join(' · ')) + '</small>' +
+            (c.address ? '<small>' + esc(c.address) + '</small>' : '') +
+            '<div>' + (c.expires ? 'Expires ' + esc(c.expires) : 'No expiry date') +
+            (c.due === null ? '' : c.due > 0 ? ' · <span class="ch-due">Due ৳' + c.due.toLocaleString('en-US') + '</span>' : ' · No due') + '</div>' +
+            (go ? '<div class="ch-card-go">' + go + '</div>' : '') + '</div>';
+    }
+    function chipHtml(t) {
+        var inner = '<i class="fas fa-ticket-alt"></i> Ticket #' + t.id;
+        return t.url ? '<a class="ch-chip" href="' + esc(t.url) + '">' + inner + '</a>' : '<span class="ch-chip">' + inner + '</span>';
+    }
+    function reactionsHtml(rs) {
+        return !rs || !rs.length ? '' : '<div class="ch-reacts">' + rs.map(function (r) {
+            return '<button type="button" class="ch-react' + (r.mine ? ' is-mine-too' : '') + '" data-emoji="' + esc(r.emoji) + '" title="' + esc(r.names) + '" aria-label="' + esc(r.emoji + ' ' + r.names) + '">' + esc(r.emoji) + (r.n > 1 ? ' ' + r.n : '') + '</button>';
+        }).join('') + '</div>';
+    }
+    function taskHtml(t, link) {
+        return '<div class="ch-task' + (t.done ? ' is-done' : t.late ? ' is-late' : '') + '" data-task="' + t.id + '">' +
+            '<input type="checkbox"' + (t.done ? ' checked' : '') + (t.can_finish ? '' : ' disabled') + ' aria-label="Done: ' + esc(t.title) + '">' +
+            '<div>' + (link ? '<a href="' + esc(link) + '">' + esc(t.title) + '</a>' : '<b>' + esc(t.title) + '</b>') +
+            '<small>' + esc(t.who) + (t.due ? ' · ' + (t.late ? 'was due ' : 'by ') + esc(t.due) : '') + (t.done ? ' · done' : '') + ' · from ' + esc(t.from) + '</small></div>' +
+            (t.can_drop ? '<button type="button" class="ch-task-x" title="Remove this task" aria-label="Remove this task"><i class="fas fa-times"></i></button>' : '') + '</div>';
+    }
+    function act(cls, icon, label) { return '<button type="button" class="ch-act ' + cls + '" title="' + label + '" aria-label="' + label + '"><i class="fas ' + icon + '"></i></button>'; }
     function dayKey(d) { return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
     function dayLabel(d) {
         var t = new Date(), y = new Date(); y.setDate(t.getDate() - 1);
@@ -30,6 +70,13 @@
     }
     function nearBottom() { return box.scrollHeight - box.scrollTop - box.clientHeight < 120; }
     function toBottom() { box.scrollTop = box.scrollHeight; }
+    // stays at the newest message when a photo or font loads, the keyboard opens or the answer bar appears
+    var atEnd = true;
+    box.addEventListener('scroll', function () { atEnd = nearBottom(); }, {passive: true});
+    if (window.ResizeObserver) {
+        var watch = new ResizeObserver(function () { if (atEnd) toBottom(); });
+        watch.observe(box); watch.observe(items);
+    }
 
     // ── voice messages: one plays at a time ──────────────────────────
     var player = new Audio(), playing = null;
@@ -38,7 +85,8 @@
     function voiceHtml(m) {
         return '<div class="ch-voice" data-src="' + esc(m.file) + '" data-seconds="' + (m.voice.seconds || 0) + '">' +
             '<button type="button" aria-label="Play the voice message"><i class="fas fa-play"></i></button>' +
-            '<input type="range" min="0" max="1000" value="0" aria-label="Position"><span>' + mmss(m.voice.seconds) + '</span></div>';
+            '<input type="range" min="0" max="1000" value="0" aria-label="Position"><span>' + mmss(m.voice.seconds) + '</span></div>' +
+            (m.voice.text == null ? '' : '<div class="ch-said">' + (m.voice.text ? esc(m.voice.text) : '<i>No words could be heard</i>') + '</div>');
     }
     function drawVoice(el, on) {
         el.querySelector('i').className = 'fas ' + (on ? 'fa-pause' : 'fa-play');
@@ -79,16 +127,20 @@
     // ── messages ─────────────────────────────────────────────────────
     function bubble(m) {
         var el = document.createElement('div');
-        el.className = 'ch-msg' + (m.mine ? ' is-mine' : '');
+        el.className = 'ch-msg' + (m.mine ? ' is-mine' : '') + (m.for_me ? ' is-for-me' : '');
         el.dataset.id = m.id;
         var d = new Date(m.at), html = '';
         if (m.deleted) {
             html = '<div class="ch-bubble is-deleted"><i class="fas fa-ban"></i> Message deleted</div>';
         } else {
-            html = '<div class="ch-bubble">' +
+            html = '<div class="ch-bubble">' + (m.reply ? quoteHtml(m.reply) : '') +
                 (m.voice ? voiceHtml(m) : m.file ? '<a href="' + esc(m.file) + '" target="_blank" rel="noopener"><img src="' + esc(m.file) + '" alt="Photo" loading="lazy"></a>' : '') +
-                (m.body ? linkify(m.body) : '') +
-                '<div class="ch-meta">' + (m.can_del ? '<button type="button" class="ch-del" title="Delete" aria-label="Delete this message"><i class="fas fa-trash"></i></button>' : '') +
+                (m.body ? withNames(linkify(m.body), m.mentions) : '') +
+                (m.clients || []).map(cardHtml).join('') + (m.ticket ? chipHtml(m.ticket) : '') +
+                (m.task ? taskHtml(m.task) : '') + reactionsHtml(m.reactions) +
+                '<div class="ch-meta">' + (B.extras ? act('ch-answer', 'fa-reply', 'Answer this message') : '') +
+                (B.tools ? act('ch-smile', 'fa-smile', 'React') : '') +
+                (menuFor(m).length ? act('ch-more', 'fa-ellipsis-h', 'More') : '') + (m.pinned ? '<i class="fas fa-thumbtack" title="Pinned"></i>' : '') +
                 '<time datetime="' + esc(m.at) + '">' + clock(d) + '</time></div></div>';
         }
         el.innerHTML = html;
@@ -140,6 +192,7 @@
         decorate(el, m, lastMsg);
         items.appendChild(el);
         lastMsg = m;
+        if (m.gap) { var gap = document.createElement('div'); gap.className = 'ch-day'; gap.innerHTML = '<span>Messages in between are not shown</span>'; items.appendChild(gap); lastMsg = null; }
         lastId = Math.max(lastId, m.id);
         if (oldestId === null || m.id < oldestId) oldestId = m.id;
     }
@@ -158,24 +211,255 @@
         items.appendChild(s);
     }
 
-    items.addEventListener('click', function (e) {
-        var del = e.target.closest('.ch-del');
-        if (!del) return;
-        var el = del.closest('.ch-msg');
-        if (!confirm('Delete this message for everyone?')) return;
-        fetch(B.urls.delete + '/' + el.dataset.id, {method: 'DELETE', headers: {'X-CSRF-TOKEN': token, 'Accept': 'application/json'}})
-            .then(function (r) { if (!r.ok) throw r; el.querySelector('.ch-bubble').outerHTML = '<div class="ch-bubble is-deleted"><i class="fas fa-ban"></i> Message deleted</div>'; })
-            .catch(function () { alert('Could not delete it. Try again.'); });
+    function markDeleted(id) {
+        var b = items.querySelector('.ch-msg[data-id="' + id + '"] .ch-bubble:not(.is-deleted)');
+        if (b) b.outerHTML = '<div class="ch-bubble is-deleted"><i class="fas fa-ban"></i> Message deleted</div>';
+        items.querySelectorAll('.ch-quote[data-to="' + id + '"] span').forEach(function (s) { s.textContent = 'Message deleted'; });
+        var msg = items.querySelector('.ch-msg[data-id="' + id + '"]');
+        if (msg) msg._m = Object.assign({}, msg._m, {deleted: true});      // stays deleted when older ones are loaded
+        if (replyTo === +id) setReply(null);
+    }
+
+    // ── answering a message ──────────────────────────────────────────
+    var replyTo = null;
+    function setReply(m) {
+        replyTo = m ? m.id : null;
+        $('chReply').hidden = !m;
+        if (!m) return;
+        $('chReplyWho').textContent = m.mine ? 'You' : m.user;
+        $('chReplyText').textContent = m.body || (m.voice ? '🎤 Voice message' : 'Photo');
+        text.focus();
+    }
+    $('chReplyDrop').addEventListener('click', function () { setReply(null); });
+    // the message may be further up than what is loaded: then everything back to it is fetched
+    function goTo(id, tried) {
+        var el = items.querySelector('.ch-msg[data-id="' + id + '"]');
+        if (el) {
+            // only the list scrolls, not the page around it
+            box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - Math.max(20, (box.clientHeight - el.offsetHeight) / 2);
+            el.classList.remove('is-found'); void el.offsetWidth; el.classList.add('is-found');
+            atEnd = false;
+        } else if (!tried && oldestId && id < oldestId) {
+            fetch(B.urls.older + '?before=' + oldestId + '&to=' + id, {headers: {'Accept': 'application/json'}})
+                .then(function (r) { return r.json(); })
+                .then(function (j) { if (j.messages.length) prepend(j.messages); goTo(id, true); });
+        }
+    }
+
+    // ── changing a message: reactions, pins, tasks, text of a voice ──
+    function ask(method, url, data) {
+        return fetch(url, {method: method, body: data ? JSON.stringify(data) : undefined, headers: {'X-CSRF-TOKEN': token, 'Accept': 'application/json', 'Content-Type': 'application/json'}})
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw j; return j; }); })
+            .then(function (j) { if (j.message && j.message.id) redraw(j.message); if (j.pins) drawPins(j.pins); if (j.tasks !== undefined && !Array.isArray(j.tasks)) drawTaskCount(j.tasks); return j; });
+    }
+    function oops(j) { alert((j && (j.errors ? Object.values(j.errors)[0][0] : j.message)) || 'That did not work. Check the internet and try again.'); }
+    function redraw(m) {
+        var el = items.querySelector('.ch-msg[data-id="' + m.id + '"]');
+        if (!el || JSON.stringify(m) === JSON.stringify(el._m)) return;
+        if (m.deleted) { markDeleted(m.id); return; }
+        if (el._m.gap) m.gap = true;
+        el._m = m;
+        var fresh = bubble(m).querySelector('.ch-bubble'), old = el.querySelector('.ch-bubble');
+        var v = old.querySelector('.ch-voice'), nv = fresh.querySelector('.ch-voice');
+        if (v && nv) nv.parentNode.replaceChild(v, nv);           // a voice that is playing goes on playing
+        el.replaceChild(fresh, old);
+    }
+    var menu = $('chMenu'), menuAt = null;
+    function menuFor(m) {
+        return [
+            B.canTicket && !m.ticket && ['ticket', 'fa-ticket-alt', 'Make a ticket'],
+            B.tools && !m.task && ['task', 'fa-tasks', 'Give as a task'],
+            B.canPin && ['pin', 'fa-thumbtack', m.pinned ? 'Unpin' : 'Pin to the top'],
+            B.tools && B.current.type !== 'direct' && ['readers', 'fa-eye', 'Who has read it'],
+            B.canHear && m.voice && m.voice.text == null && ['text', 'fa-align-left', 'Write it out as text'],
+            m.can_del && ['del', 'fa-trash', 'Delete']
+        ].filter(Boolean);
+    }
+    function closeMenu() { menu.hidden = true; menuAt = null; }
+    function openMenu(btn, m, emojis) {
+        if (menuAt === btn) { closeMenu(); return; }
+        menuAt = btn; menu._id = m.id;
+        menu.className = 'ch-menu' + (emojis ? ' is-emoji' : '');
+        menu.innerHTML = emojis ? B.emoji.map(function (x) { return '<button type="button" role="menuitem" data-emoji="' + x + '">' + x + '</button>'; }).join('')
+            : menuFor(m).map(function (a) { return '<button type="button" role="menuitem" data-do="' + a[0] + '"><i class="fas ' + a[1] + '"></i> ' + a[2] + '</button>'; }).join('');
+        menu.hidden = false;
+        placeMenu();
+        menu.querySelector('button').focus({preventScroll: true});
+    }
+    // stays with its button: on a phone the closing keyboard moves everything just after the tap
+    function placeMenu() {
+        if (menu.hidden || !menuAt) return;
+        var b = menuAt.getBoundingClientRect(), v = box.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+        if (!menuAt.isConnected || b.bottom < v.top || b.top > v.bottom) { closeMenu(); return; }
+        menu.style.left = Math.max(8, Math.min(b.left, innerWidth - w - 8)) + 'px';
+        menu.style.top = (b.bottom + h + 8 > innerHeight ? Math.max(8, b.top - h - 4) : b.bottom + 4) + 'px';
+    }
+    document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('.ch-smile, .ch-more')) closeMenu(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
+    box.addEventListener('scroll', placeMenu, {passive: true});
+    window.addEventListener('resize', placeMenu);
+    function message(id) { var el = items.querySelector('.ch-msg[data-id="' + id + '"]'); return el && el._m; }
+    function msgUrl(id, what) { return B.urls.delete + '/' + id + '/' + what; }
+    menu.addEventListener('click', function (e) {
+        var b = e.target.closest('button'), id = menu._id, m = message(id);
+        if (!b || !m) return;
+        closeMenu();
+        if (b.dataset.emoji) { ask('POST', msgUrl(id, 'react'), {emoji: b.dataset.emoji}).catch(oops); return; }
+        ({
+            ticket: function () { location.href = B.urls.ticket + '?from_chat=' + id; },
+            task: function () { taskForm(m); },
+            pin: function () { ask('POST', msgUrl(id, 'pin'), {on: !m.pinned}).catch(oops); },
+            readers: function () { showReaders(id); },
+            text: function () { ask('POST', msgUrl(id, 'text')).catch(oops); },
+            del: function () {
+                if (confirm('Delete this message for everyone?')) ask('DELETE', B.urls.delete + '/' + id).then(function () { markDeleted(id); }).catch(oops);
+            }
+        })[b.dataset.do]();
     });
 
-    $('chOlder').addEventListener('click', function () {
-        var btn = this;
+    // ── the dialog: task form, task list, readers, photos ────────────
+    var dialog = $('chDialog'), dialogBody = $('chDialogBody');
+    function showDialog(title, html) { $('chDialogTitle').textContent = title; dialogBody.innerHTML = html; if (!dialog.open) dialog.showModal(); }
+    $('chDialogClose').addEventListener('click', function () { dialog.close(); });
+    dialog.addEventListener('click', function (e) { if (e.target === dialog) dialog.close(); });
+    function localTime(d) { return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
+    function taskForm(m) {
+        var said = (m.body || (m.voice && m.voice.text) || '').replace(/\s+/g, ' ').trim();
+        var who = B.assignable.filter(function (p) { return (m.mentions || []).indexOf(p.name) !== -1; })[0] || B.assignable.filter(function (p) { return p.id === B.current.other || (B.current.watch || []).indexOf(p.id) !== -1; })[0];
+        showDialog('Give as a task', '<form id="chTaskForm"><label>What has to be done<textarea name="title" rows="3" maxlength="300" required>' + esc(said.slice(0, 300)) + '</textarea></label>' +
+            '<label>Who<select name="user_id" required><option value="">Choose…</option>' + B.assignable.map(function (p) { return '<option value="' + p.id + '"' + (who && who.id === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label>' +
+            '<label>By when (optional)<input type="datetime-local" name="due_at" min="' + localTime(new Date()) + '"></label>' +
+            '<div class="ch-quick"><button type="button" data-h="1">In 1 hour</button><button type="button" data-h="3">In 3 hours</button><button type="button" data-t="0">Today 6 PM</button><button type="button" data-t="1">Tomorrow 10 AM</button></div>' +
+            '<button class="ch-primary">Give the task</button></form>');
+        var f = $('chTaskForm');
+        if (new Date().getHours() >= 18) f.querySelector('[data-t="0"]').hidden = true;
+        f.querySelector('.ch-quick').addEventListener('click', function (e) {
+            var b = e.target.closest('button'); if (!b) return;
+            var d = new Date();
+            if (b.dataset.h) d.setHours(d.getHours() + +b.dataset.h);
+            else { d.setDate(d.getDate() + +b.dataset.t); d.setHours(+b.dataset.t ? 10 : 18, 0, 0, 0); }
+            f.due_at.value = localTime(d);
+        });
+        f.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var btn = f.querySelector('.ch-primary'); btn.disabled = true;
+            ask('POST', msgUrl(m.id, 'task'), {title: f.title.value, user_id: f.user_id.value, due_at: f.due_at.value.replace('T', ' ') || null})
+                .then(function () { dialog.close(); }).catch(oops).finally(function () { btn.disabled = false; });
+        });
+    }
+    function showReaders(id) {
+        showDialog('Who has read it', '<p class="ch-none">Loading…</p>');
+        fetch(msgUrl(id, 'readers'), {headers: {'Accept': 'application/json'}}).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (j) {
+            var part = function (t, icon, names) { return '<h4><i class="fas ' + icon + '"></i> ' + t + ' (' + names.length + ')</h4><ul>' + names.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>'; };
+            dialogBody.innerHTML = '<div class="ch-readers">' + part('Read', 'fa-check-double', j.read) + part('Not yet', 'fa-clock', j.waiting) + '</div>';
+        }).catch(function () { dialogBody.innerHTML = '<p class="ch-none">Could not load. Try again.</p>'; });
+    }
+    function showTasks() {
+        if (!dialog.open) showDialog('Tasks', '<p class="ch-none">Loading…</p>');
+        fetch(B.urls.tasks, {headers: {'Accept': 'application/json'}}).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (j) {
+            var part = function (t, rows) { return rows.length ? '<h4>' + t + '</h4>' + rows.map(function (x) { return taskHtml(x, x.url); }).join('') : ''; };
+            var open = j.tasks.filter(function (t) { return !t.done; });
+            dialogBody.innerHTML = '<div class="ch-tasklist">' + (part('For me', open.filter(function (t) { return t.mine; })) + part('Given by me', open.filter(function (t) { return !t.mine; })) + part('Done today', j.tasks.filter(function (t) { return t.done; })) ||
+                '<p class="ch-none">No tasks. Open the ⋯ menu of a message and choose "Give as a task".</p>') + '</div>';
+        }).catch(function () { dialogBody.innerHTML = '<p class="ch-none">Could not load. Try again.</p>'; });
+    }
+    function drawTaskCount(n) { var c = $('chTaskCount'); if (c) { c.hidden = !n; c.textContent = n; } }
+    if ($('chTasks')) $('chTasks').addEventListener('click', showTasks);
+    // tick or remove a task, in a message or in the list
+    function taskEvents(root, after) {
+        root.addEventListener('change', function (e) {
+            var t = e.target.closest('.ch-task');
+            if (t && e.target.type === 'checkbox') ask('POST', B.urls.tasks + '/' + t.dataset.task + '/done', {done: e.target.checked}).then(after).catch(function (j) { e.target.checked = !e.target.checked; oops(j); });
+        });
+        root.addEventListener('click', function (e) {
+            var x = e.target.closest('.ch-task-x');
+            if (x && confirm('Remove this task?')) ask('DELETE', B.urls.tasks + '/' + x.closest('.ch-task').dataset.task).then(after).catch(oops);
+        });
+    }
+    taskEvents(items, function () {});
+    taskEvents(dialogBody, showTasks);
+    var photosBefore = null;
+    function morePhotos(first) {
+        fetch(B.urls.photos + (photosBefore ? '?before=' + photosBefore : ''), {headers: {'Accept': 'application/json'}}).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (j) {
+            if (first) dialogBody.innerHTML = j.photos.length ? '<div class="ch-photos"></div><button type="button" class="ch-older" id="chPhotosMore">Show older photos</button>' : '<p class="ch-none">No photos in this chat yet.</p>';
+            if (!j.photos.length) return;
+            dialogBody.querySelector('.ch-photos').insertAdjacentHTML('beforeend', j.photos.map(function (p) { return '<a href="' + esc(p.src) + '" target="_blank" rel="noopener"><img src="' + esc(p.src) + '" alt="Photo from ' + esc(p.by) + '" loading="lazy"><small>' + esc(p.by) + ', ' + esc(p.at) + '</small></a>'; }).join(''));
+            photosBefore = j.photos[j.photos.length - 1].id;
+            $('chPhotosMore').hidden = !j.more;
+            $('chPhotosMore').onclick = function () { morePhotos(false); };
+        }).catch(function () { if (first) dialogBody.innerHTML = '<p class="ch-none">Could not load. Try again.</p>'; });
+    }
+    $('chPhotos').addEventListener('click', function () { photosBefore = null; showDialog('Photos in this chat', '<p class="ch-none">Loading…</p>'); morePhotos(true); });
+
+    // ── pinned messages: tap goes to it, the next tap to the one before ──
+    var pins = [], pinAt = 0, pinBar = $('chPinned');
+    function drawPins(p) {
+        if (JSON.stringify(p) !== JSON.stringify(pins)) { pins = p; pinAt = 0; }
+        pinBar.hidden = !pins.length;
+        if (pins.length) pinBar.innerHTML = '<i class="fas fa-thumbtack"></i><span><b>' + esc(pins[pinAt].user) + '</b> ' + esc(pins[pinAt].text) + '</span>' + (pins.length > 1 ? '<small>' + (pinAt + 1) + '/' + pins.length + '</small>' : '');
+    }
+    pinBar.addEventListener('click', function () { goTo(pins[pinAt].id); pinAt = (pinAt + 1) % pins.length; drawPins(pins); });
+    items.addEventListener('click', function (e) {
+        var b = e.target.closest('.ch-answer, .ch-smile, .ch-more, .ch-react, .ch-quote');
+        if (!b) return;
+        var m = b.closest('.ch-msg')._m;
+        if (b.classList.contains('ch-answer')) setReply(m);
+        else if (b.classList.contains('ch-quote')) goTo(+b.dataset.to);
+        else if (b.classList.contains('ch-react')) ask('POST', msgUrl(m.id, 'react'), {emoji: b.dataset.emoji}).catch(oops);
+        else openMenu(b, m, b.classList.contains('ch-smile'));
+    });
+
+    // ── @Name: the list above the message box ────────────────────────
+    var names = $('chNames'), picks = [], pick = 0;
+    function typed() {
+        var before = text.value.slice(0, text.selectionStart), m = /(^|[\s(])@([^@\n]{0,40})$/.exec(before);
+        return m ? {q: m[2].toLowerCase(), at: before.length - m[2].length - 1} : null;
+    }
+    function drawNames() {
+        var t = B.mentionable.length ? typed() : null;
+        picks = t ? B.mentionable.filter(function (p) {
+            var n = p.name.toLowerCase();
+            return n.indexOf(t.q) === 0 || (t.q && n.indexOf(' ' + t.q) !== -1);
+        }).slice(0, 8) : [];
+        pick = Math.min(pick, Math.max(picks.length - 1, 0));
+        names.hidden = !picks.length;
+        names.innerHTML = picks.map(function (p, i) {
+            return '<button type="button" role="option" data-i="' + i + '" aria-selected="' + (i === pick) + '" class="' + (i === pick ? 'is-on' : '') + '">' + esc(p.name) + ' <small>' + esc(p.role) + '</small></button>';
+        }).join('');
+    }
+    function choose(i) {
+        var t = typed(), p = picks[i];
+        if (!t || !p) return;
+        var end = text.selectionStart, head = text.value.slice(0, t.at) + '@' + p.name + ' ';
+        text.value = head + text.value.slice(end);
+        text.focus();
+        text.setSelectionRange(head.length, head.length);
+        pick = 0; drawNames();
+    }
+    text.addEventListener('input', function () { pick = 0; drawNames(); });
+    text.addEventListener('click', drawNames);
+    text.addEventListener('blur', function () { names.hidden = true; });
+    names.addEventListener('mousedown', function (e) { e.preventDefault(); });       // keeps the keyboard open
+    names.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) choose(+b.dataset.i); });
+    text.addEventListener('keydown', function (e) {
+        if (names.hidden || e.isComposing) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { pick = (pick + (e.key === 'ArrowDown' ? 1 : -1) + picks.length) % picks.length; drawNames(); }
+        else if (e.key === 'Enter' || e.key === 'Tab') choose(pick);
+        else if (e.key === 'Escape') names.hidden = true;
+        else return;
+        e.preventDefault();
+        e.stopImmediatePropagation();               // Enter picks the name, it does not send
+    });
+
+    function loadOlder() {
+        var btn = $('chOlder');
         btn.disabled = true;
-        fetch(B.urls.older + '?before=' + oldestId, {headers: {'Accept': 'application/json'}})
+        return fetch(B.urls.older + '?before=' + oldestId, {headers: {'Accept': 'application/json'}})
             .then(function (r) { return r.json(); })
             .then(function (j) { if (j.messages.length) prepend(j.messages); btn.hidden = j.messages.length < 60; })
             .finally(function () { btn.disabled = false; });
-    });
+    }
+    $('chOlder').addEventListener('click', loadOlder);
 
     // ── who is online ────────────────────────────────────────────────
     function online(id) { var p = B.presence[id]; return !!(p && p.on); }
@@ -224,9 +508,11 @@
                 '<span class="ch-avatar is-' + c.type + '">' + avatar + '</span>' +
                 '<span class="ch-item-text"><span class="ch-item-top"><b>' + esc(c.title) + '</b><time>' + esc(shortWhen(c.at)) + '</time></span>' +
                 '<p>' + esc(c.last || c.sub) + '</p></span>' +
+                (c.mention && c.id !== B.current.id ? '<span class="ch-badge ch-you" title="Someone mentioned you">@</span>' : '') +
                 (c.unread ? '<span class="ch-badge">' + (c.unread > 99 ? '99+' : c.unread) + '</span>' : '') + '</a>';
-        }).join('') : '<p class="ch-none">No chat found.</p>';
+        }).join('') : (q.length > 1 ? '' : '<p class="ch-none">No chat found.</p>');
         if (q) drawPeople(q, true);
+        if (q && found.q === q) drawFound();
         var total = chats.reduce(function (s, c) { return s + (c.id === B.current.id ? 0 : c.unread); }, 0);
         if (window.panelChatBadge) window.panelChatBadge(total);
     }
@@ -253,7 +539,23 @@
         this.classList.toggle('is-on', show);
         if (show) drawPeople('', false);
     });
-    find.addEventListener('input', function () { peopleBox.hidden = true; list.hidden = false; drawList(B.chats); });
+    find.addEventListener('input', function () { peopleBox.hidden = true; list.hidden = false; drawList(B.chats); lookUp(); });
+    // messages with these words, from every chat this person can read
+    var found = {q: '', rows: []}, findTimer = null;
+    function drawFound() {
+        list.insertAdjacentHTML('beforeend', '<div class="ch-sep">Messages</div>' + (found.rows.map(function (r) {
+            return '<a role="listitem" class="ch-item" href="' + esc(r.url) + '"><span class="ch-item-text"><span class="ch-item-top"><b>' + esc(r.chat) + '</b><time>' + esc(shortWhen(r.at)) + '</time></span><p class="ch-found">' + esc(r.user) + ': ' + esc(r.text) + '</p></span></a>';
+        }).join('') || '<p class="ch-none">No message with these words.</p>'));
+    }
+    function lookUp() {
+        clearTimeout(findTimer);
+        var q = find.value.trim();
+        if (q.length < 2) return;
+        findTimer = setTimeout(function () {
+            fetch(B.urls.search + '?q=' + encodeURIComponent(q), {headers: {'Accept': 'application/json'}}).then(function (r) { if (!r.ok) throw r; return r.json(); })
+                .then(function (j) { if (find.value.trim() !== q) return; found = {q: q.toLowerCase(), rows: j.results}; drawList(B.chats); }).catch(function () {});
+        }, 350);
+    }
 
     // ── sending ──────────────────────────────────────────────────────
     function grow() { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, 140) + 'px'; }
@@ -299,10 +601,11 @@
         var fd = new FormData();
         fd.append('body', body);
         if (photo) fd.append('photo', photo);
+        if (replyTo) fd.append('reply_to', replyTo);
         fetch(B.urls.send, {method: 'POST', body: fd, headers: {'X-CSRF-TOKEN': token, 'Accept': 'application/json'}})
             .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw j; return j; }); })
             .then(function (j) {
-                text.value = ''; grow(); photo = null; $('chPreview').hidden = true;
+                text.value = ''; grow(); photo = null; $('chPreview').hidden = true; setReply(null); drawNames();
                 append([j.message]); toBottom();
             })
             .catch(function (j) {
@@ -377,9 +680,10 @@
             var fd = new FormData();
             fd.append('voice', r.blob, 'voice');
             fd.append('seconds', r.seconds);
+            if (replyTo) fd.append('reply_to', replyTo);
             return fetch(B.urls.send, {method: 'POST', body: fd, headers: {'X-CSRF-TOKEN': token, 'Accept': 'application/json'}});
         }).then(function (x) { return x.json().then(function (j) { if (!x.ok) throw j; return j; }); })
-            .then(function (j) { recClose(); append([j.message]); toBottom(); })
+            .then(function (j) { recClose(); setReply(null); append([j.message]); toBottom(); })
             .catch(function (j) {
                 // the recording is kept: tap send again
                 $('chRecText').textContent = 'Not sent, tap to try again';
@@ -390,10 +694,10 @@
     window.addEventListener('beforeunload', function (e) { if (rec) { e.preventDefault(); e.returnValue = ''; } });
 
     // ── news every few seconds (no websockets on the hosted panel) ───
-    var timer = null, failures = 0;
+    var timer = null, failures = 0, since = B.now;
     function poll() {
         clearTimeout(timer);
-        var url = B.urls.feed + '?c=' + B.current.id + '&after=' + lastId + '&read=' + (document.hidden ? 0 : 1);
+        var url = B.urls.feed + '?c=' + B.current.id + '&after=' + lastId + '&since=' + since + '&read=' + (document.hidden ? 0 : 1);
         fetch(url, {headers: {'Accept': 'application/json'}})
             .then(function (r) { if (!r.ok) throw r; return r.json(); })
             .then(function (j) {
@@ -403,10 +707,11 @@
                     append(j.messages);
                     if (fresh && window.panelChatSound) window.panelChatSound();
                 }
-                (j.deleted || []).forEach(function (id) {
-                    var b = items.querySelector('.ch-msg[data-id="' + id + '"] .ch-bubble:not(.is-deleted)');
-                    if (b) b.outerHTML = '<div class="ch-bubble is-deleted"><i class="fas fa-ban"></i> Message deleted</div>';
-                });
+                (j.deleted || []).forEach(markDeleted);
+                (j.changed || []).forEach(redraw);
+                since = j.now;
+                drawPins(j.pins || []);
+                drawTaskCount(j.tasks);
                 if (j.seen !== seenUpTo) { seenUpTo = j.seen; drawSeen(); }
                 B.presence = j.presence || {};
                 drawHeadPresence();
@@ -459,7 +764,10 @@
     $('chOlder').hidden = B.messages.length < 60;
     drawList(B.chats);
     drawHeadPresence();
+    drawPins(B.pins);
+    drawTaskCount(B.taskCount);
     toBottom();
+    if (B.target) goTo(B.target);
     if (!coarse) text.focus();
     setTimeout(poll, 1500);
 })();

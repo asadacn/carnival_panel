@@ -242,6 +242,18 @@ Route::get('chat/with/{userId}', [App\Http\Controllers\ChatController::class, 'd
 Route::get('chat/{conversationId}/messages', [App\Http\Controllers\ChatController::class, 'older'])->whereNumber('conversationId')->name('chat.older');
 Route::post('chat/{conversationId}/messages', [App\Http\Controllers\ChatController::class, 'send'])->whereNumber('conversationId')->middleware('throttle:60,1')->name('chat.send');
 Route::delete('chat/messages/{messageId}', [App\Http\Controllers\ChatController::class, 'destroy'])->whereNumber('messageId')->name('chat.destroy');
+Route::prefix('chat/messages/{messageId}')->where(['messageId' => '[0-9]+'])->middleware('throttle:60,1')->group(function () {
+    Route::post('react', [App\Http\Controllers\ChatToolController::class, 'react'])->name('chat.react');
+    Route::post('pin', [App\Http\Controllers\ChatToolController::class, 'pin'])->name('chat.pin');
+    Route::get('readers', [App\Http\Controllers\ChatToolController::class, 'readers'])->name('chat.readers');
+    Route::post('text', [App\Http\Controllers\ChatToolController::class, 'text'])->name('chat.text');
+    Route::post('task', [App\Http\Controllers\ChatToolController::class, 'task'])->name('chat.task');
+});
+Route::get('chat/tasks', [App\Http\Controllers\ChatToolController::class, 'tasks'])->name('chat.tasks');
+Route::post('chat/tasks/{taskId}/done', [App\Http\Controllers\ChatToolController::class, 'done'])->whereNumber('taskId')->name('chat.tasks.done');
+Route::delete('chat/tasks/{taskId}', [App\Http\Controllers\ChatToolController::class, 'drop'])->whereNumber('taskId')->name('chat.tasks.drop');
+Route::get('chat/search', [App\Http\Controllers\ChatToolController::class, 'search'])->middleware('throttle:60,1')->name('chat.search');
+Route::get('chat/{conversationId}/photos', [App\Http\Controllers\ChatToolController::class, 'photos'])->whereNumber('conversationId')->name('chat.photos');
 Route::post('chat/push', [App\Http\Controllers\ChatController::class, 'subscribe'])->middleware('throttle:20,1')->name('chat.push.store');
 Route::delete('chat/push', [App\Http\Controllers\ChatController::class, 'unsubscribe'])->name('chat.push.destroy');
 Route::get('chat/files/{messageId}', [App\Http\Controllers\ChatController::class, 'file'])->whereNumber('messageId')->name('chat.file');

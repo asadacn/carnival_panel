@@ -6,6 +6,8 @@ use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\ChatTools;
+use App\Services\NoticeSettings;
 use App\Services\TeamChat;
 use App\Services\WebPush;
 use App\Support\Roles;
@@ -35,6 +37,9 @@ class ChatController extends Controller
         abort_unless($current && $this->chat->canSee($me, $current), 404);
         $this->chat->touch($me);
         $people = $this->chat->people($me);
+        $tools = app(ChatTools::class);
+        $now = now()->getTimestamp();
+        $target = max(0, (int) $request->query('m'));      // opened from a search result, pin or task
 
         return view('chat.index', [
             'ready'    => true,
@@ -43,7 +48,18 @@ class ChatController extends Controller
             'presence' => $this->chat->presence($people->pluck('id')),
             'current'  => $this->header($current, $me),
             'messages' => $this->chat->messages($current, $me),
+            'now'      => $now,
+            'target'   => $target,
             'seen'     => $this->chat->seenUpTo($current, $me),
+            'extras'   => TeamChat::extras(),
+            'tools'    => ChatTools::ready(),
+            'canPin'   => $tools->canPin($me, $current),
+            'canHear'  => ChatTools::canHear(),
+            'pins'     => $tools->pins($current),
+            'assignable' => ChatTools::ready() ? $tools->assignable($current, $me)->map(fn (User $u) => ['id' => $u->id, 'name' => $u->id === $me->id ? 'Me' : $u->name])->all() : [],
+            'taskCount' => $tools->openCount($me),
+            'mentionable' => $this->chat->mentionable($current, $me)->map(fn (User $u) => ['id' => $u->id, 'name' => trim($u->name), 'role' => Roles::label($u->role)])->all(),
+            'canTicket' => TeamChat::extras() && !$current->isTicket() && Roles::allows($me, 'tickets.handle'),
         ]);
     }
 
@@ -73,6 +89,8 @@ class ChatController extends Controller
         $me = $request->user();
         $c = $this->conversation($request, (int) $request->query('c'));
         $this->chat->touch($me);
+        $tools = app(ChatTools::class);
+        $now = now()->getTimestamp();
         $messages = $this->chat->messages($c, $me, max(0, (int) $request->query('after')));
         if ($request->boolean('read')) {
             $this->chat->markRead($me, $c);
@@ -82,6 +100,10 @@ class ChatController extends Controller
             'messages' => $messages,
             'seen'     => $this->chat->seenUpTo($c, $me),
             'deleted'  => ChatMessage::where('conversation_id', $c->id)->where('deleted_at', '>=', now()->subMinutes(2))->pluck('id'),
+            'changed'  => $this->chat->changed($c, $me, (int) $request->query('since'), (int) $request->query('after')),
+            'now'      => $now,
+            'pins'     => $tools->pins($c),
+            'tasks'    => $tools->openCount($me),
             'chats'    => $this->chat->summaries($me, $c->id),
             'presence' => $this->chat->presence($this->chat->people($me)->pluck('id')),
         ]);
@@ -90,6 +112,9 @@ class ChatController extends Controller
     public function older(Request $request, $conversationId)
     {
         $c = $this->conversation($request, (int) $conversationId);
+        if ($request->filled('to')) {
+            return response()->json(['messages' => $this->chat->backTo($c, $request->user(), (int) $request->query('to'), max(1, (int) $request->query('before')))]);
+        }
 
         return response()->json(['messages' => $this->chat->messages($c, $request->user(), null, max(1, (int) $request->query('before')))]);
     }
@@ -99,6 +124,7 @@ class ChatController extends Controller
         $c = $this->conversation($request, (int) $conversationId);
         $request->validate([
             'body'  => 'nullable|string|max:' . TeamChat::MAX_TEXT,
+            'reply_to' => 'nullable|integer|min:1',
             'photo' => 'nullable|file|image|mimes:jpeg,jpg,png,webp,gif|max:8192',
             'voice' => 'nullable|file|max:8192',
             'seconds' => 'required_with:voice|integer|min:1|max:' . (TeamChat::MAX_VOICE_SECONDS + 5),
@@ -115,10 +141,11 @@ class ChatController extends Controller
         if (!$voice && trim((string) $request->input('body')) === '' && !$request->hasFile('photo')) {
             return response()->json(['message' => 'Write something or add a photo.'], 422);
         }
+        $replyTo = $request->filled('reply_to') ? (int) $request->input('reply_to') : null;
         if ($voice) {
-            $m = $this->chat->send($request->user(), $c, null, $voice, (int) $request->input('seconds'));
+            $m = $this->chat->send($request->user(), $c, null, $voice, (int) $request->input('seconds'), $replyTo);
         } else {
-            $m = $this->chat->send($request->user(), $c, $request->input('body'), $request->file('photo'));
+            $m = $this->chat->send($request->user(), $c, $request->input('body'), $request->file('photo'), null, $replyTo);
         }
 
         // phone notifications after the answer has gone out, so sending never waits on push services
@@ -128,6 +155,9 @@ class ChatController extends Controller
                 $this->chat->notify($m, $sender);
             } catch (\Throwable $e) {
                 Log::warning('Chat push failed', ['message' => $m->id, 'error' => $e->getMessage()]);
+            }
+            if ($m->isVoice() && ChatTools::canHear() && app(NoticeSettings::class)->get('voice_text')) {
+                app(ChatTools::class)->writeOut($m);
             }
         });
 

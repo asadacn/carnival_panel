@@ -56,8 +56,80 @@
     .ch-msg.is-mine .ch-bubble.is-deleted{background:transparent;color:var(--cv-muted);border-color:var(--cv-line)}
     .ch-bubble img{display:block;max-width:100%;max-height:320px;border-radius:10px;margin:2px 0 4px;cursor:zoom-in;background:var(--cv-soft)}
     .ch-meta{display:flex;gap:6px;justify-content:flex-end;align-items:center;font-size:10.5px;opacity:.7;margin-top:2px;white-space:nowrap}
-    .ch-del{border:0;background:none;padding:0 2px;color:inherit;opacity:0;cursor:pointer;font-size:11px}
-    .ch-msg:hover .ch-del,.ch-del:focus{opacity:1}
+    .ch-act{border:0;background:none;padding:2px 4px;color:inherit;opacity:0;cursor:pointer;font-size:12px}
+    .ch-msg:hover .ch-act,.ch-act:focus{opacity:1}
+    .ch-meta time{margin-left:auto}
+    .ch-at{font-weight:800;color:var(--cv-brand)}
+    .ch-msg.is-mine .ch-at{color:#FF9CCB}
+    .ch-msg.is-for-me .ch-bubble{border-color:#F3B5D2;background:#FFF5FA}
+    .ch-quote{display:block;width:100%;margin:2px 0 6px;padding:5px 9px;border:0;border-left:3px solid var(--cv-brand);border-radius:8px;background:rgba(19,34,79,.06);color:inherit;text-align:left;font-size:12.5px;line-height:1.35;white-space:normal}
+    .ch-msg.is-mine .ch-quote{background:rgba(255,255,255,.13)}
+    .ch-quote b,.ch-quote span{display:block;overflow-wrap:anywhere}
+    .ch-msg.is-found .ch-bubble{animation:chFound 1.6s}
+    @keyframes chFound{0%,60%{box-shadow:0 0 0 4px rgba(229,38,123,.35)}100%{box-shadow:none}}
+    .ch-card{margin:7px 0 4px;padding:10px 12px;border:1px solid var(--cv-line);border-radius:12px;background:#fff;color:var(--cv-ink);white-space:normal;font-size:13px;line-height:1.4;min-width:min(250px,100%)}
+    .ch-card-top{display:flex;align-items:flex-start;gap:8px}
+    .ch-card-top b{flex:1;min-width:0;font-size:14px}
+    .ch-card small{display:block;color:var(--cv-muted);font-size:12px}
+    .ch-state{flex:none;padding:1px 8px;border-radius:20px;background:#EAF8F0;color:#137A3E;font-size:11px;font-weight:800}
+    .ch-state.is-bad{background:#FFF1F0;color:#B42318}
+    .ch-due{font-weight:700;color:#B42318}
+    .ch-card-go{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+    .ch-msg .ch-bubble .ch-card-go a{padding:5px 11px;border:1px solid var(--cv-line);border-radius:9px;color:var(--cv-navy);font-size:12.5px;font-weight:700;text-decoration:none}
+    .ch-chip{display:inline-block;margin:5px 0 2px;padding:3px 10px;border-radius:20px;background:var(--cv-orange);color:#241400;font-size:12px;font-weight:800;text-decoration:none!important}
+    .ch-msg.is-mine .ch-bubble a.ch-chip,.ch-msg .ch-bubble a.ch-chip{color:#241400}
+    .ch-found{white-space:normal!important}
+    .ch-said{margin:2px 0 4px;padding:6px 10px;border-radius:9px;background:rgba(19,34,79,.06);font-size:13.5px;max-width:420px}
+    .ch-msg.is-mine .ch-said{background:rgba(255,255,255,.13)}
+    .ch-reacts{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0 2px;white-space:normal}
+    .ch-react{min-height:27px;padding:1px 9px;border:1px solid var(--cv-line);border-radius:20px;background:#fff;color:var(--cv-ink);font-size:13px;font-weight:700}
+    .ch-react.is-mine-too{border-color:var(--cv-brand);background:var(--cv-brand-soft)}
+    .ch-task{display:flex;align-items:flex-start;gap:10px;margin:7px 0 4px;padding:9px 11px;border:1px solid var(--cv-line);border-left:4px solid var(--cv-sky);border-radius:11px;background:#fff;color:var(--cv-ink);white-space:normal;font-size:13.5px;line-height:1.35}
+    .ch-task.is-late{border-left-color:#D92D20}.ch-task.is-late small{color:#B42318}
+    .ch-task.is-done{border-left-color:#22B573}.ch-task.is-done b,.ch-task.is-done a{text-decoration:line-through;opacity:.7}
+    .ch-task input{width:21px;height:21px;flex:none;margin:0;accent-color:#22B573}
+    .ch-task div{flex:1;min-width:0;overflow-wrap:anywhere}
+    .ch-task small{display:block;margin-top:2px;color:var(--cv-muted);font-size:12px}
+    .ch-task a{color:var(--cv-ink);font-weight:700}
+    .ch-task-x{flex:none;width:28px;height:28px;margin:-4px -5px 0 0;border:0;background:none;color:var(--cv-muted)}
+    .ch-tasks-btn{position:relative}
+    .ch-tasks-btn .ch-badge{position:absolute;top:-7px;right:-7px}
+    .ch-badge[hidden]{display:none}
+    .ch-pinned{display:flex;align-items:center;gap:10px;width:100%;flex:none;min-height:40px;padding:8px 16px;border:0;border-bottom:1px solid var(--cv-line);background:#FFFAEE;color:#6B4A00;text-align:left;font-size:13px}
+    .ch-pinned[hidden],.ch-menu[hidden]{display:none}
+    .ch-pinned span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ch-menu{position:fixed;z-index:1200;min-width:210px;padding:6px;background:#fff;border:1px solid var(--cv-line);border-radius:14px;box-shadow:0 14px 34px -10px rgba(19,34,79,.35)}
+    .ch-menu button{display:flex;align-items:center;gap:11px;width:100%;min-height:42px;padding:8px 12px;border:0;border-radius:9px;background:none;color:var(--cv-ink);font-size:14px;text-align:left}
+    .ch-menu button:hover,.ch-menu button:focus-visible{background:var(--cv-soft)}
+    .ch-menu button i{width:18px;text-align:center;color:var(--cv-muted)}
+    .ch-menu.is-emoji{display:flex;min-width:0}
+    .ch-menu.is-emoji[hidden]{display:none}
+    .ch-menu.is-emoji button{width:44px;justify-content:center;padding:0;font-size:22px}
+    .ch-dialog{width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 40px);padding:18px 20px 20px;border:0;border-radius:18px;color:var(--cv-ink);overflow-y:auto}
+    .ch-dialog::backdrop{background:rgba(19,34,79,.5)}
+    .ch-dialog-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+    .ch-dialog-head h3{flex:1;margin:0;font-size:18px;font-weight:800;color:var(--cv-navy)}
+    .ch-dialog h4{margin:14px 0 6px;font-size:13px;font-weight:800;color:var(--cv-muted)}
+    .ch-dialog label{display:block;margin-bottom:12px;font-weight:700;font-size:13.5px}
+    .ch-dialog textarea,.ch-dialog select,.ch-dialog input[type=datetime-local]{display:block;width:100%;min-height:44px;margin-top:5px;padding:9px 12px;border:1px solid var(--cv-line);border-radius:11px;background:#fff;font-size:15px;color:var(--cv-ink)}
+    .ch-quick{display:flex;flex-wrap:wrap;gap:7px;margin:-4px 0 16px}
+    .ch-quick button{min-height:36px;padding:5px 12px;border:1px solid var(--cv-line);border-radius:20px;background:var(--cv-soft);color:var(--cv-navy);font-size:12.5px;font-weight:700}
+    .ch-quick button[hidden]{display:none}
+    .ch-primary{width:100%;min-height:46px;border:0;border-radius:12px;background:var(--cv-brand);color:#fff;font-weight:800}
+    .ch-readers ul{margin:0;padding:0;list-style:none}.ch-readers li{padding:7px 0;border-bottom:1px solid var(--cv-line)}
+    .ch-photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+    .ch-photos img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--cv-soft)}
+    .ch-photos small{display:block;font-size:11px;color:var(--cv-muted)}
+    .ch-reply{display:flex;align-items:center;gap:11px;padding:8px 12px 8px 16px;background:#fff;border-top:1px solid var(--cv-line);color:var(--cv-brand)}
+    .ch-reply[hidden],.ch-names[hidden]{display:none}
+    .ch-reply div{flex:1;min-width:0;font-size:12.5px}
+    .ch-reply b,.ch-reply span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ch-reply span{color:var(--cv-muted)}
+    .ch-names{max-height:230px;overflow-y:auto;flex:none;background:#fff;border-top:1px solid var(--cv-line);padding:5px 8px}
+    .ch-names button{display:flex;align-items:baseline;gap:8px;width:100%;min-height:42px;padding:9px 11px;border:0;border-radius:10px;background:none;text-align:left;font-size:14px;color:var(--cv-ink)}
+    .ch-names button.is-on,.ch-names button:hover{background:var(--cv-brand-soft)}
+    .ch-names small{color:var(--cv-muted)}
+    .ch-you{background:var(--cv-orange);color:#241400}
     .ch-seen{font-size:11px;color:var(--cv-muted);text-align:right;margin:2px 4px 0}
     .ch-empty{text-align:center;color:var(--cv-muted);margin-top:30px}
     .ch-sending .ch-bubble{opacity:.55}
@@ -96,6 +168,6 @@
         .ch-back{display:grid}
         .ch-headbtn span{display:none}
         .ch-bubble{max-width:86%}
-        .ch-del{opacity:.6}
+        .ch-act{opacity:.75;padding:7px 9px;font-size:13px;margin:-3px 0}
     }
 </style>

@@ -43,6 +43,11 @@
             <label class="nt-line"><input type="checkbox" name="repeat_on" value="1" @if ($v('repeat_on')) checked @endif> <span>Tell us <small>{{ $devices('repeat') }}</small></span></label>
             <div class="nt-time">From <input type="number" name="repeat_count" min="2" max="10" value="{{ $v('repeat_count') }}" aria-label="Number of tickets" required> tickets in <input type="number" name="repeat_days" min="7" max="90" value="{{ $v('repeat_days') }}" aria-label="Number of days" required> days</div>
         </section>
+        <section class="nt-card">
+            <h2>Voice messages as text</h2>
+            <p>Under each voice message in Team Chat the AI writes what is said, so it can be read and searched.</p>
+            <label class="nt-line"><input type="checkbox" name="voice_text" value="1" @if ($v('voice_text')) checked @endif> <span>Write every voice message out <small>{{ $canHear ? 'The recording is sent to Google Gemini. When off, it can still be done for one message from its menu' : 'Needs a Gemini key in .env and the chat migration' }}</small></span></label>
+        </section>
         <button class="nt-btn">Save</button>
     </form>
 

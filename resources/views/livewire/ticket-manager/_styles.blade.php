@@ -161,6 +161,11 @@
     .tk-ai-sms small { color: #64748b; font-size: .76rem; }
     @keyframes tkAiIn { from { opacity: .001; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
+    .tk-from-chat { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 11px 14px; border-radius: 14px; background: #EEF4FF; color: #13224F; }
+    .tk-from-chat div { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: .88rem; }
+    .tk-from-chat b, .tk-from-chat span { display: block; }
+    .tk-from-chat a { flex: none; font-weight: 700; font-size: .85rem; }
+
     /* Clients who keep complaining */
     .tk-again { margin: 0 0 14px; border: 1px solid #F3D9A4; border-radius: 16px; background: #FFFAEE; }
     .tk-again summary { padding: 13px 16px; cursor: pointer; color: #6B4A00; font-size: .9rem; }

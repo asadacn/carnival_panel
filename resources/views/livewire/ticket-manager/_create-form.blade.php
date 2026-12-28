@@ -16,6 +16,15 @@
         </div>
     </div>
 
+    @if ($chatMessage)
+        <div class="tk-from-chat">
+            <i class="fas fa-comment-dots"></i>
+            <div><b>From team chat, {{ optional($chatMessage->user)->name ?: 'Removed user' }}</b>
+                <span>{{ app(\App\Services\TeamChat::class)->preview($chatMessage) }}</span></div>
+            <a href="{{ route('chat.index', ['c' => $chatMessage->conversation_id]) }}">Back to chat</a>
+        </div>
+    @endif
+
     {{-- what kind of ticket --}}
     <div class="tk-kind" role="radiogroup" aria-label="Ticket kind">
         <button type="button" class="{{ $ticketKind === 'support' ? 'on' : '' }}" wire:click="$set('ticketKind', 'support')"><i class="fas fa-headset me-1"></i>Complaint / support</button>

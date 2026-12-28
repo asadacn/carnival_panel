@@ -22,6 +22,7 @@ class NoticeSettings
         'repeat_on'        => true,       // same client complaining again and again
         'repeat_count'     => 3,
         'repeat_days'      => 30,
+        'voice_text'       => true,       // team chat: voice messages are written out by the AI
     ];
 
     public function all(): array

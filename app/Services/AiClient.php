@@ -38,29 +38,39 @@ class AiClient
     /**
      * One structured-output request. $depth "quick" for short sorting / writing jobs,
      * "think" for questions about numbers that need a little reasoning.
+     *
+     * @param array<int, array{type: string, data: string}> $files recordings to listen to (Gemini only, see canHear())
      */
-    public function ask(string $system, string $prompt, array $schema, string $purpose, string $depth = 'quick'): ?array
+    public function ask(string $system, string $prompt, array $schema, string $purpose, string $depth = 'quick', array $files = []): ?array
     {
-        if (!$this->enabled()) {
+        if (!$this->enabled() || ($files && !$this->canHear())) {
             return null;
         }
 
         return $this->provider() === 'anthropic'
             ? $this->askClaude($system, $prompt, $schema, $purpose, $depth)
-            : $this->askGemini($system, $prompt, $schema, $purpose, $depth);
+            : $this->askGemini($system, $prompt, $schema, $purpose, $depth, $files);
+    }
+
+    /** Recordings: only Gemini takes audio here. */
+    public function canHear(): bool
+    {
+        return $this->enabled() && $this->provider() === 'gemini';
     }
 
     /** Google Gemini, generateContent REST call with a JSON schema for the answer. */
-    private function askGemini(string $system, string $prompt, array $schema, string $purpose, string $depth): ?array
+    private function askGemini(string $system, string $prompt, array $schema, string $purpose, string $depth, array $files = []): ?array
     {
+        $parts = array_map(fn ($f) => ['inlineData' => ['mimeType' => $f['type'], 'data' => base64_encode($f['data'])]], $files);
+        $parts[] = ['text' => $prompt];
         $model = (string) config('services.gemini.model', 'gemini-3.5-flash-lite');
 
         try {
-            $response = Http::timeout((int) config('services.gemini.timeout', 25))
+            $response = Http::timeout((int) config('services.gemini.timeout', 25) * ($files ? 2 : 1))
                 ->withHeaders(['x-goog-api-key' => (string) config('services.gemini.api_key')])
                 ->post('https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent', [
                     'systemInstruction' => ['parts' => [['text' => $system]]],
-                    'contents'          => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
+                    'contents'          => [['role' => 'user', 'parts' => $parts]],
                     'generationConfig'  => [
                         'responseMimeType'   => 'application/json',
                         'responseJsonSchema' => $schema,

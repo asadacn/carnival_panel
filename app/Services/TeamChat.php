@@ -39,6 +39,7 @@ class TeamChat
     private const CLOSED = ['closed', 'resolved'];
 
     private static $ready;
+    private static $extras;
 
     /** False until the chat migration has run. */
     public static function ready(): bool
@@ -48,6 +49,16 @@ class TeamChat
         }
 
         return self::$ready;
+    }
+
+    /** Replies, @mentions and tickets from messages: false until their migration has run. */
+    public static function extras(): bool
+    {
+        if (self::$extras === null) {
+            self::$extras = self::ready() && Schema::hasColumn('chat_messages', 'reply_to_id');
+        }
+
+        return self::$extras;
     }
 
     public static function canChat($user): bool
@@ -169,6 +180,34 @@ class TeamChat
             ->values();
     }
 
+    /** People who can be written as @Name here (everyone else who can read this chat). */
+    public function mentionable(ChatConversation $c, User $me): Collection
+    {
+        if ($c->isDirect() || !static::extras()) {
+            return collect();
+        }
+
+        return $this->people($me)->filter(fn (User $u) => Roles::isActive($u) && $this->canSee($u, $c))->values();
+    }
+
+    /** @return int[] who is meant by the @Names in a text */
+    private function mentionedIn(string $body, ChatConversation $c, User $me): array
+    {
+        if (strpos($body, '@') === false) {
+            return [];
+        }
+        $ids = [];
+        // longest name first, and taken out once found: "@Rafiq Hasan" is not also "@Rafiq"
+        foreach ($this->mentionable($c, $me)->groupBy(fn ($u) => mb_strtolower(trim($u->name)))->sortByDesc(fn ($g, $name) => mb_strlen($name)) as $name => $group) {
+            $body = preg_replace('/(?<![^\s(])@' . preg_quote((string) $name, '/') . '(?![\p{L}\p{M}\p{N}])/iu', ' ', $body, -1, $hits) ?? $body;
+            if ($hits) {
+                $ids = array_merge($ids, $group->pluck('id')->map(fn ($id) => (int) $id)->all());
+            }
+        }
+
+        return array_slice($ids, 0, 30);
+    }
+
     /**
      * Every chat this user should see in the list: the office group, direct chats that have
      * messages, and ticket chats with messages (open tickets, or ones they follow / work on).
@@ -242,6 +281,21 @@ class TeamChat
             ->all();
     }
 
+    /** Chats with an unread message that says @me. @return int[] conversation ids */
+    private function unreadMentions(User $me, array $counts): array
+    {
+        if (!$counts || !static::extras()) {
+            return [];
+        }
+
+        return DB::table('chat_messages as m')
+            ->leftJoin('chat_reads as r', fn ($j) => $j->on('r.conversation_id', '=', 'm.conversation_id')->where('r.user_id', '=', $me->id))
+            ->whereIn('m.conversation_id', array_keys($counts))->whereNull('m.deleted_at')
+            ->where('m.mentions', 'like', '%,' . (int) $me->id . ',%')
+            ->whereRaw('m.id > COALESCE(r.last_read_id, 0)')
+            ->distinct()->pluck('m.conversation_id')->map(fn ($id) => (int) $id)->all();
+    }
+
     /** For the navbar: how many unread, and the newest one (to pop up). */
     public function unreadSummary(User $me): array
     {
@@ -256,7 +310,7 @@ class TeamChat
                 $c = $visible->firstWhere('id', $m->conversation_id);
                 $latest = [
                     'id'   => $m->id,
-                    'from' => optional($m->user)->name ?: 'Someone',
+                    'from' => (optional($m->user)->name ?: 'Someone') . (in_array((int) $me->id, $m->mentionIds(), true) ? ' mentioned you' : ''),
                     'chat' => $c ? $this->title($c, $me) : '',
                     'text' => $this->preview($m),
                     'href' => route('chat.index', ['c' => $m->conversation_id]),
@@ -287,12 +341,13 @@ class TeamChat
     {
         $visible = $this->visible($me, $alsoId);
         $counts = $this->unreadCounts($me, $visible);
+        $mentioned = $this->unreadMentions($me, $counts);
         $lastIds = ChatMessage::whereIn('conversation_id', $visible->pluck('id'))
             ->groupBy('conversation_id')->selectRaw('MAX(id) as id')->pluck('id');
         $last = ChatMessage::with('user')->whereIn('id', $lastIds)->get()->keyBy('conversation_id');
         $others = User::whereIn('id', $visible->where('type', ChatConversation::DIRECT)->map(fn ($c) => $c->otherUserId($me->id)))->get()->keyBy('id');
 
-        return $visible->map(function (ChatConversation $c) use ($me, $counts, $last, $others) {
+        return $visible->map(function (ChatConversation $c) use ($me, $counts, $last, $others, $mentioned) {
             $m = $last->get($c->id);
             $sub = '';
             $icon = 'fa-users';
@@ -315,6 +370,7 @@ class TeamChat
                 'icon'    => $icon,
                 'initial' => mb_strtoupper(mb_substr($title, 0, 1)),
                 'unread'  => $counts[$c->id] ?? 0,
+                'mention' => in_array((int) $c->id, $mentioned, true),
                 'last'    => $m ? (((int) $m->user_id === (int) $me->id ? 'You' : Str::before((string) optional($m->user)->name, ' ')) . ': ' . $this->preview($m)) : ($c->isTeam() ? 'Everyone in the office' : ''),
                 'at'      => $m ? $m->created_at->toIso8601String() : null,
                 'ticket'  => $c->isTicket() ? $c->ticket_id : null,
@@ -333,6 +389,10 @@ class TeamChat
         }
 
         if ($m->isVoice()) {
+            if ($m->words() !== '') {
+                return '🎤 ' . Str::limit(preg_replace('/\s+/u', ' ', $m->words()), 68);
+            }
+
             return '🎤 Voice message' . ($m->voiceSeconds() ? ' (' . gmdate('i:s', $m->voiceSeconds()) . ')' : '');
         }
 
@@ -352,10 +412,104 @@ class TeamChat
             $rows = $q->orderByDesc('id')->limit(self::PAGE)->get()->reverse()->values();
         }
 
-        return $rows->map(fn (ChatMessage $m) => $this->present($m, $me))->all();
+        return $this->presentAll($rows, $me);
     }
 
     public function present(ChatMessage $m, User $me): array
+    {
+        return $this->presentAll(collect([$m]), $me)[0];
+    }
+
+    private function presentAll(Collection $rows, User $me): array
+    {
+        $rows = $rows->values();
+        $extras = static::extras();
+        $quoted = $extras ? ChatMessage::with('user')->whereIn('id', $rows->pluck('reply_to_id')->filter()->unique())->get()->keyBy('id') : collect();
+        $names = $extras ? User::whereIn('id', $rows->flatMap(fn ($m) => $m->mentionIds())->unique())->pluck('name', 'id') : collect();
+        $tickets = $extras ? Ticket::whereIn('id', $rows->pluck('ticket_id')->filter()->unique())->get()->keyBy('id') : collect();
+        $cards = app(ChatClients::class)->cards($rows->map(fn ($m) => $m->isDeleted() ? null : $m->words())->all(), $me);
+        $tools = ChatTools::ready() ? app(ChatTools::class)->extrasFor($rows, $me) : [];
+
+        return $rows->map(function (ChatMessage $m, $i) use ($me, $quoted, $names, $tickets, $cards, $tools) {
+            $row = $this->row($m, $me);
+            if ($m->isDeleted()) {
+                return $row;
+            }
+            $q = $quoted->get($m->reply_to_id);
+            $ids = $m->mentionIds();
+
+            return $row + [
+                'reply'    => $q ? ['id' => $q->id, 'user' => optional($q->user)->name ?: 'Removed user', 'text' => $this->preview($q)] : null,
+                'mentions' => $names->only($ids)->values()->all(),
+                'for_me'   => in_array((int) $me->id, $ids, true),
+                'clients'  => $cards[$i] ?? [],
+                'ticket'   => $this->ticketChip($tickets->get($m->ticket_id), $me),
+            ] + ($tools[$m->id] ?? []);
+        })->all();
+    }
+
+    /** "Ticket #12" under the message it was made from. */
+    private function ticketChip(?Ticket $t, User $me): ?array
+    {
+        return $t ? ['id' => $t->id, 'url' => $this->canSeeTicket($me, $t) ? route('chat.ticket', $t->id) : null] : null;
+    }
+
+    /**
+     * Messages the page already shows (up to $shown) that changed since it last asked: reaction, pin,
+     * task, ticket, text of a voice message, deleted. $since is the "now" of the previous answer.
+     */
+    public function changed(ChatConversation $c, User $me, int $since, int $shown): array
+    {
+        if (!$since || !$shown) {
+            return [];
+        }
+        $from = Carbon::createFromTimestamp(max($since - 2, now()->subDay()->getTimestamp()));
+        $rows = ChatMessage::with('user')->where('conversation_id', $c->id)->where('id', '<=', $shown)->where('updated_at', '>=', $from)
+            ->orderByDesc('updated_at')->limit(100)->get();
+
+        return $this->presentAll($rows, $me);
+    }
+
+    /**
+     * The messages around an old one, for a page whose oldest message is $before: everything in between
+     * when that is not too much, else only its neighbours with "gap" on the last one.
+     */
+    public function backTo(ChatConversation $c, User $me, int $target, int $before): array
+    {
+        $q = fn () => ChatMessage::with('user')->where('conversation_id', $c->id)->where('id', '<', $before);
+        $start = (int) ($q()->where('id', '<=', $target)->orderByDesc('id')->skip(10)->take(1)->value('id') ?? 0);
+        $rows = $q()->where('id', '>=', $start)->orderBy('id')->limit(601)->get();
+        if ($rows->count() <= 600) {
+            return $this->presentAll($rows, $me);
+        }
+        $out = $this->presentAll($rows->take(40), $me);
+        $out[39]['gap'] = true;
+
+        return $out;
+    }
+
+    /** A message this user may turn into a ticket, or null. */
+    public function messageForTicket(User $me, $messageId): ?ChatMessage
+    {
+        if (!$messageId || !static::extras() || !Roles::allows($me, 'tickets.handle')) {
+            return null;
+        }
+        $m = ChatMessage::with('user', 'conversation', 'replyTo')->find((int) $messageId);
+
+        return $m && !$m->isDeleted() && $m->conversation && $this->canSee($me, $m->conversation) ? $m : null;
+    }
+
+    /** Remembers on the message (and in the ticket's history) that the ticket came from it. */
+    public function linkTicket(User $me, $messageId, Ticket $ticket): void
+    {
+        $m = $this->messageForTicket($me, $messageId);
+        if (!$m || !ChatMessage::whereKey($m->id)->whereNull('ticket_id')->update(['ticket_id' => $ticket->id, 'updated_at' => now()])) {
+            return;
+        }
+        $ticket->log('Made from team chat', (optional($m->user)->name ?: 'Removed user') . ': ' . Str::limit($this->preview($m), 150));
+    }
+
+    private function row(ChatMessage $m, User $me): array
     {
         $deleted = $m->isDeleted();
 
@@ -365,7 +519,7 @@ class TeamChat
             'user'    => optional($m->user)->name ?: 'Removed user',
             'body'    => $deleted ? null : $m->body,
             'file'    => !$deleted && $m->file_path ? route('chat.file', $m->id) : null,
-            'voice'   => !$deleted && $m->isVoice() ? ['seconds' => $m->voiceSeconds()] : null,
+            'voice'   => !$deleted && $m->isVoice() ? ['seconds' => $m->voiceSeconds(), 'text' => $m->transcript] : null,
             'deleted' => $deleted,
             'at'      => $m->created_at->toIso8601String(),
             'can_del' => !$deleted && ((int) $m->user_id === (int) $me->id || $me->isPanelAdmin()),
@@ -403,10 +557,16 @@ class TeamChat
     }
 
     /** @param int|null $voiceSeconds set when $file is a voice recording */
-    public function send(User $me, ChatConversation $c, ?string $body, ?UploadedFile $file = null, ?int $voiceSeconds = null): ChatMessage
+    public function send(User $me, ChatConversation $c, ?string $body, ?UploadedFile $file = null, ?int $voiceSeconds = null, ?int $replyTo = null): ChatMessage
     {
         $body = trim((string) $body);
         $data = ['conversation_id' => $c->id, 'user_id' => $me->id, 'body' => $body === '' ? null : Str::limit($body, self::MAX_TEXT, '')];
+        if (static::extras()) {
+            // only a message of this same chat can be answered
+            $data['reply_to_id'] = $replyTo ? ChatMessage::where('conversation_id', $c->id)->whereNull('deleted_at')->whereKey($replyTo)->value('id') : null;
+            $ids = $this->mentionedIn($body, $c, $me);
+            $data['mentions'] = $ids ? ',' . implode(',', $ids) . ',' : null;
+        }
         if ($file) {
             $voice = $voiceSeconds !== null ? static::voiceType($file) : null;
             $ext = $voice ?: strtolower($file->guessExtension() ?: $file->getClientOriginalExtension() ?: 'jpg');
@@ -465,17 +625,26 @@ class TeamChat
             return 0;
         }
         $c = $m->conversation;
-        $to = $this->recipients($c, $sender);
-        if (!$to) {
-            return 0;
-        }
-        $title = $sender->name . ($c->isDirect() ? '' : ' · ' . ($c->isTeam() ? 'Office group' : $this->title($c, $sender)));
+        // @Name also reaches someone who no longer follows this ticket chat
+        $still = User::whereIn('id', $m->mentionIds())->get()->filter(fn ($u) => Roles::isActive($u) && $this->canSee($u, $c))->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $to = array_values(array_unique(array_merge($this->recipients($c, $sender), $still)));
+        $author = $m->reply_to_id && !$c->isDirect() ? (int) optional($m->replyTo)->user_id : 0;
+        $answered = array_values(array_intersect(array_diff($to, $still), [$author]));
+        $chat = $c->isDirect() ? '' : ' · ' . ($c->isTeam() ? 'Office group' : $this->title($c, $sender));
 
-        return app(WebPush::class)->toUsers($to, [
+        return $this->push($still, $sender->name . ' mentioned you' . $chat, $m, 'chat-you-' . $m->id)
+            + $this->push($answered, $sender->name . ' answered you' . $chat, $m, 'chat-you-' . $m->id)
+            + $this->push(array_values(array_diff($to, $still, $answered)), $sender->name . $chat, $m, 'chat-' . $c->id);
+    }
+
+    /** @param string $tag notifications with the same tag replace each other on the phone */
+    private function push(array $to, string $title, ChatMessage $m, string $tag): int
+    {
+        return !$to ? 0 : app(WebPush::class)->toUsers($to, [
             'title' => Str::limit($title, 80),
             'body'  => $this->preview($m) ?: 'New message',
-            'url'   => route('chat.index', ['c' => $c->id], false),      // relative: opens on the address the phone uses
-            'tag'  => 'chat-' . $c->id,
+            'url'   => route('chat.index', ['c' => $m->conversation_id], false),      // relative: opens on the address the phone uses
+            'tag'   => $tag,
             'id'    => $m->id,
         ]);
     }
@@ -501,6 +670,7 @@ class TeamChat
         if ($m->file_path) {
             Storage::disk(self::DISK)->delete($m->file_path);
         }
-        $m->forceFill(['body' => null, 'file_path' => null, 'file_name' => null, 'file_size' => null, 'deleted_at' => now()])->save();
+        $m->forceFill(['body' => null, 'file_path' => null, 'file_name' => null, 'file_size' => null, 'deleted_at' => now()]
+            + (ChatTools::ready() ? ['transcript' => null, 'pinned_at' => null, 'pinned_by' => null] : []))->save();
     }
 }

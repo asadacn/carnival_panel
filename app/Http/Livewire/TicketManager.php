@@ -2,14 +2,17 @@
 
 namespace App\Http\Livewire;
 
+use App\Models\ChatMessage;
 use App\Models\Client;
 use App\Models\ComplainType;
 use App\Models\Technician;
 use App\Models\Ticket;
 use App\Models\TicketTimeline;
+use App\Services\ChatClients;
 use App\Services\NoticeSettings;
 use App\Services\OutageWatch;
 use App\Services\RepeatComplaints;
+use App\Services\TeamChat;
 use App\Services\TicketAi;
 use App\Services\TicketNotifier;
 use Illuminate\Support\Facades\Log;
@@ -61,6 +64,7 @@ class TicketManager extends Component
     public $priority = 'medium';
     public $description = '';
     public $new_technician_id = '';
+    public $fromChat = null;      // team chat message this ticket is made from
     public $aiSuggestion = null;  // last AI pick for this form: [type, priority, reason]
 
     // ── New connection (ticket kind "new_connection") ──
@@ -108,6 +112,34 @@ class TicketManager extends Component
             $this->selectedClient = $client->id;
             $this->clientSearch = $client->name;
             $this->showCreateForm = true;
+        }
+
+        // "Make ticket" on a team chat message
+        $message = app(TeamChat::class)->messageForTicket(auth()->user(), request()->query('from_chat'));
+        if ($message && $message->ticket_id) {
+            $this->focusTicket($message->ticket_id);     // someone made it already
+        } elseif ($message) {
+            $this->fillFromChat($message);
+        }
+    }
+
+    private function fillFromChat(ChatMessage $message): void
+    {
+        $guess = app(ChatClients::class)->guess($message->words());
+        if ($guess['search'] === '' && $message->replyTo && !$message->replyTo->isDeleted()) {
+            $guess = app(ChatClients::class)->guess($message->replyTo->words());      // "ei client" as an answer
+        }
+        $this->fromChat = $message->id;
+        $this->selectedClient = optional($guess['client'])->id;
+        $this->clientSearch = $guess['search'];
+        $this->description = mb_substr($message->words(), 0, 2000);
+        $this->showCreateForm = true;
+    }
+
+    private function linkChat(Ticket $ticket): void
+    {
+        if ($this->fromChat) {
+            app(TeamChat::class)->linkTicket(auth()->user(), $this->fromChat, $ticket);
         }
     }
 
@@ -207,7 +239,7 @@ class TicketManager extends Component
     public function resetForm()
     {
         $this->reset(['clientSearch', 'selectedClient', 'complain_type_id', 'description', 'new_technician_id',
-            'nc_name', 'nc_contact', 'nc_contact2', 'nc_address', 'nc_package', 'nc_username', 'aiSuggestion']);
+            'nc_name', 'nc_contact', 'nc_contact2', 'nc_address', 'nc_package', 'nc_username', 'aiSuggestion', 'fromChat']);
         $this->priority = 'medium';
         $this->resetValidation();
     }
@@ -314,6 +346,8 @@ class TicketManager extends Component
             'Ticket Created',
             $ticket->description !== '' ? Str::limit($ticket->description, 200) : 'No details provided'
         );
+
+        $this->linkChat($ticket);
 
         $problems = [];
 
@@ -433,6 +467,7 @@ class TicketManager extends Component
         $ticket->log('New connection booked', trim($client->name . ', ' . $client->contact . ', ' . $client->address
             . ($client->package ? ', package ' . $client->package : '')
             . ', customer ID ' . ($client->hasCustomerId() ? $client->username : 'pending')));
+        $this->linkChat($ticket);
 
         $problems = [];
         if ($technician) {
@@ -1076,6 +1111,7 @@ class TicketManager extends Component
         return view('livewire.ticket-manager', [
             'aiEnabled'           => app(TicketAi::class)->enabled(),
             'outages'             => app(OutageWatch::class)->current(),
+            'chatMessage'         => $this->showCreateForm && $this->fromChat ? app(TeamChat::class)->messageForTicket(auth()->user(), $this->fromChat) : null,
             'repeatClients'       => app(RepeatComplaints::class)->current(),
             'repeatDays'          => app(NoticeSettings::class)->get('repeat_days'),
             'outageWindow'        => app(OutageWatch::class)->windowMinutes(),

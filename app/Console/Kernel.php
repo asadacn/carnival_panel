@@ -37,6 +37,8 @@ class Kernel extends ConsoleKernel
             // expiry SMS to ISP clients: only when switched on in Settings → Expiry alerts, each once
             'clients:expiry-sms'       => fn ($e) => $e->everyFifteenMinutes(),
             // morning summary + clients who promised to pay today, each once a day (Settings → Daily notices)
+            // team chat tasks whose time has come
+            'chat:task-reminders'      => fn ($e) => $e->everyFiveMinutes(),
             'panel:notices'            => fn ($e) => $e->everyFiveMinutes(),
             // copy of the whole database on this machine (the office PC makes its own from hotspot:tick)
             'db:backup'                => fn ($e) => $e->dailyAt('02:30'),

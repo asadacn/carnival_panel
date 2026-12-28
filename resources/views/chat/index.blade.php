@@ -16,6 +16,18 @@
         'seen'     => $seen,
         'presence' => (object) $presence,
         'me'       => auth()->id(),
+        'extras'   => $extras,
+        'mentionable' => $mentionable,
+        'canTicket' => $canTicket,
+        'tools'    => $tools,
+        'canPin'   => $canPin,
+        'canHear'  => $canHear,
+        'pins'     => $pins,
+        'assignable' => $assignable,
+        'taskCount' => $taskCount,
+        'emoji'    => \App\Services\ChatTools::EMOJI,
+        'now'      => $now,
+        'target'   => $target,
         'urls'     => [
             'feed'   => route('chat.feed'),
             'send'   => route('chat.send', $current['id']),
@@ -23,6 +35,10 @@
             'delete' => url('chat/messages'),
             'index'  => route('chat.index'),
             'direct' => url('chat/with'),
+            'search' => route('chat.search'),
+            'tasks'  => url('chat/tasks'),
+            'photos' => route('chat.photos', $current['id']),
+            'ticket' => $canTicket ? route('tickets.live') : null,
         ],
     ];
 @endphp
@@ -30,11 +46,12 @@
     <aside class="ch-side" aria-label="Chats">
         <div class="ch-side-head">
             <h1><i class="fas fa-comment-dots"></i> Team chat <small>টিম চ্যাট</small></h1>
+            @if ($tools)<button type="button" class="ch-icon ch-tasks-btn" id="chTasks" title="Tasks" aria-label="Tasks"><i class="fas fa-tasks"></i><span class="ch-badge" id="chTaskCount" hidden></span></button>@endif
             <button type="button" class="ch-icon" id="chSound" title="Message sound on / off" aria-label="Message sound" aria-pressed="true"><i class="fas fa-volume-up"></i></button>
             <button type="button" class="ch-icon" id="chNew" title="New chat with someone" aria-label="New chat"><i class="fas fa-user-plus"></i></button>
         </div>
         <button type="button" class="ch-alerts" id="chAlerts" hidden><i class="fas fa-bell"></i> <span>Turn on notifications for new messages, even when the panel is closed</span></button>
-        <input type="search" class="ch-find" id="chFind" placeholder="Search chats or people" aria-label="Search chats or people" autocomplete="off">
+        <input type="search" class="ch-find" id="chFind" placeholder="Search people, messages, tickets" aria-label="Search people, messages, tickets" autocomplete="off">
         <div class="ch-list" id="chList" role="list"></div>
         <div class="ch-list" id="chPeople" role="list" hidden></div>
     </aside>
@@ -52,6 +69,7 @@
             @if ($current['type'] === 'direct')
                 @foreach ($current['calls'] as $call)<a class="ch-icon ch-call" href="tel:{{ $call['tel'] }}" title="Call {{ $call['phone'] }}" aria-label="Call {{ $call['name'] }}"><i class="fas fa-phone-alt"></i></a>@endforeach
             @endif
+            <button type="button" class="ch-icon" id="chPhotos" title="Photos in this chat" aria-label="Photos in this chat"><i class="fas fa-images"></i></button>
             @if ($current['link'])<a class="ch-headbtn" href="{{ $current['link'] }}"><i class="fas fa-external-link-alt"></i> <span>{{ $current['link_label'] }}</span></a>@endif
         </header>
         @if ($current['type'] === 'ticket' && $current['calls'])
@@ -62,12 +80,19 @@
             </div>
         @endif
 
+        <button type="button" class="ch-pinned" id="chPinned" title="Go to the pinned message" hidden></button>
         <div class="ch-msgs" id="chMsgs" aria-live="polite">
             <button type="button" class="ch-older" id="chOlder" hidden>Show older messages</button>
             <div id="chItems"></div>
             <p class="ch-empty" id="chEmpty" hidden>No messages yet. Say hello 👋</p>
         </div>
 
+        <div class="ch-names" id="chNames" role="listbox" aria-label="People to mention" hidden></div>
+        <div class="ch-reply" id="chReply" hidden>
+            <i class="fas fa-reply"></i>
+            <div><b id="chReplyWho"></b><span id="chReplyText"></span></div>
+            <button type="button" class="ch-icon" id="chReplyDrop" aria-label="Do not answer this message"><i class="fas fa-times"></i></button>
+        </div>
         <form class="ch-compose" id="chForm" autocomplete="off">
             <label class="ch-icon ch-photo" title="Send a photo" aria-label="Send a photo">
                 <i class="fas fa-camera"></i>
@@ -90,6 +115,12 @@
         </div>
     </section>
 </div>
+
+<div class="ch-menu" id="chMenu" role="menu" hidden></div>
+<dialog class="ch-dialog" id="chDialog" aria-labelledby="chDialogTitle">
+    <div class="ch-dialog-head"><h3 id="chDialogTitle"></h3><button type="button" class="ch-icon" id="chDialogClose" aria-label="Close"><i class="fas fa-times"></i></button></div>
+    <div id="chDialogBody"></div>
+</dialog>
 
 @include('chat._styles')
 @include('chat._scripts', ['boot' => $boot])

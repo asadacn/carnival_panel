@@ -233,7 +233,7 @@ class FakeAiClient extends AiClient
         return !$this->forceOff && parent::enabled();
     }
 
-    public function ask(string $system, string $prompt, array $schema, string $purpose, string $depth = 'quick'): ?array
+    public function ask(string $system, string $prompt, array $schema, string $purpose, string $depth = 'quick', array $files = []): ?array
     {
         $this->calls++;
         $this->lastPrompt = $prompt;

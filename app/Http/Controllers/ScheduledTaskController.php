@@ -137,6 +137,13 @@ class ScheduledTaskController extends Controller
                 'icon'  => 'fa-bell', 'tone' => 'brand',
                 'needs' => ['Expiry alerts switched on in Settings → Expiry alerts'],
             ],
+            'chat:task-reminders' => [
+                'title' => 'Chat task reminders',
+                'title_bn' => 'চ্যাটের কাজের রিমাইন্ডার',
+                'what'  => 'When the time of a task given in Team Chat has come and it is not marked as done, the person who has it gets one notification.',
+                'icon'  => 'fa-tasks', 'tone' => 'sky',
+                'needs' => ['Phone notifications switched on in Team Chat, for whoever should get them'],
+            ],
             'panel:notices' => [
                 'title' => 'Daily notices',
                 'title_bn' => 'সকালের সারাংশ ও টাকা দেওয়ার কথা',
