@@ -483,7 +483,7 @@
         return localStorage.getItem('panelChatSound') !== '0';
     };
     window.panelChatSound = function () {
-        if (!window.panelChatSoundOn() || !audio || audio.state !== 'running') return;
+        if (window.panelChatQuiet || !window.panelChatSoundOn() || !audio || audio.state !== 'running') return;
         [[880, 0], [1320, 0.14]].forEach(function (n) {
             var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + n[1];
             o.type = 'sine'; o.frequency.value = n[0];

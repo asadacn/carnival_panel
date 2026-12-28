@@ -100,14 +100,26 @@ class ChatController extends Controller
         $request->validate([
             'body'  => 'nullable|string|max:' . TeamChat::MAX_TEXT,
             'photo' => 'nullable|file|image|mimes:jpeg,jpg,png,webp,gif|max:8192',
+            'voice' => 'nullable|file|max:8192',
+            'seconds' => 'required_with:voice|integer|min:1|max:' . (TeamChat::MAX_VOICE_SECONDS + 5),
         ], [
             'photo.image' => 'Only photos can be sent.',
             'photo.max'   => 'The photo is too big (8 MB at most).',
+            'voice.max'   => 'The recording is too long.',
+            'voice.uploaded' => 'The recording did not arrive. Try again.',
         ]);
-        if (trim((string) $request->input('body')) === '' && !$request->hasFile('photo')) {
+        $voice = $request->file('voice');
+        if ($voice && !TeamChat::voiceType($voice)) {
+            return response()->json(['message' => 'This recording cannot be used.'], 422);
+        }
+        if (!$voice && trim((string) $request->input('body')) === '' && !$request->hasFile('photo')) {
             return response()->json(['message' => 'Write something or add a photo.'], 422);
         }
-        $m = $this->chat->send($request->user(), $c, $request->input('body'), $request->file('photo'));
+        if ($voice) {
+            $m = $this->chat->send($request->user(), $c, null, $voice, (int) $request->input('seconds'));
+        } else {
+            $m = $this->chat->send($request->user(), $c, $request->input('body'), $request->file('photo'));
+        }
 
         // phone notifications after the answer has gone out, so sending never waits on push services
         $sender = $request->user();
@@ -132,14 +144,17 @@ class ChatController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    /** Photos are kept off the public folder and handed out only to people in that chat. */
+    /** Photos and recordings are kept off the public folder and handed out only to people in that chat. */
     public function file(Request $request, $messageId)
     {
         $m = ChatMessage::findOrFail((int) $messageId);
         $this->conversation($request, (int) $m->conversation_id);
         abort_unless($m->file_path && !$m->isDeleted() && Storage::disk(TeamChat::DISK)->exists($m->file_path), 404);
 
-        return response()->file(Storage::disk(TeamChat::DISK)->path($m->file_path), [
+        // type set here: a server may call an audio-only webm "video/webm", which phones then refuse to play
+        $type = $m->isVoice() ? ['Content-Type' => ChatMessage::VOICE_TYPES[pathinfo($m->file_path, PATHINFO_EXTENSION)]] : [];
+
+        return response()->file(Storage::disk(TeamChat::DISK)->path($m->file_path), $type + [
             'Cache-Control' => 'private, max-age=86400',
             'X-Content-Type-Options' => 'nosniff',
         ]);
@@ -199,18 +214,39 @@ class ChatController extends Controller
         return $c;
     }
 
+    /** Ordinary phone calls from the chat header; people without a number are left out. */
+    private function calls(array $people): array
+    {
+        $out = [];
+        foreach ($people as [$name, $phone]) {
+            $tel = preg_replace('/[^\d+]/', '', (string) $phone);
+            if (strlen($tel) >= 6) {
+                $out[] = ['name' => $name, 'phone' => trim((string) $phone), 'tel' => $tel];
+            }
+        }
+
+        return $out;
+    }
+
     private function header(ChatConversation $c, User $me): array
     {
-        $row = ['id' => $c->id, 'type' => $c->type, 'title' => $this->chat->title($c, $me), 'sub' => '', 'link' => null, 'link_label' => null, 'phone' => null,
+        $row = ['id' => $c->id, 'type' => $c->type, 'title' => $this->chat->title($c, $me), 'sub' => '', 'link' => null, 'link_label' => null, 'calls' => [],
             'other' => $c->otherUserId($me->id), 'watch' => $this->chat->ticketPeople($c->ticket)];
         if ($c->isTeam()) {
             $row['sub'] = 'Everyone in the office and the technicians';
         } elseif ($c->isDirect()) {
             $other = User::find($c->otherUserId($me->id));
             $row['sub'] = $other ? Roles::label($other->role) : '';
-            $row['phone'] = $other->phone ?? null;
+            if ($other) {
+                $row['calls'] = $this->calls([[$other->name, $other->phone ?: optional($other->technician)->phone]]);
+            }
         } elseif ($t = $c->ticket) {
             $row['sub'] = trim(optional($t->complainType)->name . ($t->technician ? ' · Technician: ' . $t->technician->name : ' · No technician yet') . ($t->is_closed ? ' · Closed' : ''), ' ·');
+            $tech = $t->technician && (int) $me->technician_id !== (int) $t->technician_id ? $t->technician : null;
+            $row['calls'] = $this->calls([
+                [$t->client ? 'Client: ' . $t->client->name : '', optional($t->client)->contact],
+                [$tech ? 'Technician: ' . $tech->name : '', optional($tech)->phone],
+            ]);
             if (Roles::allows($me, 'tickets.handle')) {
                 $row['link'] = route('tickets.live', ['q' => $t->id, 'status' => 'all']);
                 $row['link_label'] = 'Open ticket';

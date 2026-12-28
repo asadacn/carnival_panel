@@ -49,9 +49,18 @@
                 <h2>{{ $current['title'] }}</h2>
                 <p>{{ $current['sub'] }}<span id="chHeadPresence"></span></p>
             </div>
-            @if ($current['phone'])<a class="ch-icon" href="tel:{{ $current['phone'] }}" title="Call"><i class="fas fa-phone-alt"></i></a>@endif
+            @if ($current['type'] === 'direct')
+                @foreach ($current['calls'] as $call)<a class="ch-icon ch-call" href="tel:{{ $call['tel'] }}" title="Call {{ $call['phone'] }}" aria-label="Call {{ $call['name'] }}"><i class="fas fa-phone-alt"></i></a>@endforeach
+            @endif
             @if ($current['link'])<a class="ch-headbtn" href="{{ $current['link'] }}"><i class="fas fa-external-link-alt"></i> <span>{{ $current['link_label'] }}</span></a>@endif
         </header>
+        @if ($current['type'] === 'ticket' && $current['calls'])
+            <div class="ch-calls">
+                @foreach ($current['calls'] as $call)
+                    <a href="tel:{{ $call['tel'] }}" title="{{ $call['phone'] }}"><i class="fas fa-phone-alt"></i> <span>{{ $call['name'] }}</span></a>
+                @endforeach
+            </div>
+        @endif
 
         <div class="ch-msgs" id="chMsgs" aria-live="polite">
             <button type="button" class="ch-older" id="chOlder" hidden>Show older messages</button>
@@ -71,8 +80,14 @@
                 </div>
                 <textarea id="chText" rows="1" maxlength="{{ \App\Services\TeamChat::MAX_TEXT }}" placeholder="Write a message…" aria-label="Message"></textarea>
             </div>
+            <button type="button" class="ch-icon ch-photo" id="chMic" title="Record a voice message" aria-label="Record a voice message" hidden><i class="fas fa-microphone"></i></button>
             <button type="submit" class="ch-send" id="chSend" aria-label="Send"><i class="fas fa-paper-plane"></i></button>
         </form>
+        <div class="ch-compose ch-rec" id="chRec" hidden>
+            <button type="button" class="ch-icon ch-photo" id="chRecDrop" title="Throw away" aria-label="Throw the recording away"><i class="fas fa-trash"></i></button>
+            <div class="ch-rec-info" role="status"><i class="ch-rec-dot"></i> <b id="chRecTime">0:00</b> <span id="chRecText">Recording…</span></div>
+            <button type="button" class="ch-send" id="chRecSend" aria-label="Send the voice message"><i class="fas fa-paper-plane"></i></button>
+        </div>
     </section>
 </div>
 

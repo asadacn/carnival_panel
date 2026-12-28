@@ -31,6 +31,51 @@
     function nearBottom() { return box.scrollHeight - box.scrollTop - box.clientHeight < 120; }
     function toBottom() { box.scrollTop = box.scrollHeight; }
 
+    // ── voice messages: one plays at a time ──────────────────────────
+    var player = new Audio(), playing = null;
+    player.preload = 'none';
+    function mmss(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+    function voiceHtml(m) {
+        return '<div class="ch-voice" data-src="' + esc(m.file) + '" data-seconds="' + (m.voice.seconds || 0) + '">' +
+            '<button type="button" aria-label="Play the voice message"><i class="fas fa-play"></i></button>' +
+            '<input type="range" min="0" max="1000" value="0" aria-label="Position"><span>' + mmss(m.voice.seconds) + '</span></div>';
+    }
+    function drawVoice(el, on) {
+        el.querySelector('i').className = 'fas ' + (on ? 'fa-pause' : 'fa-play');
+        el.querySelector('button').setAttribute('aria-label', on ? 'Pause' : 'Play the voice message');
+    }
+    function resetVoice(el) { drawVoice(el, false); el.querySelector('input').value = 0; el.querySelector('span').textContent = mmss(+el.dataset.seconds); }
+    function startVoice(el) {
+        if (playing !== el) {
+            if (playing) resetVoice(playing);
+            playing = el;
+            player.src = el.dataset.src;
+        }
+        player.play().catch(function (e) {
+            if (e.name === 'AbortError') return;
+            resetVoice(el);
+            alert('This voice message cannot be played here. Check the internet and try again.');
+        });
+    }
+    ['play', 'pause'].forEach(function (ev) { player.addEventListener(ev, function () { if (playing) drawVoice(playing, !player.paused); }); });
+    player.addEventListener('timeupdate', function () {
+        var len = playing && +playing.dataset.seconds;
+        if (!len) return;
+        playing.querySelector('input').value = Math.min(1000, player.currentTime / len * 1000);
+        playing.querySelector('span').textContent = mmss(player.currentTime);
+    });
+    player.addEventListener('ended', function () { if (playing) resetVoice(playing); playing = null; });
+    items.addEventListener('click', function (e) {
+        var b = e.target.closest('.ch-voice button');
+        if (!b) return;
+        var el = b.closest('.ch-voice');
+        if (playing === el && !player.paused) player.pause(); else startVoice(el);
+    });
+    items.addEventListener('change', function (e) {
+        var el = e.target.closest('.ch-voice');
+        if (el && el === playing) player.currentTime = e.target.value / 1000 * +el.dataset.seconds;
+    });
+
     // ── messages ─────────────────────────────────────────────────────
     function bubble(m) {
         var el = document.createElement('div');
@@ -41,7 +86,7 @@
             html = '<div class="ch-bubble is-deleted"><i class="fas fa-ban"></i> Message deleted</div>';
         } else {
             html = '<div class="ch-bubble">' +
-                (m.file ? '<a href="' + esc(m.file) + '" target="_blank" rel="noopener"><img src="' + esc(m.file) + '" alt="Photo" loading="lazy"></a>' : '') +
+                (m.voice ? voiceHtml(m) : m.file ? '<a href="' + esc(m.file) + '" target="_blank" rel="noopener"><img src="' + esc(m.file) + '" alt="Photo" loading="lazy"></a>' : '') +
                 (m.body ? linkify(m.body) : '') +
                 '<div class="ch-meta">' + (m.can_del ? '<button type="button" class="ch-del" title="Delete" aria-label="Delete this message"><i class="fas fa-trash"></i></button>' : '') +
                 '<time datetime="' + esc(m.at) + '">' + clock(d) + '</time></div></div>';
@@ -266,6 +311,83 @@
             })
             .finally(function () { busy = false; sendBtn.disabled = false; if (!coarse) text.focus(); });
     });
+
+    // ── recording a voice message ────────────────────────────────────
+    var mic = $('chMic'), recBar = $('chRec'), recSend = $('chRecSend'), rec = null, recTimer = null;
+    var MAX = {{ \App\Services\TeamChat::MAX_VOICE_SECONDS }};
+    mic.hidden = !(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    // m4a plays everywhere (older iPhones cannot play webm), so it is asked for first
+    function recType() {
+        return ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] || '';
+    }
+    function recBarShow(on) { recBar.hidden = !on; form.hidden = on; recBar.classList.remove('is-ready'); $('chRecText').textContent = 'Recording…'; $('chRecTime').textContent = '0:00'; }
+    function recClose() {
+        clearInterval(recTimer);
+        var r = rec; rec = null;
+        window.panelChatQuiet = false;
+        if (r) {
+            if (r.mr.state !== 'inactive') r.mr.stop();
+            r.stream.getTracks().forEach(function (t) { t.stop(); });
+        }
+        recBarShow(false);
+    }
+    mic.addEventListener('click', function () {
+        if (rec || busy) return;
+        mic.disabled = true;
+        navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}).then(function (stream) {
+            player.pause();
+            var type = recType(), opts = {audioBitsPerSecond: 32000};
+            if (type) opts.mimeType = type;
+            var r = {stream: stream, chunks: [], start: Date.now(), seconds: 0};
+            try { r.mr = new MediaRecorder(stream, opts); r.mr.ondataavailable = function (e) { if (e.data.size) r.chunks.push(e.data); }; }
+            catch (e) { stream.getTracks().forEach(function (t) { t.stop(); }); throw e; }
+            r.done = new Promise(function (ok) {
+                r.mr.onstop = function () {              // sent, 5 minutes reached, or the phone took the microphone away
+                    r.seconds = Math.max(1, Math.min(MAX, Math.round((Date.now() - r.start) / 1000)));
+                    r.blob = new Blob(r.chunks, {type: r.mr.mimeType || type});
+                    clearInterval(recTimer);
+                    stream.getTracks().forEach(function (t) { t.stop(); });
+                    window.panelChatQuiet = false;
+                    if (rec === r) { recBar.classList.add('is-ready'); $('chRecTime').textContent = mmss(r.seconds); $('chRecText').textContent = 'Ready to send'; }
+                    ok();
+                };
+            });
+            r.mr.start();
+            rec = r;
+            window.panelChatQuiet = true;                 // no "ding" in the recording
+            recBarShow(true);
+            recTimer = setInterval(function () {
+                var s = (Date.now() - r.start) / 1000;
+                $('chRecTime').textContent = mmss(Math.floor(s));
+                if (s >= MAX && r.mr.state !== 'inactive') r.mr.stop();
+            }, 250);
+        }).catch(function (e) {
+            alert(e.name === 'NotAllowedError' ? 'The microphone is blocked for this site. Allow it in the browser settings (the lock icon next to the address).'
+                : e.name === 'NotFoundError' ? 'No microphone found on this device.' : 'The microphone could not be started. Another app may be using it.');
+        }).finally(function () { mic.disabled = false; });
+    });
+    $('chRecDrop').addEventListener('click', recClose);
+    recSend.addEventListener('click', function () {
+        var r = rec;
+        if (!r || recSend.disabled) return;
+        recSend.disabled = $('chRecDrop').disabled = true;
+        if (r.mr.state !== 'inactive') r.mr.stop();
+        r.done.then(function () {
+            $('chRecText').textContent = 'Sending…';
+            var fd = new FormData();
+            fd.append('voice', r.blob, 'voice');
+            fd.append('seconds', r.seconds);
+            return fetch(B.urls.send, {method: 'POST', body: fd, headers: {'X-CSRF-TOKEN': token, 'Accept': 'application/json'}});
+        }).then(function (x) { return x.json().then(function (j) { if (!x.ok) throw j; return j; }); })
+            .then(function (j) { recClose(); append([j.message]); toBottom(); })
+            .catch(function (j) {
+                // the recording is kept: tap send again
+                $('chRecText').textContent = 'Not sent, tap to try again';
+                if (j && !(j instanceof Error)) alert(j.errors ? Object.values(j.errors)[0][0] : (j.message || 'Not sent.'));
+            })
+            .finally(function () { recSend.disabled = $('chRecDrop').disabled = false; });
+    });
+    window.addEventListener('beforeunload', function (e) { if (rec) { e.preventDefault(); e.returnValue = ''; } });
 
     // ── news every few seconds (no websockets on the hosted panel) ───
     var timer = null, failures = 0;

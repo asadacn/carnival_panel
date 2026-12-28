@@ -31,6 +31,7 @@ class TeamChat
     public const PAGE = 60;
     public const MAX_TEXT = 2000;
     public const DISK = 'local';
+    public const MAX_VOICE_SECONDS = 300;
 
     /** Seen this recently = online (the navbar asks every 25 s, every 60 s from a background tab). */
     public const ONLINE_SECONDS = 90;
@@ -331,6 +332,10 @@ class TeamChat
             return Str::limit(preg_replace('/\s+/', ' ', $m->body), 70);
         }
 
+        if ($m->isVoice()) {
+            return '🎤 Voice message' . ($m->voiceSeconds() ? ' (' . gmdate('i:s', $m->voiceSeconds()) . ')' : '');
+        }
+
         return $m->file_path ? 'Photo' : '';
     }
 
@@ -360,6 +365,7 @@ class TeamChat
             'user'    => optional($m->user)->name ?: 'Removed user',
             'body'    => $deleted ? null : $m->body,
             'file'    => !$deleted && $m->file_path ? route('chat.file', $m->id) : null,
+            'voice'   => !$deleted && $m->isVoice() ? ['seconds' => $m->voiceSeconds()] : null,
             'deleted' => $deleted,
             'at'      => $m->created_at->toIso8601String(),
             'can_del' => !$deleted && ((int) $m->user_id === (int) $me->id || $me->isPanelAdmin()),
@@ -379,14 +385,33 @@ class TeamChat
 
     // ── Changes ──────────────────────────────────────────────────────────────
 
-    public function send(User $me, ChatConversation $c, ?string $body, ?UploadedFile $file = null): ChatMessage
+    /**
+     * webm / m4a / ogg from the first bytes of a recording, null for anything else. Not left to the
+     * server's file-type list: that calls the same recording video/webm, audio/mp4 or unknown.
+     */
+    public static function voiceType(UploadedFile $file): ?string
+    {
+        $head = (string) file_get_contents($file->getRealPath(), false, null, 0, 12);
+        if (substr($head, 0, 4) === "\x1A\x45\xDF\xA3") {
+            return 'webm';
+        }
+        if (substr($head, 4, 4) === 'ftyp') {
+            return 'm4a';
+        }
+
+        return substr($head, 0, 4) === 'OggS' ? 'ogg' : null;
+    }
+
+    /** @param int|null $voiceSeconds set when $file is a voice recording */
+    public function send(User $me, ChatConversation $c, ?string $body, ?UploadedFile $file = null, ?int $voiceSeconds = null): ChatMessage
     {
         $body = trim((string) $body);
         $data = ['conversation_id' => $c->id, 'user_id' => $me->id, 'body' => $body === '' ? null : Str::limit($body, self::MAX_TEXT, '')];
         if ($file) {
-            $ext = strtolower($file->guessExtension() ?: $file->getClientOriginalExtension() ?: 'jpg');
+            $voice = $voiceSeconds !== null ? static::voiceType($file) : null;
+            $ext = $voice ?: strtolower($file->guessExtension() ?: $file->getClientOriginalExtension() ?: 'jpg');
             $data['file_path'] = $file->storeAs('chat/' . date('Y/m'), Str::random(40) . '.' . $ext, self::DISK);
-            $data['file_name'] = Str::limit($file->getClientOriginalName() ?: 'photo.' . $ext, 140, '');
+            $data['file_name'] = $voice ? 'voice-' . $voiceSeconds . '.' . $ext : Str::limit($file->getClientOriginalName() ?: 'photo.' . $ext, 140, '');
             $data['file_size'] = (int) $file->getSize();
         }
 

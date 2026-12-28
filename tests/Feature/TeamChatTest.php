@@ -165,6 +165,55 @@ class TeamChatTest extends LocalDatabaseTestCase
         $this->assertContains($m->id, $this->actingAs($b)->getJson(route('chat.feed', ['c' => $conv->id]))->json('deleted'));
     }
 
+    public function test_voice_messages(): void
+    {
+        Storage::fake(TeamChat::DISK);
+        $a = $this->user('manager');
+        $b = $this->user('staff');
+        $outsider = $this->user('staff');
+        $conv = app(TeamChat::class)->direct($a, $b);
+        $post = fn (string $bytes, $seconds) => $this->actingAs($a)->post(route('chat.send', $conv->id),
+            ['voice' => UploadedFile::fake()->createWithContent('voice', $bytes), 'seconds' => $seconds], ['Accept' => 'application/json']);
+
+        foreach (['audio/webm' => "\x1A\x45\xDF\xA3" . 'opus sound', 'audio/mp4' => "\0\0\0\x20ftypisom" . 'aac sound', 'audio/ogg' => 'OggS' . 'opus sound'] as $type => $bytes) {
+            $res = $post($bytes, 72)->assertOk()->assertJsonPath('message.voice.seconds', 72);
+            $file = $this->actingAs($b)->get(route('chat.file', $res->json('message.id')))->assertOk();
+            $this->assertSame($type, $file->headers->get('Content-Type'));
+        }
+        // phones ask for a part of the file to play and to jump
+        $this->actingAs($b)->get(route('chat.file', $res->json('message.id')), ['Range' => 'bytes=0-3'])->assertStatus(206);
+        $this->actingAs($outsider)->get(route('chat.file', $res->json('message.id')))->assertNotFound();
+        $this->assertSame('🎤 Voice message (01:12)', $this->actingAs($b)->getJson(route('chat.unread'))->json('latest.text'));
+
+        $post('<?php echo 1;', 5)->assertStatus(422);
+        $post("\x1A\x45\xDF\xA3" . 'x', 0)->assertStatus(422);
+        $post("\x1A\x45\xDF\xA3" . 'x', 4000)->assertStatus(422);
+        $this->assertSame(3, ChatMessage::count());
+
+        $path = ChatMessage::latest('id')->first()->file_path;
+        $this->actingAs($a)->deleteJson(route('chat.destroy', $res->json('message.id')))->assertOk();
+        Storage::disk(TeamChat::DISK)->assertMissing($path);
+    }
+
+    public function test_call_buttons(): void
+    {
+        $rafiq = Technician::create(['name' => 'Rafiq', 'phone' => '01711-000501', 'status' => 'active']);
+        $tech = $this->user('technician', ['technician_id' => $rafiq->id]);
+        $staff = $this->user('staff', ['phone' => '01811000502']);
+        $ticket = $this->ticket($rafiq);
+        $chat = app(TeamChat::class);
+        $page = fn (User $u, $c) => $this->actingAs($u)->get(route('chat.index', ['c' => $c->id]))->assertOk();
+
+        // ticket: the office can call both, the technician the client (not themselves)
+        $conv = $chat->forTicket($ticket);
+        $page($staff, $conv)->assertSee('tel:01711000501', false)->assertSee('tel:' . $ticket->client->contact, false);
+        $page($tech, $conv)->assertDontSee('tel:01711000501', false)->assertSee('tel:' . $ticket->client->contact, false);
+        // direct: the account's number, else the number of the technician it belongs to
+        $direct = $chat->direct($staff, $tech);
+        $page($staff, $direct)->assertSee('tel:01711000501', false);
+        $page($tech, $direct)->assertSee('tel:01811000502', false);
+    }
+
     public function test_who_is_online_and_last_seen(): void
     {
         $a = $this->user('manager');

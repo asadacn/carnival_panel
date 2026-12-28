@@ -72,6 +72,21 @@
     .ch-photo{border-radius:50%;margin-bottom:2px}
     .ch-send{width:42px;height:42px;flex:0 0 42px;border-radius:50%;border:0;background:var(--cv-brand);color:#fff;display:grid;place-items:center;margin-bottom:1px}
     .ch-send:disabled{opacity:.5}
+    .ch-call{color:#16A34A}
+    .ch-calls{display:flex;gap:8px;padding:8px 12px;background:#fff;border-bottom:1px solid var(--cv-line);overflow-x:auto}
+    .ch-calls a{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:260px;padding:7px 12px;border-radius:20px;background:#EAF8F0;color:#137A3E;font-size:12.5px;font-weight:700;text-decoration:none}
+    .ch-calls a span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ch-compose[hidden]{display:none}
+    .ch-rec{align-items:center}
+    .ch-rec-info{flex:1;min-width:0;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--cv-muted)}
+    .ch-rec-info b{color:var(--cv-ink);font-variant-numeric:tabular-nums}
+    .ch-rec-dot{width:11px;height:11px;flex:0 0 11px;border-radius:50%;background:#DC2626;animation:chPulse 1.1s infinite}
+    .ch-rec.is-ready .ch-rec-dot{animation:none;background:var(--cv-muted)}
+    @keyframes chPulse{50%{opacity:.25}}
+    .ch-voice{display:flex;align-items:center;gap:10px;width:230px;max-width:100%;padding:4px 0 2px;white-space:normal}
+    .ch-voice button{width:38px;height:38px;flex:0 0 38px;border-radius:50%;border:0;background:var(--cv-brand);color:#fff;display:grid;place-items:center}
+    .ch-voice input{flex:1;min-width:0;accent-color:var(--cv-brand);cursor:pointer}
+    .ch-voice span{font-size:12px;font-variant-numeric:tabular-nums}
 
     @media (max-width: 767.98px){
         .ch-app{grid-template-columns:minmax(0,1fr);height:calc(100dvh - 138px);border-radius:14px;margin:0 -6px}
