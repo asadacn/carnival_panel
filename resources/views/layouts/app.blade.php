@@ -794,7 +794,7 @@
 
 <!-- Template JS File -->
 <script src="{{ asset('web/js/stisla.js') }}"></script>
-<script src="{{ asset('web/js/scripts.js') }}"></script>
+<script src="{{ asset('web/js/scripts.js') }}?v={{ \App\Support\AssetVersion::current() }}"></script>
 <script src="{{ mix('assets/js/profile.js') }}"></script>
 {{-- custom.js puts the cursor in the first text box of every page. Handy with a keyboard, but a phone then
      jumps down to that box, so on a phone the focus and the jump are taken back. --}}

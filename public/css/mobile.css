@@ -190,7 +190,7 @@ table.m-cards td.m-wide .btn-group > .btn { border-radius: 10px !important; marg
 .iziToast-wrapper { padding: 8px !important; }
 
 /* ── Side menu ── */
-.main-sidebar { width: min(290px, 86vw) !important; }
+.main-sidebar { width: min(290px, 86vw) !important; overscroll-behavior: contain; } /* the page behind stays still */
 body.sidebar-gone .main-sidebar { left: -300px !important; }
 .main-sidebar .sidebar-menu > li > a { min-height: 46px; }
 

@@ -305,7 +305,14 @@ $(function() {
     }
   }
   toggleLayout();
-  $(window).resize(toggleLayout);
+  // Only when the width changes. Phones also fire "resize" when the address bar hides or shows
+  // while scrolling and when the keyboard opens, and toggleLayout closes the open menu.
+  var layout_width = window.innerWidth;
+  $(window).resize(function() {
+    if(window.innerWidth === layout_width) return;
+    layout_width = window.innerWidth;
+    toggleLayout();
+  });
 
     $('[data-toggle=\'search\']').on('click', function () {
         var body = $('body');
