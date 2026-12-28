@@ -77,7 +77,28 @@ async function staticFile(event) {
     return response;
 }
 
-// Team chat notifications (shown by the page with registration.showNotification): a tap opens the chat.
+// Team chat web push (App\Services\WebPush): arrives even when the panel is closed. When a panel
+// page is on screen it plays its own sound and pop-up, so it is only told to look now.
+self.addEventListener('push', (event) => {
+    let data = {};
+    try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
+    event.waitUntil((async () => {
+        const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        windows.forEach((w) => w.postMessage({ type: 'panel-chat-push', id: data.id || null }));
+        if (windows.some((w) => w.visibilityState === 'visible')) return;
+        await self.registration.showNotification(data.title || 'Team chat', {
+            body: data.body || 'New message',
+            tag: data.tag || 'panel-chat',
+            renotify: true,
+            icon: '/pwa/icon-192.png',
+            badge: '/pwa/icon-192.png',
+            vibrate: [200, 100, 200],
+            data: { url: data.url || '/chat' },
+        });
+    })());
+});
+
+// Team chat notifications (shown here or by the page with registration.showNotification): a tap opens the chat.
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
     const url = (event.notification.data && event.notification.data.url) || '/chat';

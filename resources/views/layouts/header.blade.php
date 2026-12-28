@@ -103,7 +103,8 @@
 
         @if($authUser && Gate::allows('chat.use') && \App\Services\TeamChat::ready())
             <a href="{{ route('chat.index') }}" class="nav-link navbar-icon-btn chat-nav-btn" id="chatNavBtn"
-               data-unread-url="{{ route('chat.unread') }}" title="Team chat" aria-label="Team chat">
+               data-unread-url="{{ route('chat.unread') }}" data-push-url="{{ route('chat.push.store') }}"
+               data-push-key="{{ \App\Services\WebPush::keyForPage() }}" data-user="{{ $authUser->id }}" title="Team chat" aria-label="Team chat">
                 <i class="fas fa-comment-dots"></i>
                 <span class="chat-nav-badge" data-chat-badge hidden></span>
             </a>
@@ -174,6 +175,7 @@
                     </a>
                     <form id="logout-form" action="{{ url('/logout') }}" method="POST" class="d-none">
                         {{ csrf_field() }}
+                        <input type="hidden" name="push_endpoint" id="logoutPushEndpoint">
                     </form>
                 </div>
             </div>

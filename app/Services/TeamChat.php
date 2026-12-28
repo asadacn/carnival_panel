@@ -401,6 +401,60 @@ class TeamChat
         return $m;
     }
 
+    /**
+     * Who gets a notification for a new message: everyone who has this chat in their list
+     * (for a ticket chat: whoever handles tickets while it is open or follows it, and its technician).
+     *
+     * @return int[]
+     */
+    public function recipients(ChatConversation $c, User $sender): array
+    {
+        if ($c->isDirect()) {
+            $other = User::find($c->otherUserId($sender->id));
+
+            return $other && Roles::isActive($other) && static::canChat($other) ? [(int) $other->id] : [];
+        }
+
+        $followers = $c->isTicket() ? DB::table('chat_reads')->where('conversation_id', $c->id)->pluck('user_id')->map(fn ($id) => (int) $id)->all() : [];
+        $ticketOpen = $c->isTicket() && $c->ticket && !in_array($c->ticket->status, self::CLOSED, true);
+
+        return User::where('id', '!=', $sender->id)->get()
+            ->filter(function (User $u) use ($c, $followers, $ticketOpen) {
+                if (!Roles::isActive($u) || !$this->canSee($u, $c)) {
+                    return false;
+                }
+                if (!$c->isTicket()) {
+                    return true;
+                }
+                $isItsTechnician = $u->technician_id && (int) $u->technician_id === (int) $c->ticket->technician_id;
+
+                return $ticketOpen || $isItsTechnician || in_array((int) $u->id, $followers, true);
+            })
+            ->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+    }
+
+    /** Phone / browser notification about a new message (sent after the page has its answer). */
+    public function notify(ChatMessage $m, User $sender): int
+    {
+        if (!WebPush::ready() || $m->isDeleted()) {
+            return 0;
+        }
+        $c = $m->conversation;
+        $to = $this->recipients($c, $sender);
+        if (!$to) {
+            return 0;
+        }
+        $title = $sender->name . ($c->isDirect() ? '' : ' · ' . ($c->isTeam() ? 'Office group' : $this->title($c, $sender)));
+
+        return app(WebPush::class)->toUsers($to, [
+            'title' => Str::limit($title, 80),
+            'body'  => $this->preview($m) ?: 'New message',
+            'url'   => route('chat.index', ['c' => $c->id], false),      // relative: opens on the address the phone uses
+            'tag'  => 'chat-' . $c->id,
+            'id'    => $m->id,
+        ]);
+    }
+
     public function markRead(User $me, ChatConversation $c, ?int $upTo = null): void
     {
         $upTo = $upTo ?: (int) ChatMessage::where('conversation_id', $c->id)->max('id');

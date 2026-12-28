@@ -215,3 +215,6 @@ body:has(.main-content .dropdown-menu.show) .m-nav { transform: translateY(110%)
 /* bars that float at the bottom sit above it */
 body.has-m-nav .cl-selbar, body.has-m-nav .db-bulk { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); width: calc(100vw - 24px); justify-content: space-between; flex-wrap: wrap; }
 body.has-m-nav .gb-bar { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+
+/* chat notification offer (layouts/navbar_scripts): above the bottom bar */
+body.has-m-nav .chat-push-bar { bottom: 78px; }

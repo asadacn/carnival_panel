@@ -30,9 +30,10 @@
     <aside class="ch-side" aria-label="Chats">
         <div class="ch-side-head">
             <h1><i class="fas fa-comment-dots"></i> Team chat <small>টিম চ্যাট</small></h1>
+            <button type="button" class="ch-icon" id="chSound" title="Message sound on / off" aria-label="Message sound" aria-pressed="true"><i class="fas fa-volume-up"></i></button>
             <button type="button" class="ch-icon" id="chNew" title="New chat with someone" aria-label="New chat"><i class="fas fa-user-plus"></i></button>
         </div>
-        <button type="button" class="ch-alerts" id="chAlerts" hidden><i class="fas fa-bell"></i> Turn on alerts for new messages</button>
+        <button type="button" class="ch-alerts" id="chAlerts" hidden><i class="fas fa-bell"></i> <span>Turn on notifications for new messages, even when the panel is closed</span></button>
         <input type="search" class="ch-find" id="chFind" placeholder="Search chats or people" aria-label="Search chats or people" autocomplete="off">
         <div class="ch-list" id="chList" role="list"></div>
         <div class="ch-list" id="chPeople" role="list" hidden></div>

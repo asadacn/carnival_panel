@@ -467,13 +467,120 @@
         });
     };
 
+    // ── sound ────────────────────────────────────────────────────────
+    // a short two-note "ding" made in the browser (no sound file); browsers only allow it after the
+    // person has touched the page once, so the audio is unlocked on the first tap / key.
+    var audio = null;
+    function unlock() {
+        try {
+            if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+            if (audio.state === 'suspended') audio.resume();
+        } catch (e) { audio = null; }
+    }
+    ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, unlock, {passive: true}); });
+    window.panelChatSoundOn = function (on) {
+        if (on !== undefined) localStorage.setItem('panelChatSound', on ? '1' : '0');
+        return localStorage.getItem('panelChatSound') !== '0';
+    };
+    window.panelChatSound = function () {
+        if (!window.panelChatSoundOn() || !audio || audio.state !== 'running') return;
+        [[880, 0], [1320, 0.14]].forEach(function (n) {
+            var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + n[1];
+            o.type = 'sine'; o.frequency.value = n[0];
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+            o.connect(g); g.connect(audio.destination);
+            o.start(t); o.stop(t + 0.4);
+        });
+        if (navigator.vibrate) navigator.vibrate(120);
+    };
+
+    // ── notifications on the phone even when the panel is closed (web push) ──
+    var pushKey = btn.getAttribute('data-push-key'), pushUrl = btn.getAttribute('data-push-url'), me = btn.getAttribute('data-user');
+    var token = (document.querySelector('meta[name="csrf-token"]') || {}).content;
+    var pushOn = false;
+    function pushPossible() {
+        return !!(pushKey && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext);
+    }
+    function keyBytes(b64) {
+        var s = atob((b64 + '==='.slice((b64.length + 3) % 4)).replace(/-/g, '+').replace(/_/g, '/')), out = new Uint8Array(s.length);
+        for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+        return out;
+    }
+    function sameKey(buf) {
+        if (!buf) return false;
+        var a = new Uint8Array(buf), b = keyBytes(pushKey);
+        if (a.length !== b.length) return false;
+        for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+        return true;
+    }
+    function subscribe() {
+        return navigator.serviceWorker.ready.then(function (reg) {
+            return reg.pushManager.getSubscription().then(function (sub) {
+                if (sub && sameKey(sub.options && sub.options.applicationServerKey)) return sub;
+                return (sub ? sub.unsubscribe() : Promise.resolve()).then(function () {
+                    return reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: keyBytes(pushKey)});
+                });
+            });
+        }).then(function (sub) {
+            var json = sub.toJSON(), mark = me + '|' + json.endpoint;
+            var out = document.getElementById('logoutPushEndpoint');
+            if (out) out.value = json.endpoint;          // signing out stops the notifications here
+            pushOn = localStorage.getItem('panelPushSent') === mark;
+            if (localStorage.getItem('panelPushSent') === mark) return true;
+            return fetch(pushUrl, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token},
+                body: JSON.stringify({endpoint: json.endpoint, keys: json.keys})})
+                .then(function (r) { if (r.ok) { localStorage.setItem('panelPushSent', mark); pushOn = true; } return r.ok; });
+        });
+    }
+    // for the chat page's button and the bar below
+    window.panelChatPush = {
+        possible: pushPossible,
+        state: function () { return pushPossible() ? Notification.permission : 'unsupported'; },
+        enable: function () {
+            if (!pushPossible()) return Promise.resolve(false);
+            return Notification.requestPermission().then(function (p) {
+                if (p !== 'granted') return false;
+                return subscribe().then(function () { return true; });
+            }).catch(function () { return false; });
+        }
+    };
+    if (pushPossible() && Notification.permission === 'granted') subscribe().catch(function () {});
+
+    // ask once on any page (technicians never open the chat page first); "Not now" waits a week
+    function offer() {
+        if (!pushPossible() || Notification.permission !== 'default') return;
+        if (+(localStorage.getItem('panelPushAsked') || 0) > Date.now() - 7 * 864e5) return;
+        var bar = document.createElement('div');
+        bar.className = 'chat-push-bar';
+        bar.innerHTML = '<i class="fas fa-bell"></i><span><b>Chat notifications</b>Get a sound and a notice for new messages, even when the panel is closed.</span>' +
+            '<button type="button" class="is-yes">Turn on</button><button type="button" class="is-no" aria-label="Not now">Not now</button>';
+        document.body.appendChild(bar);
+        bar.querySelector('.is-yes').onclick = function () { bar.remove(); window.panelChatPush.enable(); };
+        bar.querySelector('.is-no').onclick = function () { bar.remove(); localStorage.setItem('panelPushAsked', Date.now()); };
+    }
+    setTimeout(offer, 2500);
+
+    // a push arrived while a panel page is open: look now instead of waiting for the next round
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('message', function (e) {
+            if (e.data && e.data.type === 'panel-chat-push') {
+                poll();
+                if (window.panelChatPoll) window.panelChatPoll();
+            }
+        });
+    }
+
     function tell(latest) {
         var last = +(localStorage.getItem(KEY) || 0);
         if (!latest || latest.id <= last) return;
         localStorage.setItem(KEY, latest.id);              // other open tabs do not repeat it
-        // already on screen in the open chat
+        // already on screen in the open chat (that page plays its own sound)
         if (window.panelChatOpen && !document.hidden && new RegExp('[?&]c=' + window.panelChatOpen + '(&|$)').test(latest.href)) return;
         var title = latest.from + (latest.chat && latest.chat !== latest.from ? ' · ' + latest.chat : '');
+        if (!document.hidden) window.panelChatSound();
+        if (document.hidden && pushOn) return;              // the service worker shows it (web push)
         if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
             var opts = {body: latest.text, tag: 'panel-chat', renotify: true, icon: '/pwa/icon-192.png', badge: '/pwa/icon-192.png', data: {url: latest.href}};
             var plain = function () {

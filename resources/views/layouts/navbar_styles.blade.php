@@ -778,3 +778,15 @@
             background: #E5267B; color: #fff; font-size: 11px; font-weight: 800; line-height: 20px; text-align: center;
         }
         .chat-nav-badge[hidden], .chat-menu-badge[hidden] { display: none !important; }
+        .chat-push-bar {
+            position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 1080;
+            width: min(560px, calc(100vw - 20px)); display: flex; align-items: center; gap: 10px;
+            background: #13224F; color: #fff; border-radius: 16px; padding: 12px 14px;
+            box-shadow: 0 12px 30px rgba(15, 27, 61, .28); font-size: 13px; line-height: 1.35;
+        }
+        .chat-push-bar > i { color: #F7931E; font-size: 18px; }
+        .chat-push-bar span { flex: 1; min-width: 0; }
+        .chat-push-bar b { display: block; font-size: 14px; }
+        .chat-push-bar button { border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 800; font-size: 13px; white-space: nowrap; }
+        .chat-push-bar .is-yes { background: #E5267B; color: #fff; }
+        .chat-push-bar .is-no { background: transparent; color: #C9CFE3; padding: 8px 4px; }

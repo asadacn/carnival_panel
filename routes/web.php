@@ -229,6 +229,8 @@ Route::get('chat/with/{userId}', [App\Http\Controllers\ChatController::class, 'd
 Route::get('chat/{conversationId}/messages', [App\Http\Controllers\ChatController::class, 'older'])->whereNumber('conversationId')->name('chat.older');
 Route::post('chat/{conversationId}/messages', [App\Http\Controllers\ChatController::class, 'send'])->whereNumber('conversationId')->middleware('throttle:60,1')->name('chat.send');
 Route::delete('chat/messages/{messageId}', [App\Http\Controllers\ChatController::class, 'destroy'])->whereNumber('messageId')->name('chat.destroy');
+Route::post('chat/push', [App\Http\Controllers\ChatController::class, 'subscribe'])->middleware('throttle:20,1')->name('chat.push.store');
+Route::delete('chat/push', [App\Http\Controllers\ChatController::class, 'unsubscribe'])->name('chat.push.destroy');
 Route::get('chat/files/{messageId}', [App\Http\Controllers\ChatController::class, 'file'])->whereNumber('messageId')->name('chat.file');
 
 // Employees & salary

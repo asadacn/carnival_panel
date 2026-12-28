@@ -276,7 +276,11 @@
             .then(function (r) { if (!r.ok) throw r; return r.json(); })
             .then(function (j) {
                 failures = 0;
-                if (j.messages.length) append(j.messages);
+                if (j.messages.length) {
+                    var fresh = j.messages.some(function (m) { return !m.mine && !seen[m.id]; });
+                    append(j.messages);
+                    if (fresh && window.panelChatSound) window.panelChatSound();
+                }
                 (j.deleted || []).forEach(function (id) {
                     var b = items.querySelector('.ch-msg[data-id="' + id + '"] .ch-bubble:not(.is-deleted)');
                     if (b) b.outerHTML = '<div class="ch-bubble is-deleted"><i class="fas fa-ban"></i> Message deleted</div>';
@@ -294,16 +298,40 @@
     }
     document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
 
-    // ── alerts ───────────────────────────────────────────────────────
-    var alertsBtn = $('chAlerts');
-    if ('Notification' in window && Notification.permission === 'default') {
-        alertsBtn.hidden = false;
-        alertsBtn.addEventListener('click', function () {
-            Notification.requestPermission().then(function () { alertsBtn.hidden = true; });
+    // ── alerts and sound (window.panelChatPush / panelChatSound live in layouts/navbar_scripts) ──
+    var alertsBtn = $('chAlerts'), soundBtn = $('chSound');
+    window.addEventListener('load', function () {
+        var P = window.panelChatPush;
+        function showAlerts() {
+            var s = P ? P.state() : 'unsupported';
+            alertsBtn.hidden = s === 'granted' || s === 'unsupported';
+            if (s === 'denied') {
+                alertsBtn.hidden = false;
+                alertsBtn.disabled = true;
+                alertsBtn.querySelector('span').textContent = 'Notifications are blocked for this site. Allow them in the browser settings (the lock icon next to the address).';
+            }
+        }
+        if (P) {
+            showAlerts();
+            alertsBtn.addEventListener('click', function () { P.enable().then(showAlerts); });
+        }
+        function showSound() {
+            var on = window.panelChatSoundOn ? window.panelChatSoundOn() : true;
+            soundBtn.innerHTML = '<i class="fas ' + (on ? 'fa-volume-up' : 'fa-volume-mute') + '"></i>';
+            soundBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            soundBtn.title = on ? 'Message sound is on (tap to turn off)' : 'Message sound is off (tap to turn on)';
+        }
+        showSound();
+        soundBtn.addEventListener('click', function () {
+            if (!window.panelChatSoundOn) return;
+            window.panelChatSoundOn(!window.panelChatSoundOn());
+            showSound();
+            if (window.panelChatSoundOn() && window.panelChatSound) window.panelChatSound();
         });
-    }
+    });
 
     // ── start ────────────────────────────────────────────────────────
+    window.panelChatPoll = poll;          // a web push arrived: ask now
     window.panelChatOpen = B.current.id;   // the navbar does not pop up messages of the chat on screen
     append(B.messages);
     $('chOlder').hidden = B.messages.length < 60;

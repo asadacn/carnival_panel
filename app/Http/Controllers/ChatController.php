@@ -7,9 +7,13 @@ use App\Models\ChatMessage;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\TeamChat;
+use App\Services\WebPush;
 use App\Support\Roles;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /** Team chat page (/chat) and the small JSON calls its page and the navbar poll. */
 class ChatController extends Controller
@@ -105,6 +109,16 @@ class ChatController extends Controller
         }
         $m = $this->chat->send($request->user(), $c, $request->input('body'), $request->file('photo'));
 
+        // phone notifications after the answer has gone out, so sending never waits on push services
+        $sender = $request->user();
+        app()->terminating(function () use ($m, $sender) {
+            try {
+                $this->chat->notify($m, $sender);
+            } catch (\Throwable $e) {
+                Log::warning('Chat push failed', ['message' => $m->id, 'error' => $e->getMessage()]);
+            }
+        });
+
         return response()->json(['message' => $this->chat->present($m->load('user'), $request->user())]);
     }
 
@@ -140,6 +154,40 @@ class ChatController extends Controller
         $this->chat->touch($request->user());
 
         return response()->json($this->chat->unreadSummary($request->user()));
+    }
+
+    /** This phone / browser wants notifications (Push API subscription from the page). */
+    public function subscribe(Request $request)
+    {
+        abort_unless(WebPush::ready(), 404);
+        $data = $request->validate([
+            'endpoint'    => 'required|url|starts_with:https://|max:1000',
+            'keys.p256dh' => 'required|string|max:120',
+            'keys.auth'   => 'required|string|max:40',
+        ]);
+        abort_unless(WebPush::isPushService($data['endpoint'])
+            && strlen(WebPush::unb64($data['keys']['p256dh'])) === 65 && strlen(WebPush::unb64($data['keys']['auth'])) === 16, 422);
+        $hash = hash('sha256', $data['endpoint']);
+        DB::table('push_subscriptions')->updateOrInsert(['endpoint_hash' => $hash], [
+            'user_id'    => $request->user()->id,          // a shared phone belongs to whoever signed in last
+            'endpoint'   => $data['endpoint'],
+            'p256dh'     => $data['keys']['p256dh'],
+            'auth'       => $data['keys']['auth'],
+            'device'     => Str::limit((string) $request->userAgent(), 115, ''),
+            'updated_at' => now(),
+            'created_at' => now(),
+        ]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function unsubscribe(Request $request)
+    {
+        abort_unless(WebPush::ready(), 404);
+        DB::table('push_subscriptions')->where('user_id', $request->user()->id)
+            ->where('endpoint_hash', hash('sha256', (string) $request->input('endpoint')))->delete();
+
+        return response()->json(['ok' => true]);
     }
 
     private function conversation(Request $request, int $id): ChatConversation
