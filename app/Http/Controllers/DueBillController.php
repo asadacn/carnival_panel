@@ -6,6 +6,7 @@ use App\Exceptions\WalletException;
 use App\Models\DueBill;
 use App\Models\DueBillPayment;
 use App\Models\Client;
+use App\Services\BillCallList;
 use App\Services\ClientWalletService;
 use App\Services\DueBillException;
 use App\Services\DueBillListQuery;
@@ -435,7 +436,12 @@ class DueBillController extends Controller
             'bill_date' => 'required|date',
             'due_date' => 'required|date|after_or_equal:bill_date',
             'amount' => 'required|numeric|min:0.01',
-            'notes' => 'nullable|string'
+            'notes' => 'nullable|string',
+            // from tomorrow: today's reminder may have gone out already
+            'pay_on' => 'nullable|date_format:Y-m-d|after:today|before_or_equal:+90 days',
+        ], [
+            'pay_on.after' => 'The day they will pay must be tomorrow or later.',
+            'pay_on.before_or_equal' => 'Pick a day within 90 days.',
         ]);
 
         $client = Client::findOrFail($validated['client_id']);
@@ -453,6 +459,7 @@ class DueBillController extends Controller
         }
 
         $bill = $created['bill'];
+        $payOn = $this->savePayDay($client, $validated, $created['total_due']);
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -468,6 +475,8 @@ class DueBillController extends Controller
                 'advance_balance' => $created['advance_balance'],
                 'bill_remaining' => $created['bill_remaining'],
                 'bill_status' => $bill->status,
+                'notes' => trim((string) $bill->notes),
+                'pay_on' => $payOn,
             ]);
         }
 
@@ -483,6 +492,26 @@ class DueBillController extends Controller
 
         return redirect()->route('due-bills.index', ['period' => sprintf('%04d-%02d', $bill->year, $bill->month), 'status' => 'all'])
             ->with('success', $message);
+    }
+
+    /**
+     * "Will pay on" of the quick bill: goes to the call list, which reminds on that day.
+     * Returns the day to show, or null when there is nothing to remind about.
+     */
+    private function savePayDay(Client $client, array $data, float $totalDue): ?string
+    {
+        $calls = app(BillCallList::class);
+        if (empty($data['pay_on']) || $totalDue <= 0 || !$calls->ready()) {
+            return null;
+        }
+
+        try {
+            return $calls->promise($client, $data['pay_on'], $data['notes'] ?? null, $totalDue)->next_on->format('d M Y');
+        } catch (\Throwable $e) {
+            report($e); // the bill itself is already made
+
+            return null;
+        }
     }
 
     /**
@@ -1044,7 +1073,12 @@ class DueBillController extends Controller
         $message .= "💰 Total Amount: {$currency}" . number_format($bill->amount, 2) . "\n";
         $message .= "✅ Paid: {$currency}" . number_format($bill->paid_amount, 2) . "\n";
         $message .= "🔴 Balance Due: {$currency}" . number_format(max(0, $bill->remaining_balance), 2) . "\n\n";
-        $message .= "📊 Status: {$statusLabel}\n\n";
+        $message .= "📊 Status: {$statusLabel}\n";
+        $note = trim((string) $bill->notes);
+        if ($note !== '') {
+            $message .= "🗒️ Note: {$note}\n";
+        }
+        $message .= "\n";
         $message .= "💳 Payment Methods: {$methods}\n";
         if ($paymentNumber) {
             $message .= "📞 Payment Number: {$paymentNumber}\n";
@@ -1075,7 +1109,8 @@ class DueBillController extends Controller
                     $dompdf->render();
                     $pdfContent = $dompdf->output();
 
-                    $caption = "🏢 {$ispName}\n📄 {$invoiceNumber}\n👤 {$client->name}\n💰 {$currency}" . number_format($bill->amount, 2) . "\n📊 {$statusLabel}";
+                    $caption = "🏢 {$ispName}\n📄 {$invoiceNumber}\n👤 {$client->name}\n💰 {$currency}" . number_format($bill->amount, 2) . "\n📊 {$statusLabel}"
+                        . ($note !== '' ? "\n🗒️ " . e(Str::limit($note, 300)) : '');
 
                     $response = Http::attach(
                         'document',

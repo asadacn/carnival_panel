@@ -1,7 +1,14 @@
 {{-- Quick bill dialog of /clients (row menu "Quick Bill", or one ticked client + "Bill").
      Opened by showQuickBillModal() in clients/index.blade.php, which fills it from
      clients.package-price (amount) and clients.due-summary (open bills + months already billed).
-     One screen, no required clicks: month and amount are pre-filled, Enter creates the bill. --}}
+     One screen, no required clicks: month and amount are pre-filled, Enter creates the bill.
+     "Will pay on" puts the client on the call list for that day (BillCallList::promise). --}}
+@php
+    $notices = app(\App\Services\NoticeSettings::class)->all();
+    $payReminder = 'On that day they are on the call list'
+        . ($notices['promise_push'] ? ', collectors get a notification' : '')
+        . ($notices['promise_sms'] ? ', the client gets an SMS' : '') . '.';
+@endphp
 <style>
     #quickBillModal .modal-content { border-radius:16px; border:0; overflow:hidden; }
     #quickBillModal .modal-header { background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:14px 18px; }
@@ -51,8 +58,9 @@
     .qbm-bill strong { font-variant-numeric:tabular-nums; color:#b91c1c; }
     .qbm-bill .qb-chip { margin-left:4px; }
 
-    .qbm-note-toggle { margin-top:12px; }
-    #quickBillModal button.qbm-link { background:none; border:0; padding:0; font-size:.8rem; font-weight:600; color:#E5267B; transform:none; }
+    .qbm-extra { margin-top:14px; display:grid; grid-template-columns:minmax(0, 10.5rem) minmax(0, 1fr); gap:10px; }
+    .qbm-hint { grid-column:1 / -1; font-size:.76rem; color:#64748b; margin-top:-3px; }
+    @media (max-width: 480px) { .qbm-extra { grid-template-columns:minmax(0, 1fr); } }
     #quickBillModal .form-control { border-radius:10px; }
     .qbm-error { color:#b91c1c; font-size:.84rem; margin-top:10px; font-weight:600; }
 
@@ -97,12 +105,16 @@
 
                 <div class="qbm-dues" id="qbmDues"><div class="qbm-dues-line is-wait"><span><i class="fas fa-spinner fa-spin me-1"></i> Checking old dues…</span></div></div>
 
-                <div class="qbm-note-toggle" id="qbmNoteToggle">
-                    <button type="button" class="qbm-link" id="qbmAddNote"><i class="fas fa-plus me-1"></i>Add a note</button>
-                </div>
-                <div class="mt-3 d-none" id="qbmNoteWrap">
-                    <label class="qbm-label" for="quick_notes">Note <small>optional</small></label>
-                    <input type="text" class="form-control" id="quick_notes" maxlength="1000" placeholder="e.g. includes router rent">
+                <div class="qbm-extra">
+                    <div>
+                        <label class="qbm-label" for="quick_pay_on">Will pay on <small>optional</small></label>
+                        <input type="date" class="form-control" id="quick_pay_on" min="{{ now()->addDay()->toDateString() }}" max="{{ now()->addDays(90)->toDateString() }}">
+                    </div>
+                    <div>
+                        <label class="qbm-label" for="quick_notes">Note <small>optional</small></label>
+                        <input type="text" class="form-control" id="quick_notes" maxlength="1000" placeholder="e.g. will pay after salary">
+                    </div>
+                    <div class="qbm-hint d-none" id="qbmPayHint"><i class="fas fa-bell me-1"></i>{{ $payReminder }}</div>
                 </div>
 
                 <div class="qbm-error d-none" id="qbmError" role="alert"></div>

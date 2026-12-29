@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Models\BillFollowup;
+use App\Models\Client;
 use App\Models\DueBill;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 /**
  * Clients with unpaid bills, one row per client, sorted into: call today, later, not due yet.
@@ -22,6 +24,24 @@ class BillCallList
     public function ready(): bool
     {
         return Schema::hasTable('bill_followups');
+    }
+
+    /**
+     * The client said on which day they will pay. On that day they are on today's list, and
+     * DailyNotices reminds the collectors (and the client by SMS).
+     */
+    public function promise(Client $client, string $payOn, ?string $note, float $due): BillFollowup
+    {
+        $note = trim((string) $note);
+
+        return BillFollowup::create([
+            'client_id' => $client->id,
+            'result'    => 'promised',
+            'next_on'   => $payOn,
+            'due_then'  => round($due, 2),
+            'note'      => $note === '' ? null : Str::limit($note, 250),
+            'user_id'   => auth()->id(),
+        ]);
     }
 
     /** @param int[]|null $clientIds only these clients (a collector's own) */

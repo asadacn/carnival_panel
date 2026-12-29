@@ -104,6 +104,49 @@ class DailyNoticesTest extends LocalDatabaseTestCase
         return $t;
     }
 
+    private function quickBill(Client $c, array $o = []): array
+    {
+        return $o + ['client_id' => $c->id, 'month' => now()->month, 'year' => now()->year, 'bill_date' => now()->toDateString(),
+            'due_date' => now()->addDays(30)->toDateString(), 'amount' => 500, 'send_sms' => 0];
+    }
+
+    public function test_a_quick_bill_with_a_pay_day_is_reminded_on_that_day_and_its_note_is_shared(): void
+    {
+        $this->travelTo(now()->setTime(15, 0));
+        $this->actingAs($this->user('manager'));
+        $c = $this->client();
+        $day = now()->addDays(3);
+
+        $made = $this->postJson('/due-bills', $this->quickBill($c, ['pay_on' => $day->toDateString(), 'notes' => 'After salary <b>']))
+            ->assertOk()->assertJson(['pay_on' => $day->format('d M Y'), 'notes' => 'After salary <b>'])->json();
+        $call = BillFollowup::where('client_id', $c->id)->sole();
+        $this->assertSame(['promised', $day->toDateString(), 'After salary <b>', 500.0], [$call->result, $call->next_on->toDateString(), $call->note, $call->due_then]);
+
+        $url = $this->postJson("/due-bills/{$made['bill_id']}/share-invoice", ['channel' => 'whatsapp'])->assertOk()->json('url');
+        $this->assertStringContainsString('Note: After salary <b>', urldecode($url));
+
+        $this->travelTo($day->copy()->subDay()->setTime(9, 35));
+        $this->assertSame(0, app(DailyNotices::class)->run()['promises']['clients']);
+        $this->travelTo($day->copy()->setTime(9, 35));
+        $this->assertSame(1, app(DailyNotices::class)->run()['promises']['sms']);
+        $this->assertCount(1, $this->sms);
+    }
+
+    public function test_note_and_pay_day_of_a_quick_bill_are_optional(): void
+    {
+        $this->actingAs($this->user('manager'));
+
+        $plain = $this->client();
+        $this->postJson('/due-bills', $this->quickBill($plain, ['pay_on' => '', 'notes' => '']))->assertOk()->assertJson(['pay_on' => null, 'notes' => '']);
+        $noteOnly = $this->client();
+        $this->postJson('/due-bills', $this->quickBill($noteOnly, ['notes' => 'Router rent']))->assertOk()->assertJson(['pay_on' => null, 'notes' => 'Router rent']);
+        $this->assertSame(0, BillFollowup::count());
+
+        $wrong = $this->client();
+        $this->postJson('/due-bills', $this->quickBill($wrong, ['pay_on' => now()->toDateString()]))->assertStatus(422)->assertJsonValidationErrors('pay_on');
+        $this->assertSame(0, DueBill::where('client_id', $wrong->id)->count());
+    }
+
     public function test_promises_go_out_once_on_the_day_to_those_who_still_owe(): void
     {
         $collector = $this->user('manager');

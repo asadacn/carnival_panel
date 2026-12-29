@@ -2088,6 +2088,7 @@
             var amount = Math.round((parseFloat(qbEl('quick_amount').value) || 0) * 100) / 100;
             var m = qbSelectedMonth();
             var ok = amount > 0 && m && !_qb.busy;
+            qbEl('qbmPayHint').classList.toggle('d-none', !qbEl('quick_pay_on').value);
             qbEl('qbmCreate').disabled = !ok;
             qbEl('qbmCreateCollect').disabled = !ok;
             qbEl('qbmCreate').innerHTML = _qb.busy
@@ -2121,8 +2122,7 @@
             qbEl('quick_client_name').textContent = clientName;
             qbEl('quick_amount').value = '';
             qbEl('quick_notes').value = '';
-            qbEl('qbmNoteWrap').classList.add('d-none');
-            qbEl('qbmNoteToggle').classList.remove('d-none');
+            qbEl('quick_pay_on').value = '';
             qbEl('qbmPkg').textContent = '';
             qbEl('qbmDues').dataset.open = '0';
             qbEl('qbmDues').innerHTML = '<div class="qbm-dues-line is-wait"><span><i class="fas fa-spinner fa-spin me-1"></i> Checking old dues…</span></div>';
@@ -2193,11 +2193,6 @@
                 this.dataset.open = this.dataset.open === '1' ? '0' : '1';
                 qbRenderDues();
             });
-            qbEl('qbmAddNote').addEventListener('click', function () {
-                qbEl('qbmNoteToggle').classList.add('d-none');
-                qbEl('qbmNoteWrap').classList.remove('d-none');
-                qbEl('quick_notes').focus();
-            });
             qbEl('quickBillModal').addEventListener('shown.bs.modal', function () {
                 qbEl('quick_amount').focus(); qbEl('quick_amount').select();
             });
@@ -2234,7 +2229,8 @@
                     bill_date: billDate,
                     due_date: dueDate,
                     amount: amount,
-                    notes: notes
+                    notes: notes,
+                    pay_on: qbEl('quick_pay_on').value
                 },
                 success: function(response) {
                     _qb.busy = false; qbRefresh();
@@ -2265,6 +2261,9 @@
                     var advanceApplied = parseFloat(response.advance_applied) || 0;
                     var previousBills = response.previous_bills || [];
                     var currency = _qbCurrency || '৳';
+
+                    var billNote = response.notes || '';
+                    var payOn = response.pay_on || '';   // empty when nothing is left to pay
 
                     // Previous dues block for sharing (empty when the client is clean)
                     var previousLinesMd = '';
@@ -2312,6 +2311,8 @@
                         (advanceApplied > 0 ? '🎁 *Paid from Advance:* ' + currency + qbFormatMoney(advanceApplied) + '\n' : '') +
                         dueBlockMd +
                         '🔥 *TOTAL DUE:* ' + currency + qbFormatMoney(totalDue) + '\n' +
+                        (payOn ? '⏰ *Will pay on:* ' + payOn + '\n' : '') +
+                        (billNote ? '🗒️ *Note:* ' + billNote + '\n' : '') +
                         '-----------------------------';
 
                     // HTML version for Telegram with HTML parse mode
@@ -2331,6 +2332,8 @@
                               '💳 <b>Previous Due:</b> ' + currency + qbFormatMoney(previousDue) + '\n'
                             : '✅ <b>Previous Due:</b> 0.00 (no outstanding dues)\n') +
                         '🔥 <b>TOTAL DUE:</b> ' + currency + qbFormatMoney(totalDue) + '\n' +
+                        (payOn ? '⏰ <b>Will pay on:</b> ' + qbEsc(payOn) + '\n' : '') +
+                        (billNote ? '🗒️ <b>Note:</b> ' + qbEsc(billNote) + '\n' : '') +
                         '-----------------------------';
 
                     Swal.fire({
@@ -2345,6 +2348,8 @@
                                 <div style="font-size: 0.82rem; color: #374151; line-height: 1.75;">
                                     <div><i class="fas fa-phone-alt" style="width: 16px; color: #6b7280;"></i> ${qbEsc(_qbClientContact || 'N/A')}</div>
                                     <div><i class="fas fa-map-marker-alt" style="width: 16px; color: #6b7280;"></i> ${qbEsc(_qbClientAddress || 'N/A')}</div>
+                                    ${payOn ? `<div><i class="fas fa-bell" style="width: 16px; color: #6b7280;"></i> Will pay on <strong>${qbEsc(payOn)}</strong></div>` : ''}
+                                    ${billNote ? `<div style="overflow-wrap: anywhere;"><i class="fas fa-sticky-note" style="width: 16px; color: #6b7280;"></i> ${qbEsc(billNote)}</div>` : ''}
                                 </div>
 
                                 <div class="qb-total-list">
