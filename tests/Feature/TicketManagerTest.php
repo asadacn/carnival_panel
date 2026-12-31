@@ -276,6 +276,19 @@ class TicketManagerTest extends LocalDatabaseTestCase
         $this->assertSame(0, Ticket::count());
     }
 
+    public function test_complain_type_is_a_search_box_that_lists_every_type_and_shows_the_pick(): void
+    {
+        $other = ComplainType::create(['name' => 'Fiber Cut']);
+
+        Livewire::test(TicketManager::class)
+            ->set('showCreateForm', true)
+            ->assertSeeHtml('role="combobox"')
+            ->assertSeeHtml('data-id="' . $this->type->id . '" data-name="' . e($this->type->name) . '"')
+            ->assertSeeHtml('data-id="' . $other->id . '" data-name="Fiber Cut"')
+            ->set('complain_type_id', (string) $other->id)
+            ->assertSeeHtml('value="Fiber Cut"');
+    }
+
     public function test_client_search_offers_matches_and_typing_again_drops_the_pick(): void
     {
         $rahim = $this->client('Rahim Uddin', ['contact' => '01711223344']);

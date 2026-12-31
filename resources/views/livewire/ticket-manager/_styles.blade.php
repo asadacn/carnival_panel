@@ -42,6 +42,16 @@
     .tk-results { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; margin-top: .25rem; background: #fff; border: 1px solid #dbe3ee; border-radius: 12px; box-shadow: 0 12px 30px rgba(15, 23, 42, .12); overflow: hidden; max-height: 330px; overflow-y: auto; }
     .tk-result { display: flex; gap: .7rem; align-items: center; width: 100%; text-align: left; border: 0; background: #fff; padding: .55rem .8rem; border-bottom: 1px solid #f1f5f9; }
     .tk-result:hover { background: #f0f6ff; }
+    /* complain type: a list you can type in */
+    .tk-combo { position: relative; }
+    .tk-wrap .tk-combo input.form-control { padding-right: 2.6rem !important; text-overflow: ellipsis; }
+    .tk-combo > i { position: absolute; right: 1.1rem; top: 50%; transform: translateY(-50%); color: #64748b; font-size: .75rem; pointer-events: none; }
+    .tk-combo.open > i { transform: translateY(-50%) rotate(180deg); }
+    .tk-combo [hidden] { display: none !important; }
+    .tk-opt { padding: .6rem 1rem; cursor: pointer; color: #1e293b; border-bottom: 1px solid #f1f5f9; }
+    .tk-opt.on { background: #eaf2ff; }
+    .tk-opt[aria-selected="true"] { font-weight: 700; color: #C21766; }
+    .tk-opt mark { padding: 0; background: #fde68a; color: inherit; border-radius: 3px; }
     .tk-avatar { width: 36px; height: 36px; border-radius: 50%; background: #0d6efd; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; flex: 0 0 auto; }
     .tk-picked { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: .65rem .8rem; display: flex; gap: .7rem; align-items: center; }
     .tk-dup { background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: .65rem .85rem; font-size: .85rem; margin-top: .6rem; }

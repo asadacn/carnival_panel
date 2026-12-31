@@ -77,6 +77,137 @@
         }
     });
 
+    // ── complain type: search box with a list ───────────────────────────────
+    // Events are delegated: the form (and this box) comes and goes with Livewire renders.
+    function typeBox() { return document.getElementById('tkTypeBox'); }
+    function typeInput() { return document.getElementById('tkType'); }
+    function typeOptions() { return Array.prototype.slice.call(typeBox().querySelectorAll('.tk-opt')); }
+
+    function typeShowPicked() {
+        var id = typeBox().getAttribute('data-id');
+        var picked = typeOptions().filter(function (o) { return o.dataset.id === id; })[0];
+        typeInput().value = picked ? picked.dataset.name : '';
+        typeInput().tkTyped = false;
+    }
+
+    function typeActivate(opt) {
+        typeOptions().forEach(function (o) { o.classList.toggle('on', o === opt); });
+        if (!opt) { typeInput().removeAttribute('aria-activedescendant'); return; }
+        typeInput().setAttribute('aria-activedescendant', opt.id);
+        // scroll the list only, never the page
+        var list = opt.parentNode;
+        if (opt.offsetTop < list.scrollTop) { list.scrollTop = opt.offsetTop; }
+        else if (opt.offsetTop + opt.offsetHeight > list.scrollTop + list.clientHeight) { list.scrollTop = opt.offsetTop + opt.offsetHeight - list.clientHeight; }
+    }
+
+    function typeOpen() {
+        var box = typeBox(), input = typeInput(), id = box.getAttribute('data-id');
+        // until something is typed, show the whole list (also when a type is already picked)
+        var text = input.tkTyped ? input.value.trim() : '';
+        var words = text.toLowerCase().split(/\s+/).filter(Boolean);
+        var first = null, picked = null;
+
+        typeOptions().forEach(function (o) {
+            var name = o.dataset.name, low = name.toLowerCase();
+            var hit = words.every(function (w) { return low.indexOf(w) !== -1; });
+            var at = words.length ? low.indexOf(words[0]) : -1;
+            o.hidden = !hit;
+            o.setAttribute('aria-selected', o.dataset.id === id ? 'true' : 'false');
+            o.innerHTML = hit && at !== -1
+                ? esc(name.slice(0, at)) + '<mark>' + esc(name.slice(at, at + words[0].length)) + '</mark>' + esc(name.slice(at + words[0].length))
+                : esc(name);
+            if (hit && !first) { first = o; }
+            if (hit && o.dataset.id === id) { picked = o; }
+        });
+
+        var none = box.querySelector('[data-none]');
+        none.hidden = !!first;
+        none.textContent = text ? 'No complain type found for “' + text + '”.' : 'No complain types yet.';
+
+        document.getElementById('tkTypeList').hidden = false;
+        box.classList.add('open');
+        input.setAttribute('aria-expanded', 'true');
+        typeActivate(words.length ? first : picked);
+    }
+
+    function typeClose() {
+        document.getElementById('tkTypeList').hidden = true;
+        typeBox().classList.remove('open');
+        typeInput().setAttribute('aria-expanded', 'false');
+        typeInput().removeAttribute('aria-activedescendant');
+    }
+
+    function typePick(id) {
+        var changed = typeBox().getAttribute('data-id') !== id;
+        typeBox().setAttribute('data-id', id);
+        typeShowPicked();
+        typeClose();
+        if (changed) { component().set('complain_type_id', id); }
+    }
+
+    document.addEventListener('focusin', function (e) {
+        if (e.target.id === 'tkType') { e.target.select(); typeOpen(); }
+    });
+    document.addEventListener('focusout', function (e) {
+        if (e.target.id !== 'tkType' || !typeBox()) { return; }
+        // emptied on purpose = no type; half-typed text goes back to what was picked
+        if (e.target.tkTyped && e.target.value.trim() === '') { typePick(''); return; }
+        typeShowPicked();
+        typeClose();
+    });
+    document.addEventListener('input', function (e) {
+        if (e.target.id === 'tkType') { e.target.tkTyped = true; typeOpen(); }
+    });
+    document.addEventListener('mousedown', function (e) {
+        // keep the cursor in the box while the list is used
+        if (e.target.closest && e.target.closest('#tkTypeList')) { e.preventDefault(); }
+    });
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest) { return; }
+        var opt = e.target.closest('#tkTypeList .tk-opt');
+        if (opt) { typePick(opt.dataset.id); return; }
+        if (e.target.id === 'tkType' && !typeBox().classList.contains('open')) { typeOpen(); }
+    });
+    document.addEventListener('mousemove', function (e) {
+        var opt = e.target.closest && e.target.closest('#tkTypeList .tk-opt');
+        if (opt && !opt.classList.contains('on')) { typeActivate(opt); }
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.target.id !== 'tkType' || e.isComposing) { return; }
+        var open = typeBox().classList.contains('open');
+        var shown = typeOptions().filter(function (o) { return !o.hidden; });
+        var on = open ? shown.filter(function (o) { return o.classList.contains('on'); })[0] : null;
+
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!open) { typeOpen(); return; }
+            if (!shown.length) { return; }
+            var step = e.key === 'ArrowDown' ? 1 : -1;
+            var at = on ? shown.indexOf(on) + step : (step === 1 ? 0 : -1);
+            typeActivate(shown[(at + shown.length) % shown.length]);
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (on) { typePick(on.dataset.id); }
+        } else if (e.key === 'Tab') {
+            if (on && e.target.tkTyped && e.target.value.trim() !== '') { typePick(on.dataset.id); }
+        } else if (e.key === 'Escape' && open) {
+            typeShowPicked();
+            typeClose();
+        }
+    });
+
+    // the server changed it (AI pick, Clear, ticket created): show that, unless someone is typing
+    document.addEventListener('livewire:load', function () {
+        window.Livewire.hook('message.processed', function () {
+            if (!typeBox() || typeInput().tkTyped) { return; }
+            var now = String(component().get('complain_type_id') || '');
+            if (now !== typeBox().getAttribute('data-id')) {
+                typeBox().setAttribute('data-id', now);
+                typeShowPicked();
+            }
+        });
+    });
+
     // ── confirmations ───────────────────────────────────────────────────────
     // Close dialog: the technician's note, and (when SMS is on) the text the client gets.
     // An empty SMS box sends the standard text; "AI" drafts one from the note (Claude, see App\Services\TicketAi).

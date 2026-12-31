@@ -106,12 +106,20 @@
         {{-- 2. problem --}}
         <div class="col-lg-5">
             <label class="form-label" for="tkType">অভিযোগের ধরন (Complain type) <span class="text-danger">*</span></label>
-            <select id="tkType" wire:model="complain_type_id" class="form-select rounded-pill">
-                <option value="">-- নির্বাচন করুন --</option>
-                @foreach($complainTypes as $type)
-                    <option value="{{ $type->id }}">{{ $type->name }}</option>
-                @endforeach
-            </select>
+            {{-- Search box + list. Livewire leaves it alone; _scripts.blade.php keeps it in step with $complain_type_id --}}
+            <div class="tk-combo" id="tkTypeBox" wire:ignore data-id="{{ $complain_type_id }}">
+                <input id="tkType" type="text" class="form-control rounded-pill" autocomplete="off" spellcheck="false"
+                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="tkTypeList"
+                       placeholder="লিখে খুঁজুন বা নির্বাচন করুন…"
+                       value="{{ optional($complainTypes->firstWhere('id', (int) $complain_type_id))->name }}">
+                <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                <div class="tk-results tk-opts" id="tkTypeList" role="listbox" aria-label="Complain type" hidden>
+                    @foreach($complainTypes as $type)
+                        <div class="tk-opt" role="option" id="tkTypeOpt{{ $type->id }}" data-id="{{ $type->id }}" data-name="{{ $type->name }}">{{ $type->name }}</div>
+                    @endforeach
+                    <div class="p-3 tk-muted" data-none hidden></div>
+                </div>
+            </div>
             @error('complain_type_id') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
         </div>
     </div>
