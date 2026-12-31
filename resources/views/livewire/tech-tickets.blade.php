@@ -32,6 +32,20 @@
             <button type="button" class="{{ $tab === 'done' ? 'is-on' : '' }}" wire:click="setTab('done')">Done today <em>{{ $done->count() }}</em></button>
         </div>
 
+        @if ($tab === 'active' && $active->count() > 1)
+            <div class="mt-route">
+                @if ($route)
+                    <p><b>Shortest way, {{ count($route) }} {{ count($route) === 1 ? 'stop' : 'stops' }}, about {{ number_format(array_sum($route) / 1000, 1) }} km</b>
+                        Measured in straight lines. Urgent tickets keep their red mark.@if (count($route) < $active->count()) {{ $active->count() - count($route) }} without a saved location at the end.@endif</p>
+                    @if ($routeUrl)<a href="{{ $routeUrl }}" target="_blank" rel="noopener"><i class="fas fa-route"></i> <span>Open in Google Maps{{ count($route) > \App\Support\RoutePlan::MAX_STOPS ? ' (first ' . \App\Support\RoutePlan::MAX_STOPS . ')' : '' }}</span></a>@endif
+                    <button type="button" onclick="mtRoute(this)"><i class="fas fa-crosshairs"></i> <span>From here again</span></button>
+                    <button type="button" wire:click="clearRoute"><span>Normal order</span></button>
+                @else
+                    <button type="button" onclick="mtRoute(this)"><i class="fas fa-route"></i> <span>Plan my route</span></button>
+                @endif
+            </div>
+        @endif
+
         @forelse ($list as $t)
             @php
                 $c = $t->client;
@@ -43,6 +57,11 @@
                 $used = $t->relationLoaded('supplyMovements') ? $t->supplyMovements : collect();
             @endphp
             <article class="mt-card is-{{ $t->priority }} {{ $late > 0 && !$t->is_closed ? 'is-late' : '' }}" wire:key="mt-{{ $t->id }}">
+                @if (isset($route[$t->id]))
+                    <div class="mt-stop"><b>{{ array_search($t->id, array_keys($route)) + 1 }}</b> {{ $route[$t->id] < 1000 ? round($route[$t->id]) . ' m' : number_format($route[$t->id] / 1000, 1) . ' km' }} from {{ $loop->first ? 'you' : 'the stop before' }}</div>
+                @elseif ($route && !$t->is_closed)
+                    <div class="mt-stop is-none">No location saved, so not in the route</div>
+                @endif
                 <div class="mt-top">
                     <span class="mt-id">#{{ $t->id }}</span>
                     <span class="mt-type">{{ $t->typeName() }}</span>
@@ -72,6 +91,17 @@
                         <button type="button" class="mt-locate {{ $located ? 'is-set' : '' }}" onclick="mtLocate(this, {{ $t->id }}, {{ $located ? 'true' : 'false' }})">
                             <i class="fas {{ $located ? 'fa-check' : 'fa-crosshairs' }}"></i> <span>{{ $located ? 'Location saved. Save again' : 'I am at the house: save location' }}</span>
                         </button>
+                        @if ($boxes->where('type', '!=', 'pole')->isNotEmpty() && !$t->is_closed)
+                            @php $where = \App\Support\Geo::parse($c->gps_location); @endphp
+                            <label class="mt-box">Box
+                                <select onchange="mtBox(this, {{ $t->id }})">
+                                    <option value="">Not known</option>
+                                    @foreach (\App\Services\NetworkPoints::choices($boxes, $where) as $b)
+                                        <option value="{{ $b->id }}" @if ((int) $c->network_point_id === $b->id) selected @endif>{{ $b->name }}@if ($where) ({{ round(\App\Support\Geo::metres($where[0], $where[1], $b->lat, $b->lng)) }} m)@endif</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        @endif
                     @endif
                 </div>
 
@@ -167,6 +197,18 @@
                 <p>{{ $tab === 'done' ? 'Tickets you close today show here.' : 'New tickets the office assigns to you appear here.' }}</p>
             </div>
         @endforelse
+
+        @if (\App\Services\NetworkPoints::ready())
+            <details class="mt-newbox" wire:ignore.self>
+                <summary><i class="fas fa-box"></i> Put a box or pole on the map</summary>
+                <p>Stand right at it. The office sees it on the client map.</p>
+                <div class="mt-row">
+                    <select wire:model.defer="boxType" aria-label="What is it">@foreach (\App\Models\NetworkPoint::TYPES as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach</select>
+                    <input type="text" wire:model.defer="boxName" maxlength="80" placeholder="Name or number, e.g. SP-12" aria-label="Name or number">
+                </div>
+                <button type="button" class="mt-go" onclick="mtNewBox(this)"><i class="fas fa-crosshairs"></i> <span>I am at the box: save it</span></button>
+            </details>
+        @endif
     @endif
 
     <div class="mt-toasts" id="mtToasts" aria-live="polite"></div>
@@ -245,10 +287,20 @@
         .mt-locate{display:inline-flex;align-items:center;gap:8px;min-height:40px;margin-top:8px;padding:8px 14px;border:1.5px dashed #F0A7C8;border-radius:11px;background:#FEF4F9;color:#B81860;font-size:13px;font-weight:700}
         .mt-locate.is-set{border:1.5px solid #CDEBD8;background:#F0FAF4;color:#137A3E}
         .mt-locate:disabled{opacity:.7}
+        .mt-route{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+        .mt-route p{flex:1 1 100%;margin:0;font-size:14px;color:#5A6482}.mt-route p b{display:block;color:#13224F;font-size:15.5px}
+        .mt-route a,.mt-route button{flex:1 1 150px;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 14px;border-radius:12px;border:1.5px solid #D5DBEA;background:#fff;color:#13224F;font-weight:700;font-size:15px;text-decoration:none}
+        .mt-route a{background:#13224F;border-color:#13224F;color:#fff}.mt-route button:disabled{opacity:.6}
+        .mt-stop{display:flex;align-items:center;gap:9px;margin-bottom:8px;font-size:14px;color:#5A6482}.mt-stop b{display:grid;place-items:center;min-width:28px;height:28px;border-radius:50%;background:#E5267B;color:#fff;font-size:15px}
+        .mt-box{display:flex;align-items:center;gap:10px;margin:10px 0 0;font-weight:700;font-size:14px;color:#13224F}.mt-box select{flex:1;min-width:0;min-height:44px;border:1.5px solid #D5DBEA;border-radius:11px;background:#fff;padding:0 10px;font-size:15px}
+        .mt-newbox{background:#fff;border:1.5px solid #E2E7F2;border-radius:16px;padding:14px 16px;margin-top:14px}.mt-newbox summary{font-weight:700;color:#13224F;cursor:pointer;min-height:28px}
+        .mt-newbox p{margin:8px 0;color:#5A6482;font-size:14px}.mt-newbox select,.mt-newbox input{flex:1 1 140px;min-width:0;min-height:46px;border:1.5px solid #D5DBEA;border-radius:11px;background:#fff;padding:0 12px;font-size:16px}
+        .mt-newbox .mt-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
         @keyframes mtIn{from{opacity:.001;transform:translateY(6px)}to{opacity:1;transform:none}}
         @media (prefers-reduced-motion:reduce){.mt-page *{animation:none!important}}
     </style>
 
+    <script src="{{ asset('js/locate.js') }}?v={{ \App\Support\AssetVersion::current() }}"></script>
     <script>
         // asks the phone for a few seconds and keeps the most accurate reading
         window.mtLocate = function (btn, ticketId, had) {
@@ -271,6 +323,21 @@
             }, finish, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
             setTimeout(finish, 12000);
         };
+        // the same phone GPS for a route, a box and the client's box list
+        function mtCall(el) { var c = window.livewire.find(el.closest('[wire\\:id]').getAttribute('wire:id')); return c.call.apply(c, [].slice.call(arguments, 1)); }
+        function mtHere(btn, then) {
+            if (btn.disabled) return;
+            var label = btn.querySelector('span'), before = label.textContent;
+            btn.disabled = true; label.textContent = 'Finding your location…';
+            function back() { btn.disabled = false; label.textContent = before; }
+            window.locateMe(function (at) { back(); then(at); }, function (why) {
+                back();
+                window.dispatchEvent(new CustomEvent('mt-toast', { detail: { type: 'error', message: { insecure: 'This phone cannot share its location here. Open the panel with https://.', blocked: 'Location is blocked. Allow it for this site in the browser settings.', none: 'No location found. Turn GPS on, go outside and try again.' }[why] } }));
+            });
+        }
+        window.mtRoute = function (btn) { mtHere(btn, function (at) { mtCall(btn, 'planRoute', at.latitude, at.longitude); }); };
+        window.mtNewBox = function (btn) { mtHere(btn, function (at) { mtCall(btn, 'saveBox', at.latitude, at.longitude, at.accuracy); }); };
+        window.mtBox = function (select, ticketId) { mtCall(select, 'setBox', ticketId, select.value); };
         window.addEventListener('mt-toast', function (e) {
             var box = document.getElementById('mtToasts');
             if (!box) return;

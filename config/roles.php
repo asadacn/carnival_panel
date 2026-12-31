@@ -129,6 +129,7 @@ return [
         'clients.update'                   => 'clients.manage',
         'clients.customer-id'              => 'clients.manage',
         'clients.location'                 => 'clients.manage',
+        'network-points.*'                 => 'clients.manage',
         'clients.addToClosedList'          => 'clients.manage',
         'clients.removeFromClosedList'     => 'clients.manage',
         'clients.updateCableReturn'        => 'clients.manage',

@@ -108,6 +108,14 @@ Route::get('clients/stats/isp', [ClientController::class, 'getIspStatistics'])->
 // Closed Clients Cable Return Management (must be before resource)
 Route::get('clients/map', [App\Http\Controllers\ClientMapController::class, 'index'])->name('clients.map');
 Route::get('clients/map/missing', [App\Http\Controllers\ClientMapController::class, 'missing'])->name('clients.map.missing');
+Route::get('clients/map/boxes/{id}', [App\Http\Controllers\ClientMapController::class, 'box'])->whereNumber('id')->name('clients.map.box');
+Route::prefix('network-points')->name('network-points.')->group(function () {
+    Route::post('/', [App\Http\Controllers\NetworkPointController::class, 'store'])->name('store');
+    Route::post('{id}', [App\Http\Controllers\NetworkPointController::class, 'update'])->whereNumber('id')->name('update');
+    Route::post('{id}/move', [App\Http\Controllers\NetworkPointController::class, 'move'])->whereNumber('id')->name('move');
+    Route::post('{id}/clients', [App\Http\Controllers\NetworkPointController::class, 'connect'])->whereNumber('id')->name('connect');
+    Route::delete('{id}', [App\Http\Controllers\NetworkPointController::class, 'destroy'])->whereNumber('id')->name('destroy');
+});
 Route::post('clients/{clientId}/location', [App\Http\Controllers\ClientMapController::class, 'save'])->whereNumber('clientId')->name('clients.location');
 Route::get('clients/closed', [ClientController::class, 'closed'])->name('clients.closed');
 Route::post('clients/closed/bulk', [ClientController::class, 'bulkClosedAction'])->name('clients.closed.bulk');

@@ -50,6 +50,7 @@ class ActivityRecorder
         Models\Area::class                    => ['area', 'Area'],
         Models\Collector::class               => ['collector', 'Collector'],
         Models\CardSeller::class              => ['card_seller', 'Card seller'],
+        Models\NetworkPoint::class            => ['network_point', 'Box / pole'],
         Models\Technician::class              => ['technician', 'Technician'],
         Models\User::class                    => ['user', 'Panel user'],
         Models\Isp::class                     => ['isp', 'ISP settings'],

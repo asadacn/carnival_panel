@@ -4,11 +4,15 @@ namespace App\Http\Livewire;
 
 use App\Models\InventoryItem;
 use App\Models\InventoryMovement;
+use App\Models\NetworkPoint;
 use App\Models\Ticket;
 use App\Services\ClientLocation;
 use App\Services\InventoryService;
+use App\Services\NetworkPoints;
 use App\Services\TicketAi;
 use App\Services\TicketCloser;
+use App\Support\Geo;
+use App\Support\RoutePlan;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Livewire\Component;
@@ -28,6 +32,9 @@ class TechTickets extends Component
     public $sendSms = [];         // ticket id => bool
     public $supplyItem = [];
     public $supplyQty = [];
+    public $from = null;           // [lat, lng] the route was planned from
+    public $boxType = 'splitter';
+    public $boxName = '';
 
     protected $queryString = ['tab' => ['except' => 'active']];
 
@@ -86,6 +93,64 @@ class TechTickets extends Component
         $had = ClientLocation::save($ticket->client, $lat, $lng);
         $ticket->log($had ? 'Location updated' : 'Location saved', 'Accurate to about ' . round($accuracy) . ' m.');
         $this->toast('success', 'Location of ' . $ticket->client->name . ' saved.');
+    }
+
+    /** Put my open tickets in a short order, starting from where I am. */
+    public function planRoute($lat, $lng)
+    {
+        // a rough place is good enough to order houses
+        $this->from = ClientLocation::problem($lat, $lng) ? null : [(float) $lat, (float) $lng];
+        if (!$this->from) {
+            $this->toast('error', 'Your location was not found. Try again.');
+        }
+    }
+
+    public function clearRoute()
+    {
+        $this->from = null;
+    }
+
+    /** The technician stands at a box or pole: put it on the client map. */
+    public function saveBox($lat, $lng, $accuracy)
+    {
+        if (!$this->technicianId() || !NetworkPoints::ready()) {
+            return;
+        }
+        $name = trim((string) $this->boxName);
+        if ($name === '' || mb_strlen($name) > 80 || !isset(NetworkPoint::TYPES[$this->boxType])) {
+            $this->toast('warning', 'Write the name or number of the box first (80 letters at most).');
+
+            return;
+        }
+        if ($problem = ClientLocation::problem($lat, $lng, $accuracy)) {
+            $this->toast('error', $problem === ClientLocation::VAGUE ? 'The location is only accurate to ' . round($accuracy) . ' m. Turn GPS on, step into the open and try again.' : 'That location does not look right. Try again.');
+
+            return;
+        }
+        if (NetworkPoint::where('name', $name)->exists()) {
+            $this->toast('warning', "{$name} is on the map already. Use another name, or ask the office to move it.");
+
+            return;
+        }
+        $point = NetworkPoint::create(['type' => $this->boxType, 'name' => $name, 'lat' => round($lat, 6), 'lng' => round($lng, 6)]);
+        $this->boxName = '';
+        $this->toast('success', $point->label() . ' is on the map.');
+    }
+
+    /** Which box this client hangs on. '' = not known. */
+    public function setBox($ticketId, $pointId)
+    {
+        $ticket = $this->mine($ticketId);
+        if (!$ticket || !$ticket->client || !NetworkPoints::ready()) {
+            return;
+        }
+        $point = $pointId ? NetworkPoint::where('type', '!=', 'pole')->find((int) $pointId) : null;
+        if ($pointId && !$point) {
+            return;
+        }
+        NetworkPoints::connect($point, [$ticket->client_id]);
+        $ticket->log('Box saved', $point ? $point->label() : 'Not known');
+        $this->toast('success', $point ? $ticket->client->name . ' is on ' . $point->label() . '.' : 'Box removed.');
     }
 
     /** "I have reached the client": a line on the timeline the office can see. */
@@ -243,7 +308,18 @@ class TechTickets extends Component
                 ->where('closed_at', '>=', now()->startOfDay())->latest('closed_at')->get();
         }
 
+        $route = [];
+        if ($this->from) {
+            $stops = $active->mapWithKeys(fn ($t) => [$t->id => $t->client ? Geo::parse($t->client->gps_location) : null])->filter()->all();
+            $route = RoutePlan::order($this->from, $stops);
+            $place = array_flip(array_keys($route));
+            $active = $active->sortBy(fn ($t) => $place[$t->id] ?? 1000)->values();   // the ones without a location stay behind, as they were
+        }
+
         return view('livewire.tech-tickets', [
+            'route'      => $route,
+            'routeUrl'   => $route ? RoutePlan::googleUrl(array_map(fn ($id) => $stops[$id], array_keys($route))) : null,
+            'boxes'      => $technician ? NetworkPoints::all() : collect(),
             'technician' => $technician,
             'active'     => $active,
             'done'       => $done,

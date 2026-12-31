@@ -15,6 +15,15 @@ class Geo
         return self::inBangladesh((float) $m[1], (float) $m[2]) ? [(float) $m[1], (float) $m[2]] : null;
     }
 
+    /** Straight line, in metres. */
+    public static function metres(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $x = deg2rad($lng2 - $lng1) * cos(deg2rad(($lat1 + $lat2) / 2));
+        $y = deg2rad($lat2 - $lat1);
+
+        return sqrt($x * $x + $y * $y) * 6371000;
+    }
+
     public static function inBangladesh(float $lat, float $lng): bool
     {
         return $lat >= 20 && $lat <= 27 && $lng >= 87.5 && $lng <= 93;

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\IspSetting;
+use App\Models\NetworkPoint;
 use App\Models\Ticket;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -17,6 +18,7 @@ use Illuminate\Support\Str;
  * and the ticket screen shows a banner, so the line is checked before every client is visited
  * one by one.
  *
+ * Box: clients that hang on the same box (Clients → Map → Boxes) come first, because that says where to look.
  * Area: the first name from Setup → Areas found in the client's address (longest name wins,
  * so "Mirpur 10" beats "Mirpur"). When no area name is found the client is grouped by ISP,
  * which still catches an outage on the ISP's side.
@@ -97,23 +99,92 @@ class OutageWatch
             ->get()
             ->filter(fn ($t) => $t->client && $this->isDownTicket($t));
 
-        return $tickets->groupBy(fn ($t) => $this->groupFor($t->client)[0])
-            ->map(function (Collection $group, $key) {
-                $first = $group->first();
+        $boxes = $this->byBox($tickets);
+        $explained = $boxes->pluck('tickets')->flatten();
 
-                return [
-                    'key'     => $key,
-                    'label'   => $this->groupFor($first->client)[1],
-                    'clients' => $group->pluck('client_id')->unique()->count(),
-                    'tickets' => $group->pluck('id')->values()->all(),
-                    'since'   => $first->created_at,
-                    'isp'     => $group->pluck('client.isp_code')->filter()->unique()->values()->all(),
-                ];
-            })
+        return $tickets->reject(fn ($t) => $explained->contains($t->id))
+            ->groupBy(fn ($t) => $this->groupFor($t->client)[0])
+            ->map(fn (Collection $group, $key) => $this->group($key, $this->groupFor($group->first()->client)[1], $group))
             ->filter(fn ($g) => $g['clients'] >= $this->minClients())
+            ->concat($boxes)
             ->sortByDesc('clients')
             ->values()
             ->all();
+    }
+
+    private function group(string $key, string $label, Collection $tickets): array
+    {
+        return [
+            'key'     => $key,
+            'label'   => $label,
+            'clients' => $tickets->pluck('client_id')->unique()->count(),
+            'tickets' => $tickets->pluck('id')->values()->all(),
+            'since'   => $tickets->first()->created_at,
+            'isp'     => $tickets->pluck('client.isp_code')->filter()->unique()->values()->all(),
+        ];
+    }
+
+    /**
+     * The boxes that look broken. A box counts with everything that gets its line from it, and is suspect when enough
+     * of its clients are down: the usual number, or at least two that are half of its clients. When only one box
+     * further down the line is suspect it is that one; when several are, the trouble is where they come together.
+     */
+    private function byBox(Collection $tickets): Collection
+    {
+        if (!NetworkPoints::ready() || $tickets->every(fn ($t) => !$t->client->network_point_id)) {
+            return collect();
+        }
+        $points = NetworkPoint::get()->keyBy('id');
+        $sum = fn (Collection $direct) => $direct->reduce(function (array $all, $n, $id) use ($points) {
+            foreach (NetworkPoints::chain((int) $id, $points) as $up) {
+                $all[$up] = ($all[$up] ?? 0) + $n;
+            }
+
+            return $all;
+        }, []);
+        $down = $sum($tickets->unique('client_id')->pluck('client.network_point_id')->filter()->countBy());
+        $total = $sum(NetworkPoints::counts());
+        $min = $this->minClients();
+        $suspect = array_filter($down, fn ($n, $id) => $n >= $min || ($n >= 2 && $n * 2 >= ($total[$id] ?? 0)), ARRAY_FILTER_USE_BOTH);
+
+        $picked = [];
+        foreach (array_keys($suspect) as $id) {
+            $below = collect($suspect)->keys()->filter(fn ($x) => $points[$x]->parent_id === $id && $x !== $id)->count();
+            if ($below === 1) {
+                continue;   // the one below explains it
+            }
+            $picked[$id] = true;
+        }
+        // a box above a picked one has the last word
+        foreach (array_keys($picked) as $id) {
+            if (array_filter(array_slice(NetworkPoints::chain($id, $points), 1), fn ($up) => isset($picked[$up]))) {
+                unset($picked[$id]);
+            }
+        }
+
+        return collect(array_keys($picked))->map(function ($id) use ($points, $tickets) {
+            $mine = $tickets->filter(fn ($t) => in_array($id, NetworkPoints::chain($t->client->network_point_id, $points), true));
+
+            return $this->group('box:' . $id, $points[$id]->label(), $mine) + ['box' => ['id' => $id, 'url' => $points[$id]->mapUrl()]];
+        });
+    }
+
+    /** The outage a client is probably part of, by box or by area. Not by ISP: that is too wide to tell a client. */
+    public function around($client): ?array
+    {
+        $groups = collect($this->current());
+        if ($groups->isEmpty()) {
+            return null;
+        }
+        [$key] = $this->groupFor($client);
+        $keys = Str::startsWith($key, 'area:') ? [$key] : [];
+        if (NetworkPoints::ready() && $client->network_point_id) {
+            foreach (NetworkPoints::chain($client->network_point_id, NetworkPoint::get()->keyBy('id')) as $id) {
+                $keys[] = 'box:' . $id;
+            }
+        }
+
+        return $groups->first(fn ($g) => in_array($g['key'], $keys, true));
     }
 
     /**
@@ -129,11 +200,11 @@ class OutageWatch
                 return null;
             }
 
-            [$key] = $this->groupFor($ticket->client);
-            $group = collect($this->current())->firstWhere('key', $key);
+            $group = collect($this->current())->first(fn ($g) => in_array($ticket->id, $g['tickets']));
             if (!$group) {
                 return null;
             }
+            $key = $group['key'];
 
             // one alert per group; it can fire again once the window has passed twice
             if ($sendAlert && Cache::add('outage-alert:' . md5($key), now()->toDateTimeString(), now()->addMinutes($this->windowMinutes() * 2))) {
@@ -158,7 +229,9 @@ class OutageWatch
             . 'প্রথম অভিযোগ: ' . $group['since']->format('h:i A') . "\n"
             . "টিকেট: {$ids}\n"
             . ($group['isp'] ? 'ISP: ' . implode(', ', array_map('ucfirst', $group['isp'])) . "\n" : '')
-            . '👉 একজন একজন করে না গিয়ে আগে লাইন / OLT / স্প্লিটার চেক করুন।';
+            . (isset($group['box'])
+                ? "👉 একজন একজন করে না গিয়ে আগে এই বক্সটি চেক করুন:\n" . $group['box']['url']
+                : '👉 একজন একজন করে না গিয়ে আগে লাইন / OLT / স্প্লিটার চেক করুন।');
     }
 
     /** Owner chat (TELEGRAM_CHAT_ID) and the team group (TELEGRAM_GROUP_CHAT_ID), each once. */

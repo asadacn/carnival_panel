@@ -102,9 +102,7 @@ TXT;
         if (!in_array($problem, ['no_internet', 'red_light', 'slow', 'drop'], true)) {
             return null;
         }
-        $outage = app(OutageWatch::class);
-        [$key] = $outage->groupFor($client);
-        if ($problem !== 'slow' && Str::startsWith($key, 'area:') && collect($outage->current())->firstWhere('key', $key)) {
+        if ($problem !== 'slow' && app(OutageWatch::class)->around($client)) {
             return ['message' => 'আপনার এলাকা থেকে একই সমস্যার আরও কয়েকটি অভিযোগ পেয়েছি। সমস্যাটি সম্ভবত এলাকার লাইনে, আপনার বাসায় নয়।', 'checks' => ['আপনার কিছু করার দরকার নেই। চাইলে আপনার অভিযোগটিও পাঠিয়ে রাখুন।'], 'source' => 'outage'];
         }
         if (in_array($problem, ['no_internet', 'drop'], true) && $client->expiration && $client->expiration->copy()->endOfDay()->isPast()) {

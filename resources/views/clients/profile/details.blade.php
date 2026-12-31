@@ -1,5 +1,6 @@
 {{-- Details tab of the client profile: contact, connection and equipment. Needs $client. --}}
 @php
+    $box = \App\Services\NetworkPoints::ready() && $client->network_point_id ? \App\Models\NetworkPoint::find($client->network_point_id) : null;
     $fmt = function ($date) {
         return $date ? \Carbon\Carbon::parse($date)->setTimezone('Asia/Dhaka')->format('d M Y, h:i A') : null;
     };
@@ -21,6 +22,7 @@
             ['Valid till', e($fmt($client->expiration))],
             ['Address', e($client->address)],
             ['GPS location', $client->gps_location ? e($client->gps_location) : null],
+            ['Box', $box ? '<a href="' . e(route('clients.map', ['box' => $box->id])) . '">' . e($box->label()) . '</a>' : null],
             ['Added on', e($fmt($client->created_at))],
         ]],
         ['ONU', 'fa-network-wired', [

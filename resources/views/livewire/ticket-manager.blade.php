@@ -70,7 +70,8 @@
             <span class="tk-outage-ic"><i class="fas fa-broadcast-tower"></i></span>
             <div class="tk-outage-txt">
                 <b>Possible line outage: {{ $outage['label'] }}</b>
-                <span>{{ $outage['clients'] }} clients without internet in the last {{ $outageWindow }} minutes (first at {{ $outage['since']->format('h:i A') }}). Check the line, OLT or splitter before visiting each client.</span>
+                <span>{{ $outage['clients'] }} clients without internet in the last {{ $outageWindow }} minutes (first at {{ $outage['since']->format('h:i A') }}). {{ isset($outage['box']) ? 'They all hang on this box, so look there first.' : 'Check the line, OLT or splitter before visiting each client.' }}
+                    @if(isset($outage['box']) && Gate::allows('clients.view'))<a href="{{ route('clients.map', ['box' => $outage['box']['id']]) }}">Show it on the map</a>@endif</span>
             </div>
             <div class="tk-outage-ids">
                 @foreach($outage['tickets'] as $id)

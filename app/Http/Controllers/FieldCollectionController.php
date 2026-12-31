@@ -89,10 +89,16 @@ class FieldCollectionController extends Controller
         $to = $data['to'] === 'none' ? null : $this->field->collectors()->firstWhere('id', (int) $data['to']);
         $f = $this->filters($request);
         if ($data['to'] !== 'none' && !$to) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Pick a collector.'], 422);
+            }
             return redirect()->route('field-collection.clients', array_filter($f))->withErrors(['to' => 'Pick a collector.']);
         }
         $ids = $request->boolean('all') ? $this->clients($f)->pluck('clients.id')->all() : $data['ids'];
         $n = $this->field->assign($ids, optional($to)->id, (int) $request->user()->id);
+        if ($request->expectsJson()) {   // from the client map
+            return response()->json(['count' => $n]);
+        }
 
         return redirect()->route('field-collection.clients', array_filter($f))->with('fc_ok', "{$n} " . \Illuminate\Support\Str::plural('client', $n) . ($to ? " given to {$to->name}." : ' have no collector now.'));
     }
