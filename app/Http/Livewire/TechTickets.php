@@ -5,10 +5,10 @@ namespace App\Http\Livewire;
 use App\Models\InventoryItem;
 use App\Models\InventoryMovement;
 use App\Models\Ticket;
+use App\Services\ClientLocation;
 use App\Services\InventoryService;
 use App\Services\TicketAi;
 use App\Services\TicketCloser;
-use App\Support\Geo;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Livewire\Component;
@@ -20,9 +20,6 @@ use Livewire\Component;
  */
 class TechTickets extends Component
 {
-    /** metres; worse than this the pin lands on another house */
-    public const MAX_ACCURACY = 100;
-
     public $tab = 'active';       // active | done
     public $panel = [];           // ticket id => note | supplies | close
     public $note = [];            // ticket id => note text
@@ -75,18 +72,18 @@ class TechTickets extends Component
         if (!$ticket || !$ticket->client) {
             return;
         }
-        if (!is_numeric($lat) || !is_numeric($lng) || !is_numeric($accuracy) || !Geo::inBangladesh((float) $lat, (float) $lng)) {
+        $problem = ClientLocation::problem($lat, $lng, $accuracy);
+        if ($problem === ClientLocation::WRONG) {
             $this->toast('error', 'That location does not look right. Try again.');
 
             return;
         }
-        if ($accuracy > self::MAX_ACCURACY) {
+        if ($problem) {
             $this->toast('error', 'The location is only accurate to ' . round($accuracy) . ' m. Turn GPS on, go outside and try again.');
 
             return;
         }
-        $had = Geo::parse($ticket->client->gps_location);
-        $ticket->client->forceFill(['gps_location' => sprintf('%.6F, %.6F', $lat, $lng)])->save();
+        $had = ClientLocation::save($ticket->client, $lat, $lng);
         $ticket->log($had ? 'Location updated' : 'Location saved', 'Accurate to about ' . round($accuracy) . ' m.');
         $this->toast('success', 'Location of ' . $ticket->client->name . ' saved.');
     }

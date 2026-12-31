@@ -7,6 +7,8 @@ use App\Models\ComplainType;
 use App\Models\Isp;
 use App\Models\PaymentClaim;
 use App\Models\Ticket;
+use App\Services\ActivityRecorder;
+use App\Services\ClientLocation;
 use App\Services\ClientPortal;
 use App\Services\ClientProfileService;
 use App\Services\OutageWatch;
@@ -17,6 +19,7 @@ use App\Services\RepeatComplaints;
 use App\Services\SmsGateway;
 use App\Services\TicketNotifier;
 use App\Services\TicketRatings;
+use App\Support\Geo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -115,6 +118,7 @@ class ClientPortalController extends Controller
                 : null,
             'phone'    => PaymentGuide::cleanNumber($this->portal->phone($request)),
             'toRate'   => app(TicketRatings::class)->toRate($client->id),
+            'at'       => Geo::parse($client->gps_location),
         ]);
     }
 
@@ -157,6 +161,32 @@ class ClientPortalController extends Controller
         $answer = $helper->answer($client, $data['problem'], self::PROBLEMS[$data['problem']][0], (string) ($data['details'] ?? ''));
 
         return response()->json(['answer' => $answer ? ['message' => $answer['message'], 'checks' => $answer['checks']] : null]);
+    }
+
+    /**
+     * The client is at home and gives us the place, once. A place that is already there was saved by us at the house
+     * or given before: only the office changes it.
+     */
+    public function location(Request $request)
+    {
+        $client = $this->chosen($request);
+        $back = redirect()->to(route('portal.home', ['c' => $client->id]) . '#place');
+        abort_if($client->closed_at, 404);
+        if (Geo::parse($client->gps_location)) {
+            return $back;
+        }
+        [$lat, $lng, $accuracy] = [$request->input('lat'), $request->input('lng'), $request->input('accuracy')];
+        if ($problem = ClientLocation::problem($lat, $lng, $accuracy)) {
+            return $back->withErrors(['place' => $problem === ClientLocation::VAGUE
+                ? 'লোকেশন ঠিকমতো পাওয়া যায়নি। জানালার পাশে বা বাইরে গিয়ে আবার চাপুন।'
+                : 'লোকেশনটি ঠিক মনে হচ্ছে না। আবার চেষ্টা করুন।'], 'place');
+        }
+        $before = $client->gps_location;
+        ClientLocation::save($client, $lat, $lng);
+        // nobody of the panel is signed in, so the change log does not see this by itself
+        ActivityRecorder::note('updated', 'client', $client->name . ': location given in the client portal', ['gps_location' => [$before, $client->gps_location]], $client->id);
+
+        return $back->with('portal_place', 1);
     }
 
     /** From the portal to the same page as the link in the SMS. */

@@ -41,7 +41,7 @@
     <div id="mcList">
     @forelse ($rows as $r)
         @php $c = $r['client']; $phone = preg_replace('/[^\d+]/', '', (string) $c->contact); @endphp
-        <article class="mc-card" data-find="{{ Str::lower($c->name . ' ' . $c->username . ' ' . $c->contact . ' ' . $c->address) }}" data-area="{{ $r['area'] }}" @if ($r['at']) data-at="{{ $r['at'][0] }},{{ $r['at'][1] }}" @endif>
+        <article class="mc-card" data-find="{{ Str::lower($c->name . ' ' . $c->username . ' ' . $c->contact . ' ' . $c->address) }}" data-area="{{ $r['area'] }}" data-place="{{ route('collection.location', $c->id) }}" @if ($r['at']) data-at="{{ $r['at'][0] }},{{ $r['at'][1] }}" @endif>
             <div class="mc-top">
                 <div>
                     <h2>{{ $c->name }}</h2>
@@ -54,10 +54,12 @@
             @if ($r['call'])<p class="mc-said">{{ $r['broken'] ? $day($r['call']->next_on) . ' টাকা দেবে বলেছিল' : ((\App\Services\FieldCollections::ANSWERS[$r['call']->result] ?? $r['call']->label()) . ', ' . $day($r['call']->next_on)) }}@if ($r['call']->note): {{ $r['call']->note }}@endif</p>@endif
             <div class="mc-acts">
                 @if ($phone)<a class="mc-btn" href="tel:{{ $phone }}"><i class="fas fa-phone" aria-hidden="true"></i> কল</a>@endif
-                @if ($r['at'])<a class="mc-btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination={{ $r['at'][0] }},{{ $r['at'][1] }}"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> ম্যাপ</a>@endif
+                @if ($r['at'])<a class="mc-btn" data-map target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination={{ $r['at'][0] }},{{ $r['at'][1] }}"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> ম্যাপ</a>@endif
                 <button type="button" class="mc-btn" data-open="visit" aria-expanded="false">টাকা পাইনি</button>
                 <button type="button" class="mc-btn is-main" data-open="pay" aria-expanded="false">টাকা নিলাম</button>
             </div>
+            <button type="button" class="mc-place" data-locate><i class="fas fa-crosshairs" aria-hidden="true"></i> <span>{{ $r['at'] ? 'লোকেশন ভুল? বাসায় দাঁড়িয়ে আবার সেভ করুন' : 'আমি বাসায় আছি: লোকেশন সেভ করুন' }}</span></button>
+            <p class="mc-place-say" role="status" hidden></p>
             <form method="POST" action="{{ route('collection.pay', $c->id) }}" class="mc-form" data-form="pay" data-name="{{ $c->name }}" data-due="{{ $r['due'] }}" hidden>
                 @csrf
                 <input type="hidden" name="token" value="{{ Str::uuid() }}">
@@ -116,11 +118,14 @@
     .mc-acts{display:flex;flex-wrap:wrap;gap:8px}.mc-acts .mc-btn{flex:1 1 auto}
     .mc-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:46px;padding:0 14px;border-radius:11px;border:1px solid #C9CFDF;background:#fff;font-family:inherit;font-weight:600;font-size:15.5px;color:var(--cv-ink)!important;text-decoration:none!important}
     .mc-btn.is-main{background:var(--cv-brand);border-color:var(--cv-brand);color:#fff!important}.mc-btn.is-full{width:100%}.mc-btn:disabled{opacity:.6}
+    .mc-place{display:inline-flex;align-items:center;gap:7px;justify-self:start;min-height:44px;padding:0;border:0;background:none;font-family:inherit;font-weight:600;font-size:15px;line-height:1.35;text-align:left;color:var(--cv-brand-d,#B81860)}.mc-place:disabled{opacity:.6}
+    .mc-place-say{color:#137A3E;font-weight:600}.mc-place-say.is-bad{color:#B4232C}.mc-place-say[hidden]{display:none}
     .mc-form{display:grid;gap:10px;border-top:1px solid var(--cv-line);padding-top:12px;margin:4px 0 0}
     .mc-form label{margin:0;font-weight:600;color:var(--cv-ink)}.mc-form label>input:not([type=checkbox]),.mc-form label>select{display:block;width:100%;margin-top:4px}
     .mc-check{display:flex;align-items:center;gap:9px}.mc-check input{width:22px;height:22px;accent-color:var(--cv-brand)}
     .mc-lines{list-style:none;margin:0;padding:0}.mc-lines li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--cv-line)}.mc-lines li:first-child{border-top:0}.mc-lines small{display:block}
 </style>
+<script src="{{ asset('js/locate.js') }}?v={{ \App\Support\AssetVersion::current() }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     var list = document.getElementById('mcList'), cards = [].slice.call(list.querySelectorAll('article')), money = function (n) { return '৳' + (Math.round(n * 100) / 100).toLocaleString('en-IN'); };
@@ -158,6 +163,35 @@ document.addEventListener('DOMContentLoaded', function () {
             f.hidden = f.dataset.form !== b.dataset.open || !f.hidden;
             card.querySelector('[data-open="' + f.dataset.form + '"]').setAttribute('aria-expanded', String(!f.hidden));
         });
+    });
+    var WHY = { insecure: 'এই ফোনে লোকেশন পাওয়া যাচ্ছে না।', blocked: 'লোকেশন বন্ধ করা আছে। ব্রাউজারের সেটিংস থেকে এই সাইটকে লোকেশনের অনুমতি দিন।', none: 'লোকেশন পাওয়া যায়নি। ফোনের GPS চালু করে খোলা জায়গায় আবার চাপুন।' };
+    list.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-locate]');
+        if (!b || b.disabled) return;
+        var card = b.closest('article'), label = b.querySelector('span'), before = label.textContent, box = card.querySelector('.mc-place-say');
+        if (card.dataset.at && !confirm('আপনি কি এখন ' + card.querySelector('h2').textContent + ' এর বাসায়? আগের লোকেশন বদলে যাবে।')) return;
+        function say(text, bad) { b.disabled = false; label.textContent = before; box.textContent = text; box.classList.toggle('is-bad', !!bad); box.hidden = false; }
+        b.disabled = true; box.hidden = true; label.textContent = 'লোকেশন খোঁজা হচ্ছে…';
+        window.locateMe(function (at) {
+            label.textContent = 'সেভ হচ্ছে…';
+            fetch(card.dataset.place, {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+                body: JSON.stringify({ lat: at.latitude, lng: at.longitude, accuracy: at.accuracy })
+            }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, known: r.ok || r.status === 422, d: d }; }); }).then(function (r) {
+                if (!r.ok) { say(r.known ? r.d.message : 'সেভ হয়নি। পেজটি আবার খুলে চেষ্টা করুন।', true); return; }
+                var map = card.querySelector('[data-map]'), acts = card.querySelector('.mc-acts');
+                card.dataset.at = r.d.at.replace(' ', '');
+                if (!map) {
+                    map = document.createElement('a'); map.className = 'mc-btn'; map.target = '_blank'; map.rel = 'noopener'; map.setAttribute('data-map', '');
+                    map.innerHTML = '<i class="fas fa-map-marker-alt" aria-hidden="true"></i> ম্যাপ';
+                    acts.insertBefore(map, acts.querySelector('[data-open]'));
+                }
+                map.href = 'https://www.google.com/maps/dir/?api=1&destination=' + card.dataset.at;
+                before = 'লোকেশন ভুল? বাসায় দাঁড়িয়ে আবার সেভ করুন';
+                say(r.d.message);
+            }).catch(function () { say('ইন্টারনেট নেই, লোকেশন সেভ হয়নি। আবার চাপুন।', true); });
+        }, function (why) { say(WHY[why], true); });
     });
     function rest(f) {
         var d = Math.round((parseFloat(f.elements.amount.value || 0) - parseFloat(f.dataset.due)) * 100) / 100, box = f.querySelector('[data-extra]');

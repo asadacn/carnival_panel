@@ -7,6 +7,7 @@ use App\Models\Client;
 use App\Models\FieldCollection;
 use App\Models\FieldHandover;
 use App\Services\BillCallList;
+use App\Services\ClientLocation;
 use App\Services\DueBillException;
 use App\Services\DueBillService;
 use App\Services\FieldCollections;
@@ -88,6 +89,21 @@ class MyCollectionController extends Controller
         BillFollowup::create($data + ['client_id' => $client->id, 'due_then' => round($bills->openBills($client->id)->sum('remaining'), 2), 'user_id' => $request->user()->id]);
 
         return $this->back($request)->with('mc_ok', $client->name . ': লেখা হয়েছে, আবার যাবেন ' . \Carbon\Carbon::parse($data['next_on'])->locale('bn')->translatedFormat('j F') . '।');
+    }
+
+    /** The collector stands at the client's house: keep that place. The page stays as it is, so the answer is JSON. */
+    public function location(Request $request, $clientId)
+    {
+        $client = $this->mine($request, $clientId);
+        [$lat, $lng, $accuracy] = [$request->input('lat'), $request->input('lng'), $request->input('accuracy')];
+        if ($problem = ClientLocation::problem($lat, $lng, $accuracy)) {
+            return response()->json(['message' => $problem === ClientLocation::VAGUE
+                ? 'লোকেশন ঠিকমতো পাওয়া যায়নি (প্রায় ' . round($accuracy) . ' মিটার এদিক-ওদিক)। খোলা জায়গায় গিয়ে আবার চাপুন।'
+                : 'লোকেশনটি ঠিক মনে হচ্ছে না। আবার চেষ্টা করুন।'], 422);
+        }
+        ClientLocation::save($client, $lat, $lng);
+
+        return response()->json(['at' => ClientLocation::text($lat, $lng), 'message' => 'বাসার লোকেশন সেভ হয়েছে।']);
     }
 
     private function mine(Request $request, $clientId): Client

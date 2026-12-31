@@ -91,6 +91,9 @@
         </dl>
     </section>
 
+    {{-- after a complaint it moves down to where the client is reading --}}
+    @if (!$client->closed_at && !$openTicket)@include('portal._place')@endif
+
     @if ($guides)
     <section class="card" id="pay">
         <h2>বিকাশ বা নগদে বিল পরিশোধ</h2>
@@ -229,9 +232,29 @@
             <div class="two" style="margin-top:14px"><a class="btn line" href="tel:{{ $tel($isp->phone ?: $officePhone) }}">সাপোর্টে কল করুন: {{ $isp->phone ?: $officePhone }}</a></div>
         @endif
     </section>
+    @if (!$client->closed_at && $openTicket)@include('portal._place')@endif
 </main>
 @endsection
 @section('js')
+@if (!$client->closed_at && !$at)
+<script src="{{ asset('js/locate.js') }}?v={{ \App\Support\AssetVersion::current() }}"></script>
+<script>
+(function () {
+    var form = document.getElementById('placeForm'), b = form.querySelector('button'), label = b.textContent, box = document.getElementById('placeSay');
+    var WHY = { insecure: 'এই ফোনে লোকেশন পাওয়া যাচ্ছে না।', blocked: 'লোকেশন বন্ধ করা আছে। ব্রাউজারের সেটিংস থেকে এই সাইটকে লোকেশনের অনুমতি দিন।', none: 'লোকেশন পাওয়া যায়নি। ফোনের লোকেশন (GPS) চালু করে আবার চাপুন।' };
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (b.disabled) return;
+        b.disabled = true; b.textContent = 'লোকেশন খোঁজা হচ্ছে…'; box.hidden = true;
+        window.locateMe(function (at) {
+            form.elements.lat.value = at.latitude; form.elements.lng.value = at.longitude; form.elements.accuracy.value = at.accuracy;
+            form.submit();   // does not come back here
+        }, function (why) { b.disabled = false; b.textContent = label; box.textContent = WHY[why]; box.hidden = false; });
+    });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+})();
+</script>
+@endif
 <script>
 (function () {
     var form = document.getElementById('complain');

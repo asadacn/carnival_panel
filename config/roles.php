@@ -128,6 +128,7 @@ return [
         'clients.edit'                     => 'clients.manage',
         'clients.update'                   => 'clients.manage',
         'clients.customer-id'              => 'clients.manage',
+        'clients.location'                 => 'clients.manage',
         'clients.addToClosedList'          => 'clients.manage',
         'clients.removeFromClosedList'     => 'clients.manage',
         'clients.updateCableReturn'        => 'clients.manage',

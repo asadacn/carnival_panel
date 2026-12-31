@@ -69,6 +69,7 @@ Route::prefix('portal')->name('portal.')->group(function () {
         Route::post('complain', [App\Http\Controllers\ClientPortalController::class, 'complain'])->middleware('throttle:10,1,portal-complain')->name('complain');
         Route::post('check', [App\Http\Controllers\ClientPortalController::class, 'check'])->middleware('throttle:10,1,portal-check')->name('check');
         Route::post('paid', [App\Http\Controllers\ClientPortalController::class, 'paid'])->middleware('throttle:10,1,portal-paid')->name('paid');
+        Route::post('location', [App\Http\Controllers\ClientPortalController::class, 'location'])->middleware('throttle:10,1,portal-location')->name('location');
         Route::get('rate/{ticket}', [App\Http\Controllers\ClientPortalController::class, 'rate'])->whereNumber('ticket')->name('rate');
     });
 });
@@ -106,6 +107,8 @@ Route::get('clients/stats/isp', [ClientController::class, 'getIspStatistics'])->
 
 // Closed Clients Cable Return Management (must be before resource)
 Route::get('clients/map', [App\Http\Controllers\ClientMapController::class, 'index'])->name('clients.map');
+Route::get('clients/map/missing', [App\Http\Controllers\ClientMapController::class, 'missing'])->name('clients.map.missing');
+Route::post('clients/{clientId}/location', [App\Http\Controllers\ClientMapController::class, 'save'])->whereNumber('clientId')->name('clients.location');
 Route::get('clients/closed', [ClientController::class, 'closed'])->name('clients.closed');
 Route::post('clients/closed/bulk', [ClientController::class, 'bulkClosedAction'])->name('clients.closed.bulk');
 Route::resource('clients', ClientController::class);
@@ -292,6 +295,7 @@ Route::get('due-bills/report/print', [App\Http\Controllers\DueBillController::cl
 Route::get('my-collection', [App\Http\Controllers\MyCollectionController::class, 'index'])->name('collection.mine');
 Route::post('my-collection/{clientId}/pay', [App\Http\Controllers\MyCollectionController::class, 'pay'])->whereNumber('clientId')->name('collection.pay');
 Route::post('my-collection/{clientId}/visit', [App\Http\Controllers\MyCollectionController::class, 'visit'])->whereNumber('clientId')->name('collection.visit');
+Route::post('my-collection/{clientId}/location', [App\Http\Controllers\MyCollectionController::class, 'location'])->whereNumber('clientId')->name('collection.location');
 Route::get('field-collection', [App\Http\Controllers\FieldCollectionController::class, 'index'])->name('field-collection.index');
 Route::get('field-collection/clients', [App\Http\Controllers\FieldCollectionController::class, 'clientsPage'])->name('field-collection.clients');
 Route::post('field-collection/clients', [App\Http\Controllers\FieldCollectionController::class, 'assign'])->name('field-collection.assign');
