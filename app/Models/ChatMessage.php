@@ -9,9 +9,9 @@ class ChatMessage extends Model
     /** file extension => what it is served as */
     public const VOICE_TYPES = ['webm' => 'audio/webm', 'm4a' => 'audio/mp4', 'ogg' => 'audio/ogg'];
 
-    protected $fillable = ['conversation_id', 'user_id', 'body', 'file_path', 'file_name', 'file_size', 'deleted_at', 'reply_to_id', 'mentions', 'ticket_id'];
+    protected $fillable = ['conversation_id', 'user_id', 'body', 'file_path', 'file_name', 'file_size', 'deleted_at', 'reply_to_id', 'mentions', 'ticket_id', 'transcript', 'edited_at', 'forwarded_from_id'];
 
-    protected $casts = ['deleted_at' => 'datetime', 'pinned_at' => 'datetime'];
+    protected $casts = ['deleted_at' => 'datetime', 'pinned_at' => 'datetime', 'edited_at' => 'datetime'];
 
     public function conversation()
     {

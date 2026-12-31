@@ -1,3 +1,4 @@
+@include('chat._outbox')
 <script>
 (function () {
     'use strict';
@@ -5,8 +6,10 @@
     var token = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
     var $ = function (id) { return document.getElementById(id); };
     var items = $('chItems'), box = $('chMsgs'), list = $('chList'), peopleBox = $('chPeople'), find = $('chFind');
-    var text = $('chText'), form = $('chForm'), sendBtn = $('chSend'), fileIn = $('chFile');
-    var seen = {}, lastId = 0, oldestId = null, lastDay = null, lastUser = null, photo = null, seenUpTo = B.seen, busy = false;
+    var text = $('chText'), form = $('chForm'), fileIn = $('chFile');
+    var seen = {}, lastId = 0, oldestId = null, lastDay = null, lastUser = null, photo = null, seenUpTo = B.seen;
+    var shownMax = 0;            // newest message on screen; lastId = newest one the server was asked for (a message of my own can be newer)
+    var events = [], lastEvent = 0;
     var showsNames = B.current.type !== 'direct';
 
     function esc(s) {
@@ -133,7 +136,7 @@
         if (m.deleted) {
             html = '<div class="ch-bubble is-deleted"><i class="fas fa-ban"></i> Message deleted</div>';
         } else {
-            html = '<div class="ch-bubble">' + (m.reply ? quoteHtml(m.reply) : '') +
+            html = '<div class="ch-bubble">' + (m.forwarded ? '<div class="ch-fwd"><i class="fas fa-share"></i> Forwarded from ' + esc(m.forwarded) + '</div>' : '') + (m.reply ? quoteHtml(m.reply) : '') +
                 (m.voice ? voiceHtml(m) : m.file ? '<a href="' + esc(m.file) + '" target="_blank" rel="noopener"><img src="' + esc(m.file) + '" alt="Photo" loading="lazy"></a>' : '') +
                 (m.body ? withNames(linkify(m.body), m.mentions) : '') +
                 (m.clients || []).map(cardHtml).join('') + (m.ticket ? chipHtml(m.ticket) : '') +
@@ -141,7 +144,7 @@
                 '<div class="ch-meta">' + (B.extras ? act('ch-answer', 'fa-reply', 'Answer this message') : '') +
                 (B.tools ? act('ch-smile', 'fa-smile', 'React') : '') +
                 (menuFor(m).length ? act('ch-more', 'fa-ellipsis-h', 'More') : '') + (m.pinned ? '<i class="fas fa-thumbtack" title="Pinned"></i>' : '') +
-                '<time datetime="' + esc(m.at) + '">' + clock(d) + '</time></div></div>';
+                (m.edited ? '<span>edited</span>' : '') + '<time datetime="' + esc(m.at) + '">' + clock(d) + '</time></div></div>';
         }
         el.innerHTML = html;
         return el;
@@ -163,37 +166,84 @@
         div.innerHTML = '<span>' + esc(dayLabel(d)) + '</span>';
         return div;
     }
-    var lastMsg = null;
+    var lastMsg = null, lastTime = 0, waiting = [];
+    function onScreen() { return Array.prototype.map.call(items.querySelectorAll('.ch-msg'), function (el) { return el._m; }); }
+    function drawEmpty() { $('chEmpty').hidden = Object.keys(seen).length > 0 || events.length > 0 || waiting.length > 0; }
     function append(ms) {
-        var stick = nearBottom() || !lastId;
-        ms.forEach(renderOne);
-        $('chEmpty').hidden = Object.keys(seen).length > 0;
+        var stick = nearBottom() || !shownMax;
+        var fresh = ms.filter(function (m) { return !seen[m.id]; });
+        // written before something already on screen (my own message was shown first): in its place, not below
+        if (fresh.some(function (m) { return m.id < shownMax; })) rebuild(onScreen().concat(fresh));
+        else fresh.forEach(renderOne);
+        drawEmpty();
         drawSeen();
         if (stick) toBottom();
     }
     function prepend(ms) {
-        // simplest correct way: rebuild with the older page in front
-        var all = ms.concat(Array.prototype.map.call(items.querySelectorAll('.ch-msg'), function (el) { return el._m; }));
         var height = box.scrollHeight;
-        items.innerHTML = ''; seen = {}; lastDay = null; lastMsg = null; oldestId = null;
-        var keep = lastId; lastId = 0;
-        all.forEach(function (m) { renderOne(m); });
-        lastId = Math.max(lastId, keep);
+        rebuild(ms.concat(onScreen()));
         box.scrollTop = box.scrollHeight - height;
         drawSeen();
     }
+    // everything again, in order, with the ticket's history lines in between
+    function rebuild(ms) {
+        ms = ms.slice().sort(function (a, b) { return a.id - b.id; });
+        items.innerHTML = ''; seen = {}; lastDay = null; lastMsg = null; oldestId = null; lastTime = 0;
+        // history older than the oldest loaded message waits until that part is loaded
+        var from = ms.length && !$('chOlder').hidden ? new Date(ms[0].at) : 0;
+        var lines = events.filter(function (e) { return new Date(e.at) >= from; }), i = 0;
+        ms.forEach(function (m) {
+            while (i < lines.length && new Date(lines[i].at) < new Date(m.at)) renderEvent(lines[i++]);
+            renderOne(m);
+        });
+        while (i < lines.length) renderEvent(lines[i++]);
+    }
+    function newDay(at) {
+        var d = new Date(at);
+        if (lastDay !== dayKey(d)) { items.appendChild(dayDivider(d)); lastDay = dayKey(d); lastMsg = null; }
+        lastTime = Math.max(lastTime, +d);
+    }
+
+    // ── what happened to the ticket ──────────────────────────────────
+    var EVENT = {
+        'Assigned': ['fa-user-check', 'is-go'], 'Reassigned': ['fa-people-arrows', 'is-go'], 'Technician arrived': ['fa-map-pin', 'is-go'],
+        'Closed': ['fa-check-circle', 'is-good'], 'Client activated': ['fa-check-circle', 'is-good'], 'Reopened': ['fa-redo', 'is-bad'],
+        'Comment Added': ['fa-sticky-note', '', 'Note'], 'Ticket Created': ['fa-ticket-alt', '', 'Ticket created'], 'New connection booked': ['fa-ticket-alt', ''],
+        'Supplies used': ['fa-boxes', ''], 'Supplies returned': ['fa-boxes', ''], 'Location saved': ['fa-map-marker-alt', ''], 'Location updated': ['fa-map-marker-alt', ''],
+        'Customer ID added': ['fa-id-card', ''], 'Client rating': ['fa-star', ''], 'Made from team chat': ['fa-comment-dots', '']
+    };
+    function renderEvent(e) {
+        newDay(e.at);
+        var k = EVENT[e.what] || ['fa-info-circle', ''], el = document.createElement('div');
+        el.className = 'ch-event ' + k[1];
+        el.innerHTML = '<i class="fas ' + k[0] + '"></i><div><b>' + esc(k[2] || e.what) + '</b> <small>' + esc([e.by, clock(new Date(e.at))].filter(Boolean).join(' · ')) + '</small>' +
+            (e.note ? '<p>' + esc(e.note) + '</p>' : '') + '</div>';
+        items.appendChild(el);
+        lastMsg = null;                 // the next message says again who wrote it
+    }
+    function addEvents(es) {
+        es = es.filter(function (e) { return e.id > lastEvent; });
+        if (!es.length) return;
+        var stick = nearBottom();
+        events = events.concat(es);
+        lastEvent = es[es.length - 1].id;
+        if (+new Date(es[0].at) >= lastTime) es.forEach(renderEvent); else rebuild(onScreen());
+        if (es[es.length - 1].what === 'Closed') $('chQuick').hidden = true;
+        drawEmpty();
+        if (stick) toBottom();
+    }
+
     function renderOne(m) {
         if (seen[m.id]) return;
         seen[m.id] = true;
-        var d = new Date(m.at);
-        if (lastDay !== dayKey(d)) { items.appendChild(dayDivider(d)); lastDay = dayKey(d); lastMsg = null; }
+        newDay(m.at);
         var el = bubble(m);
         el._m = m;
         decorate(el, m, lastMsg);
         items.appendChild(el);
         lastMsg = m;
         if (m.gap) { var gap = document.createElement('div'); gap.className = 'ch-day'; gap.innerHTML = '<span>Messages in between are not shown</span>'; items.appendChild(gap); lastMsg = null; }
-        lastId = Math.max(lastId, m.id);
+        shownMax = Math.max(shownMax, m.id);
         if (oldestId === null || m.id < oldestId) oldestId = m.id;
     }
     function drawSeen() {
@@ -218,11 +268,13 @@
         var msg = items.querySelector('.ch-msg[data-id="' + id + '"]');
         if (msg) msg._m = Object.assign({}, msg._m, {deleted: true});      // stays deleted when older ones are loaded
         if (replyTo === +id) setReply(null);
+        if (editing === +id) stopEdit();
     }
 
     // ── answering a message ──────────────────────────────────────────
     var replyTo = null;
     function setReply(m) {
+        if (editing) { if (!m) return; stopEdit(); }
         replyTo = m ? m.id : null;
         $('chReply').hidden = !m;
         if (!m) return;
@@ -230,7 +282,42 @@
         $('chReplyText').textContent = m.body || (m.voice ? '🎤 Voice message' : 'Photo');
         text.focus();
     }
-    $('chReplyDrop').addEventListener('click', function () { setReply(null); });
+    $('chReplyDrop').addEventListener('click', function () { if (editing) stopEdit(); else setReply(null); });
+
+    // ── correcting a message of my own: its text goes into the writing box ──
+    var editing = null, before = '';
+    function startEdit(m) {
+        if (editing) stopEdit();
+        setReply(null);
+        before = text.value;                    // half-written new message: comes back afterwards
+        editing = m.id;
+        form.classList.add('is-editing');
+        $('chReply').classList.add('is-edit');
+        $('chReply').hidden = false;
+        $('chReplyWho').textContent = 'Edit message';
+        $('chReplyText').textContent = m.body;
+        text.value = m.body; grow();
+        text.focus(); text.setSelectionRange(text.value.length, text.value.length);
+    }
+    function stopEdit() {
+        editing = null;
+        form.classList.remove('is-editing');
+        $('chReply').classList.remove('is-edit');
+        $('chReply').hidden = true;
+        text.value = before; before = ''; grow(); drawNames();
+    }
+    var saving = false;
+    function saveEdit() {
+        var id = editing, m = message(id), body = text.value.trim();
+        if (saving) return;
+        if (!body) { alert('Write something, or delete the message.'); return; }
+        if (m && m.body === body) { stopEdit(); return; }
+        saving = true;
+        ask('POST', msgUrl(id, 'edit'), {body: body})
+            .then(function () { if (editing === id) stopEdit(); })
+            .catch(oops)                        // the text stays in the box
+            .finally(function () { saving = false; });
+    }
     // the message may be further up than what is loaded: then everything back to it is fetched
     function goTo(id, tried) {
         var el = items.querySelector('.ch-msg[data-id="' + id + '"]');
@@ -252,12 +339,13 @@
             .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw j; return j; }); })
             .then(function (j) { if (j.message && j.message.id) redraw(j.message); if (j.pins) drawPins(j.pins); if (j.tasks !== undefined && !Array.isArray(j.tasks)) drawTaskCount(j.tasks); return j; });
     }
-    function oops(j) { alert((j && (j.errors ? Object.values(j.errors)[0][0] : j.message)) || 'That did not work. Check the internet and try again.'); }
+    function oops(j) { alert((j && !(j instanceof Error) && (j.errors ? Object.values(j.errors)[0][0] : j.message)) || 'That did not work. Check the internet and try again.'); }
     function redraw(m) {
         var el = items.querySelector('.ch-msg[data-id="' + m.id + '"]');
         if (!el || JSON.stringify(m) === JSON.stringify(el._m)) return;
         if (m.deleted) { markDeleted(m.id); return; }
         if (el._m.gap) m.gap = true;
+        if (m.body && m.body !== el._m.body) items.querySelectorAll('.ch-quote[data-to="' + m.id + '"] span').forEach(function (s) { s.textContent = m.body.slice(0, 70); });
         el._m = m;
         var fresh = bubble(m).querySelector('.ch-bubble'), old = el.querySelector('.ch-bubble');
         var v = old.querySelector('.ch-voice'), nv = fresh.querySelector('.ch-voice');
@@ -265,8 +353,31 @@
         el.replaceChild(fresh, old);
     }
     var menu = $('chMenu'), menuAt = null;
-    function menuFor(m) {
+    function said(m) { return m.body || (m.voice && m.voice.text) || ''; }
+    function copy(words) {
+        // the old way too: the clipboard is only given to https pages
+        var old = function () {
+            var t = document.createElement('textarea'), ok = false;
+            t.value = words; t.style.cssText = 'position:fixed;top:0;opacity:0';
+            document.body.appendChild(t); t.select();
+            try { ok = document.execCommand('copy'); } catch (e) { /* said below */ }
+            t.remove();
+            if (!ok) throw new Error('copy');
+        };
+        (navigator.clipboard ? navigator.clipboard.writeText(words).catch(old) : new Promise(function (ok) { old(); ok(); }))
+            .then(function () { note('Copied'); }, function () { alert('It could not be copied on this device.'); });
+    }
+    var noteTimer = null;
+    function note(words) {
+        var n = $('chNote');
+        n.textContent = words; n.hidden = false;
+        clearTimeout(noteTimer);
+        noteTimer = setTimeout(function () { n.hidden = true; }, 1800);
+    }    function menuFor(m) {
         return [
+            said(m) && ['copy', 'fa-copy', 'Copy text'],
+            m.can_edit && ['edit', 'fa-pen', 'Edit'],
+            B.edits && ['forward', 'fa-share', 'Forward'],
             B.canTicket && !m.ticket && ['ticket', 'fa-ticket-alt', 'Make a ticket'],
             B.tools && !m.task && ['task', 'fa-tasks', 'Give as a task'],
             B.canPin && ['pin', 'fa-thumbtack', m.pinned ? 'Unpin' : 'Pin to the top'],
@@ -295,7 +406,11 @@
         menu.style.top = (b.bottom + h + 8 > innerHeight ? Math.max(8, b.top - h - 4) : b.bottom + 4) + 'px';
     }
     document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('.ch-smile, .ch-more')) closeMenu(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        if (menu.hidden && editing && !dialog.open) stopEdit();
+        closeMenu();
+    });
     box.addEventListener('scroll', placeMenu, {passive: true});
     window.addEventListener('resize', placeMenu);
     function message(id) { var el = items.querySelector('.ch-msg[data-id="' + id + '"]'); return el && el._m; }
@@ -306,6 +421,9 @@
         closeMenu();
         if (b.dataset.emoji) { ask('POST', msgUrl(id, 'react'), {emoji: b.dataset.emoji}).catch(oops); return; }
         ({
+            copy: function () { copy(said(m)); },
+            edit: function () { startEdit(m); },
+            forward: function () { showForward(m); },
             ticket: function () { location.href = B.urls.ticket + '?from_chat=' + id; },
             task: function () { taskForm(m); },
             pin: function () { ask('POST', msgUrl(id, 'pin'), {on: !m.pinned}).catch(oops); },
@@ -346,6 +464,30 @@
             ask('POST', msgUrl(m.id, 'task'), {title: f.title.value, user_id: f.user_id.value, due_at: f.due_at.value.replace('T', ' ') || null})
                 .then(function () { dialog.close(); }).catch(oops).finally(function () { btn.disabled = false; });
         });
+    }
+    // chats first (newest on top), then people without a chat yet; each row is sent on its own
+    function showForward(m) {
+        showDialog('Forward to', '<p class="ch-fwd-what">' + esc(said(m).slice(0, 120) || (m.voice ? '🎤 Voice message' : 'Photo')) + '</p>' +
+            '<input type="search" class="ch-find" placeholder="Search chats and people" aria-label="Search chats and people" autocomplete="off"><div class="ch-fwd-list"></div>');
+        var rows = B.chats.filter(function (c) { return c.id !== B.current.id; }).map(function (c) { return {to: {chat: c.id}, name: c.title, sub: c.sub}; })
+            .concat(B.people.filter(function (p) { return p.id !== B.current.other && !B.chats.some(function (c) { return c.other === p.id; }); })
+                .map(function (p) { return {to: {user: p.id}, name: p.name, sub: p.role}; }));
+        var into = dialogBody.querySelector('.ch-fwd-list'), search = dialogBody.querySelector('input');
+        function draw() {
+            var q = search.value.trim().toLowerCase();
+            into.innerHTML = rows.map(function (r, i) {
+                return (r.name + ' ' + r.sub).toLowerCase().indexOf(q) === -1 ? '' : '<div class="ch-fwd-row"><span><b>' + esc(r.name) + '</b><small>' + esc(r.sub) + '</small></span>' +
+                    '<button type="button" data-i="' + i + '"' + (r.state ? ' disabled' : '') + ' aria-label="Send to ' + esc(r.name) + '">' + (r.state || 'Send') + '</button></div>';
+            }).join('') || '<p class="ch-none">Nobody found.</p>';
+        }
+        search.addEventListener('input', draw);
+        into.addEventListener('click', function (e) {
+            var b = e.target.closest('button'), r = b && rows[+b.dataset.i];
+            if (!r || r.state) return;
+            r.state = 'Sending…'; draw();
+            ask('POST', msgUrl(m.id, 'forward'), r.to).then(function () { r.state = 'Sent ✓'; }, function (j) { r.state = ''; oops(j); }).then(draw);
+        });
+        draw();
     }
     function showReaders(id) {
         showDialog('Who has read it', '<p class="ch-none">Loading…</p>');
@@ -456,7 +598,7 @@
         btn.disabled = true;
         return fetch(B.urls.older + '?before=' + oldestId, {headers: {'Accept': 'application/json'}})
             .then(function (r) { return r.json(); })
-            .then(function (j) { if (j.messages.length) prepend(j.messages); btn.hidden = j.messages.length < 60; })
+            .then(function (j) { btn.hidden = j.messages.length < 60; if (j.messages.length || btn.hidden) prepend(j.messages); })
             .finally(function () { btn.disabled = false; });
     }
     $('chOlder').addEventListener('click', loadOlder);
@@ -517,7 +659,7 @@
             return '<a role="listitem" class="ch-item' + (c.id === B.current.id ? ' is-on' : '') + (c.unread ? ' has-unread' : '') + '" href="' + B.urls.index + '?c=' + c.id + '">' +
                 '<span class="ch-avatar is-' + c.type + '">' + avatar + '</span>' +
                 '<span class="ch-item-text"><span class="ch-item-top"><b>' + esc(c.title) + '</b><time>' + esc(shortWhen(c.at)) + '</time></span>' +
-                '<p>' + esc(c.last || c.sub) + '</p>' + (c.other ? '<small class="ch-ago">' + seenHtml(c.other) + '</small>' : '') + '</span>' +
+                '<p>' + (c.id !== B.current.id && draft(c.id) ? '<span class="ch-draft">Draft:</span> ' + esc(draft(c.id)) : esc(c.last || c.sub)) + '</p>' + (c.other ? '<small class="ch-ago">' + seenHtml(c.other) + '</small>' : '') + '</span>' +
                 (c.mention && c.id !== B.current.id ? '<span class="ch-badge ch-you" title="Someone mentioned you">@</span>' : '') +
                 (c.unread ? '<span class="ch-badge">' + (c.unread > 99 ? '99+' : c.unread) + '</span>' : '') + '</a>';
         }).join('') : (q.length > 1 ? '' : '<p class="ch-none">No chat found.</p>');
@@ -569,6 +711,16 @@
     // ── sending ──────────────────────────────────────────────────────
     function grow() { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, 140) + 'px'; }
     text.addEventListener('input', grow);
+    // what is typed but not sent stays, also when another chat is opened or the phone closes the page
+    function draftKey(chat) { return 'panelChatDraft.' + B.me + '.' + chat; }
+    function draft(chat) { try { return localStorage.getItem(draftKey(chat)) || ''; } catch (e) { return ''; } }
+    function saveDraft() {
+        if (editing) return;
+        try {
+            if (text.value.trim()) localStorage.setItem(draftKey(B.current.id), text.value); else localStorage.removeItem(draftKey(B.current.id));
+        } catch (e) { /* private window: nothing is kept */ }
+    }
+    text.addEventListener('input', saveDraft);
     var coarse = matchMedia('(pointer: coarse)').matches;
     text.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' && !e.shiftKey && !coarse && !e.isComposing) { e.preventDefault(); form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', {cancelable: true})); }
@@ -604,24 +756,61 @@
 
     form.addEventListener('submit', function (e) {
         e.preventDefault();
+        if (editing) { saveEdit(); return; }
         var body = text.value.trim();
-        if ((!body && !photo) || busy) return;
-        busy = true; sendBtn.disabled = true;
-        var fd = new FormData();
-        fd.append('body', body);
-        if (photo) fd.append('photo', photo);
-        if (replyTo) fd.append('reply_to', replyTo);
-        fetch(B.urls.send, {method: 'POST', body: fd, headers: {'X-CSRF-TOKEN': token, 'Accept': 'application/json'}})
-            .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw j; return j; }); })
-            .then(function (j) {
-                text.value = ''; grow(); photo = null; $('chPreview').hidden = true; setReply(null); drawNames();
-                append([j.message]); toBottom();
-            })
-            .catch(function (j) {
-                var msg = (j && (j.errors ? Object.values(j.errors)[0][0] : j.message)) || 'Not sent. Check the internet and try again.';
-                alert(msg);
-            })
-            .finally(function () { busy = false; sendBtn.disabled = false; if (!coarse) text.focus(); });
+        if (!body && !photo) return;
+        queue({body: body, photo: photo});
+        text.value = ''; grow(); saveDraft(); photo = null; $('chPreview').hidden = true; drawNames();
+        if (!coarse) text.focus();
+    });
+
+    // ── messages on their way (public/js/chat-outbox.js keeps them on the device until they are sent) ──
+    var outbox = window.panelChatOutbox, waitBox = $('chWaiting'), pictures = {};
+    function queue(m) {
+        var to = replyTo && message(replyTo);
+        setReply(null);
+        atEnd = true;
+        return outbox.add(Object.assign({chat: B.current.id, reply: to ? to.id : null, replyText: to ? {user: to.mine ? 'You' : to.user, text: to.body || (to.voice ? '🎤 Voice message' : 'Photo')} : null}, m)).then(toBottom);
+    }
+    var STATE = {sending: ['fa-clock', 'Sending…'], offline: ['fa-wifi', 'Waiting for internet'], server: ['fa-clock', 'Waiting, trying again'], login: ['fa-sign-in-alt', 'Reload the page to send']};
+    function waitingHtml(m) {
+        var s = STATE[m.state], pic = '';
+        if (m.photo) pic = '<img alt="Photo" src="' + (pictures[m.key] = pictures[m.key] || URL.createObjectURL(m.photo)) + '">';
+        return '<div class="ch-msg is-mine is-first ch-sending' + (m.failed ? ' is-failed' : '') + '" data-key="' + esc(m.key) + '"><div class="ch-bubble">' +
+            (m.replyText ? '<span class="ch-quote"><b>' + esc(m.replyText.user) + '</b><span>' + esc(m.replyText.text) + '</span></span>' : '') +
+            pic + (m.voice ? '🎤 Voice message ' + mmss(m.seconds) : '') + linkify(m.body) + '</div>' +
+            '<div class="ch-state-line" role="status">' + (m.failed ? '<i class="fas fa-exclamation-circle"></i> ' + esc(m.failed) + ' <button type="button" data-out="retry">Send again</button>'
+                : '<i class="fas ' + s[0] + '"></i> ' + s[1]) +
+            (m.state === 'sending' ? '' : ' <button type="button" data-out="drop">Delete</button>') + '</div></div>';
+    }
+    function drawWaiting() {
+        return outbox.list(B.current.id).then(function (ms) {
+            waiting = ms;
+            var html = ms.map(waitingHtml).join('');
+            if (waitBox._html !== html) { waitBox._html = html; waitBox.innerHTML = html; }
+            Object.keys(pictures).forEach(function (k) { if (!ms.some(function (m) { return m.key === k; })) { URL.revokeObjectURL(pictures[k]); delete pictures[k]; } });
+            drawEmpty();
+            if (atEnd) toBottom();
+        });
+    }
+    outbox.on(function (e) {
+        if (e.type === 'sent' && e.chat === B.current.id) append([e.message]);
+        drawWaiting();
+    });
+    waitBox.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-out]'), key = b && b.closest('.ch-msg').dataset.key;
+        if (!b) return;
+        if (b.dataset.out === 'retry') outbox.retry(key);
+        else if (confirm('Delete this message? It has not been sent.')) outbox.drop(key);
+    });
+
+    // ── one-tap answers ──────────────────────────────────────────────
+    $('chQuick').addEventListener('click', function (e) {
+        var b = e.target.closest('button');
+        if (!b || b.disabled) return;
+        b.disabled = true;                      // a double tap is one message
+        setTimeout(function () { b.disabled = false; }, 1500);
+        queue({body: b.textContent});           // what is being typed stays where it is
     });
 
     // ── recording a voice message ────────────────────────────────────
@@ -644,7 +833,7 @@
         recBarShow(false);
     }
     mic.addEventListener('click', function () {
-        if (rec || busy) return;
+        if (rec) return;
         mic.disabled = true;
         navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}).then(function (stream) {
             player.pause();
@@ -684,20 +873,8 @@
         if (!r || recSend.disabled) return;
         recSend.disabled = $('chRecDrop').disabled = true;
         if (r.mr.state !== 'inactive') r.mr.stop();
-        r.done.then(function () {
-            $('chRecText').textContent = 'Sending…';
-            var fd = new FormData();
-            fd.append('voice', r.blob, 'voice');
-            fd.append('seconds', r.seconds);
-            if (replyTo) fd.append('reply_to', replyTo);
-            return fetch(B.urls.send, {method: 'POST', body: fd, headers: {'X-CSRF-TOKEN': token, 'Accept': 'application/json'}});
-        }).then(function (x) { return x.json().then(function (j) { if (!x.ok) throw j; return j; }); })
-            .then(function (j) { recClose(); setReply(null); append([j.message]); toBottom(); })
-            .catch(function (j) {
-                // the recording is kept: tap send again
-                $('chRecText').textContent = 'Not sent, tap to try again';
-                if (j && !(j instanceof Error)) alert(j.errors ? Object.values(j.errors)[0][0] : (j.message || 'Not sent.'));
-            })
+        r.done.then(function () { return queue({voice: r.blob, seconds: r.seconds}); })
+            .then(recClose)
             .finally(function () { recSend.disabled = $('chRecDrop').disabled = false; });
     });
     window.addEventListener('beforeunload', function (e) { if (rec) { e.preventDefault(); e.returnValue = ''; } });
@@ -706,16 +883,19 @@
     var timer = null, failures = 0, since = B.now;
     function poll() {
         clearTimeout(timer);
-        var url = B.urls.feed + '?c=' + B.current.id + '&after=' + lastId + '&since=' + since + '&read=' + (document.hidden ? 0 : 1);
+        var url = B.urls.feed + '?c=' + B.current.id + '&after=' + lastId + '&since=' + since + '&read=' + (document.hidden ? 0 : 1) + (B.current.type === 'ticket' ? '&events=' + lastEvent : '');
         fetch(url, {headers: {'Accept': 'application/json'}})
             .then(function (r) { if (!r.ok) throw r; return r.json(); })
             .then(function (j) {
                 failures = 0;
                 if (j.messages.length) {
                     var fresh = j.messages.some(function (m) { return !m.mine && !seen[m.id]; });
+                    j.messages.forEach(function (m) { if (seen[m.id]) redraw(m); });      // my own, shown when it was sent
                     append(j.messages);
+                    lastId = Math.max(lastId, j.messages[j.messages.length - 1].id);
                     if (fresh && window.panelChatSound) window.panelChatSound();
                 }
+                addEvents(j.events || []);
                 (j.deleted || []).forEach(markDeleted);
                 (j.changed || []).forEach(redraw);
                 since = j.now;
@@ -770,8 +950,14 @@
     // ── start ────────────────────────────────────────────────────────
     window.panelChatPoll = poll;          // a web push arrived: ask now
     window.panelChatOpen = B.current.id;   // the navbar does not pop up messages of the chat on screen
-    append(B.messages);
     $('chOlder').hidden = B.messages.length < 60;
+    events = B.events; lastEvent = events.length ? events[events.length - 1].id : 0;
+    lastId = B.messages.length ? B.messages[B.messages.length - 1].id : 0;
+    rebuild(B.messages);
+    drawEmpty();
+    drawSeen();
+    drawWaiting();
+    if (draft(B.current.id)) { text.value = draft(B.current.id); grow(); }
     drawList(B.chats);
     drawHeadPresence();
     drawPins(B.pins);

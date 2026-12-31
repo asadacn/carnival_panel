@@ -11,6 +11,7 @@
     $boot = [
         'current'  => $current,
         'messages' => $messages,
+        'events'   => $events,
         'chats'    => $chats,
         'people'   => $people,
         'seen'     => $seen,
@@ -20,6 +21,7 @@
         'mentionable' => $mentionable,
         'canTicket' => $canTicket,
         'tools'    => $tools,
+        'edits'    => $edits,
         'canPin'   => $canPin,
         'canHear'  => $canHear,
         'pins'     => $pins,
@@ -30,7 +32,6 @@
         'target'   => $target,
         'urls'     => [
             'feed'   => route('chat.feed'),
-            'send'   => route('chat.send', $current['id']),
             'older'  => route('chat.older', $current['id']),
             'delete' => url('chat/messages'),
             'index'  => route('chat.index'),
@@ -85,14 +86,18 @@
         <div class="ch-msgs" id="chMsgs" aria-live="polite">
             <button type="button" class="ch-older" id="chOlder" hidden>Show older messages</button>
             <div id="chItems"></div>
+            <div id="chWaiting"></div>
             <p class="ch-empty" id="chEmpty" hidden>No messages yet. Say hello 👋</p>
         </div>
 
         <div class="ch-names" id="chNames" role="listbox" aria-label="People to mention" hidden></div>
         <div class="ch-reply" id="chReply" hidden>
             <i class="fas fa-reply"></i>
-            <div><b id="chReplyWho"></b><span id="chReplyText"></span></div>
-            <button type="button" class="ch-icon" id="chReplyDrop" aria-label="Do not answer this message"><i class="fas fa-times"></i></button>
+            <div role="status"><b id="chReplyWho"></b><span id="chReplyText"></span></div>
+            <button type="button" class="ch-icon" id="chReplyDrop" aria-label="Cancel"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="ch-quickies" id="chQuick" role="group" aria-label="Answer with one tap" @if (!$quick) hidden @endif>
+            @foreach ($quick as $words)<button type="button">{{ $words }}</button>@endforeach
         </div>
         <form class="ch-compose" id="chForm" autocomplete="off">
             <label class="ch-icon ch-photo" title="Send a photo" aria-label="Send a photo">
@@ -118,6 +123,7 @@
 </div>
 
 <div class="ch-menu" id="chMenu" role="menu" hidden></div>
+<div class="ch-note" id="chNote" role="status" hidden></div>
 <dialog class="ch-dialog" id="chDialog" aria-labelledby="chDialogTitle">
     <div class="ch-dialog-head"><h3 id="chDialogTitle"></h3><button type="button" class="ch-icon" id="chDialogClose" aria-label="Close"><i class="fas fa-times"></i></button></div>
     <div id="chDialogBody"></div>

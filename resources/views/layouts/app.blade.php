@@ -814,6 +814,7 @@
 @yield('page_js')
 @yield('scripts')
 @stack('scripts')
+@includeUnless(request()->routeIs('chat.index'), 'chat._outbox')
 @include('layouts.navbar_scripts')
 <script>
     let loggedInUser =@json(\Illuminate\Support\Facades\Auth::user());

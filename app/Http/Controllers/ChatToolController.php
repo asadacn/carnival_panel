@@ -5,10 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\ChatTask;
+use App\Models\User;
 use App\Services\ChatTools;
 use App\Services\TeamChat;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 /** Team chat: reactions, pins, who has read it, tasks, search, photos, voice as text. */
@@ -54,6 +57,59 @@ class ChatToolController extends Controller
         $this->tools->pin($request->user(), $m, $request->boolean('on'));
 
         return $this->answer($request, $m);
+    }
+
+    public function edit(Request $request, $messageId)
+    {
+        $m = $this->message($request, $messageId);
+        $me = $request->user();
+        abort_unless(TeamChat::edits() && (int) $m->user_id === (int) $me->id, 403);
+        $data = $request->validate(['body' => 'required|string|max:' . TeamChat::MAX_TEXT], ['body.required' => 'Write something, or delete the message.']);
+        if (!$this->chat->canEdit($me, $m)) {
+            return response()->json(['message' => 'A message can be changed for ' . TeamChat::EDIT_MINUTES . ' minutes after it was sent.'], 422);
+        }
+        $new = $this->chat->edit($me, $m, $data['body']);
+        if ($new) {
+            $this->later(fn () => $this->chat->notifyMentioned($m, $me, $new), $m);
+        }
+
+        return $this->answer($request, $m);
+    }
+
+    /** Into another chat, or to a person (the direct chat is made when there is none yet). */
+    public function forward(Request $request, $messageId)
+    {
+        $m = $this->message($request, $messageId);
+        $me = $request->user();
+        abort_unless(TeamChat::edits(), 404);
+        $request->validate(['chat' => 'required_without:user|integer', 'user' => 'required_without:chat|integer']);
+        if ($request->filled('chat')) {
+            $to = ChatConversation::with('ticket')->find((int) $request->input('chat'));
+            abort_unless($to && $this->chat->canSee($me, $to), 404);
+        } else {
+            $other = User::find((int) $request->input('user'));
+            abort_unless($other && $other->id !== $me->id && TeamChat::canChat($other), 404);
+            $to = $this->chat->direct($me, $other);
+        }
+        if ($m->file_path && !Storage::disk(TeamChat::DISK)->exists($m->file_path)) {
+            return response()->json(['message' => 'The file of this message is gone.'], 422);
+        }
+        $sent = $this->chat->forward($me, $m, $to);
+        $this->later(fn () => $this->chat->notify($sent, $me), $sent);
+
+        return response()->json(['ok' => true, 'chat' => $to->id]);
+    }
+
+    /** Phone notifications after the page has its answer. */
+    private function later(callable $send, ChatMessage $m): void
+    {
+        app()->terminating(function () use ($send, $m) {
+            try {
+                $send();
+            } catch (\Throwable $e) {
+                Log::warning('Chat push failed', ['message' => $m->id, 'error' => $e->getMessage()]);
+            }
+        });
     }
 
     public function readers(Request $request, $messageId)

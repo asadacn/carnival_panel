@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\Ticket;
+use App\Models\TicketTimeline;
 use App\Models\User;
 use App\Support\Roles;
 use Carbon\Carbon;
@@ -12,6 +13,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -38,8 +40,18 @@ class TeamChat
 
     private const CLOSED = ['closed', 'resolved'];
 
+    /** A sent message can be corrected this long; later people have acted on it. */
+    public const EDIT_MINUTES = 60;
+
+    /** Ticket history lines shown in its chat at most (the newest ones). */
+    public const MAX_EVENTS = 200;
+
+    /** One-tap answers for a technician on the road; Bangla letters, like the SMS texts and voice texts. */
+    public const QUICK_REPLIES = ['যাচ্ছি', 'পৌঁছে গেছি', 'কাজ শেষ', 'ক্লায়েন্ট ফোন ধরছে না', 'ক্যাবল লাগবে'];
+
     private static $ready;
     private static $extras;
+    private static $edits;
 
     /** False until the chat migration has run. */
     public static function ready(): bool
@@ -59,6 +71,16 @@ class TeamChat
         }
 
         return self::$extras;
+    }
+
+    /** Editing and forwarding: false until their migration has run. */
+    public static function edits(): bool
+    {
+        if (self::$edits === null) {
+            self::$edits = self::extras() && Schema::hasColumn('chat_messages', 'forwarded_from_id');
+        }
+
+        return self::$edits;
     }
 
     public static function canChat($user): bool
@@ -437,7 +459,7 @@ class TeamChat
         $rows = $rows->values();
         $extras = static::extras();
         $quoted = $extras ? ChatMessage::with('user')->whereIn('id', $rows->pluck('reply_to_id')->filter()->unique())->get()->keyBy('id') : collect();
-        $names = $extras ? User::whereIn('id', $rows->flatMap(fn ($m) => $m->mentionIds())->unique())->pluck('name', 'id') : collect();
+        $names = $extras ? User::whereIn('id', $rows->flatMap(fn ($m) => array_merge($m->mentionIds(), [$m->forwarded_from_id]))->filter()->unique())->pluck('name', 'id') : collect();
         $tickets = $extras ? Ticket::whereIn('id', $rows->pluck('ticket_id')->filter()->unique())->get()->keyBy('id') : collect();
         $cards = app(ChatClients::class)->cards($rows->map(fn ($m) => $m->isDeleted() ? null : $m->words())->all(), $me);
         $tools = ChatTools::ready() ? app(ChatTools::class)->extrasFor($rows, $me) : [];
@@ -453,6 +475,9 @@ class TeamChat
             return $row + [
                 'reply'    => $q ? ['id' => $q->id, 'user' => optional($q->user)->name ?: 'Removed user', 'text' => $this->preview($q)] : null,
                 'mentions' => $names->only($ids)->values()->all(),
+                'forwarded' => $m->forwarded_from_id ? ($names->get($m->forwarded_from_id) ?: 'Removed user') : null,
+                'edited'   => $m->edited_at !== null,
+                'can_edit' => $this->canEdit($me, $m),
                 'for_me'   => in_array((int) $me->id, $ids, true),
                 'clients'  => $cards[$i] ?? [],
                 'ticket'   => $this->ticketChip($tickets->get($m->ticket_id), $me),
@@ -521,6 +546,38 @@ class TeamChat
         $ticket->log('Made from team chat', (optional($m->user)->name ?: 'Removed user') . ': ' . Str::limit($this->preview($m), 150));
     }
 
+    /**
+     * What happened to the ticket (assigned, arrived, note, closed), shown between the messages of its
+     * chat. Read from the ticket's own history, so older tickets have it too and nothing is stored twice.
+     *
+     * @param int $after only lines newer than this id
+     */
+    public function events(ChatConversation $c, int $after = 0): array
+    {
+        if (!$c->isTicket() || !$c->ticket_id) {
+            return [];
+        }
+
+        return TicketTimeline::where('ticket_id', $c->ticket_id)->where('id', '>', $after)
+            ->orderByDesc('id')->limit(self::MAX_EVENTS)->get()->reverse()
+            ->map(fn (TicketTimeline $e) => [
+                'id'   => $e->id,
+                'what' => (string) $e->action,
+                'by'   => (string) $e->performed_by,
+                'note' => Str::limit(trim((string) $e->note), 300),
+                'at'   => $e->created_at->toIso8601String(),
+            ])->values()->all();
+    }
+
+    /** @return string[] one-tap answers: for technicians, in direct chats and those of their open tickets */
+    public function quickReplies(ChatConversation $c, User $me): array
+    {
+        $technician = $me->technician_id && Roles::allows($me, 'tickets.own') && !Roles::allows($me, 'tickets.handle');
+        $here = $c->isDirect() || ($c->isTicket() && $c->ticket && !$c->ticket->is_closed);
+
+        return $technician && $here ? self::QUICK_REPLIES : [];
+    }
+
     private function row(ChatMessage $m, User $me): array
     {
         $deleted = $m->isDeleted();
@@ -568,8 +625,12 @@ class TeamChat
         return substr($head, 0, 4) === 'OggS' ? 'ogg' : null;
     }
 
-    /** @param int|null $voiceSeconds set when $file is a voice recording */
-    public function send(User $me, ChatConversation $c, ?string $body, ?UploadedFile $file = null, ?int $voiceSeconds = null, ?int $replyTo = null): ChatMessage
+    /**
+     * @param int|null $voiceSeconds set when $file is a voice recording
+     * @param bool $looking false when it was sent later from another page (it had waited for the internet):
+     *                      what others wrote here meanwhile then stays unread
+     */
+    public function send(User $me, ChatConversation $c, ?string $body, ?UploadedFile $file = null, ?int $voiceSeconds = null, ?int $replyTo = null, bool $looking = true): ChatMessage
     {
         $body = trim((string) $body);
         $data = ['conversation_id' => $c->id, 'user_id' => $me->id, 'body' => $body === '' ? null : Str::limit($body, self::MAX_TEXT, '')];
@@ -587,15 +648,72 @@ class TeamChat
             $data['file_size'] = (int) $file->getSize();
         }
 
-        $m = DB::transaction(function () use ($c, $data) {
+        $m = $this->store($c, $data);
+        if ($looking) {
+            $this->markRead($me, $c, $m->id);
+        }
+
+        return $m;
+    }
+
+    private function store(ChatConversation $c, array $data): ChatMessage
+    {
+        return DB::transaction(function () use ($c, $data) {
             $m = ChatMessage::create($data);
             $c->forceFill(['last_message_at' => $m->created_at])->save();
 
             return $m;
         });
-        $this->markRead($me, $c, $m->id);
+    }
 
-        return $m;
+    /** Only one's own words (also those under a photo), and not for long; what was forwarded stays as it was said. */
+    public function canEdit(User $me, ChatMessage $m): bool
+    {
+        return static::edits() && !$m->isDeleted() && (int) $m->user_id === (int) $me->id && (string) $m->body !== ''
+            && !$m->forwarded_from_id && $m->created_at->gt(now()->subMinutes(self::EDIT_MINUTES));
+    }
+
+    /** @return int[] people @mentioned now who were not before */
+    public function edit(User $me, ChatMessage $m, string $body): array
+    {
+        $body = Str::limit(trim($body), self::MAX_TEXT, '');
+        if ($body === (string) $m->body) {
+            return [];
+        }
+        $before = $m->mentionIds();
+        $ids = $this->mentionedIn($body, $m->conversation, $me);
+        $m->forceFill(['body' => $body, 'mentions' => $ids ? ',' . implode(',', $ids) . ',' : null, 'edited_at' => now()])->save();
+
+        return array_values(array_diff($ids, $before));
+    }
+
+    /** Someone was added with @Name while correcting a message. */
+    public function notifyMentioned(ChatMessage $m, User $sender, array $ids): int
+    {
+        $c = $m->conversation;
+
+        return WebPush::ready() ? $this->push($ids, $sender->name . ' mentioned you · ' . ($c->isTeam() ? 'Office group' : $this->title($c, $sender)), $m, 'chat-you-' . $m->id) : 0;
+    }
+
+    /**
+     * The same words, photo or recording in another chat, with the name of who first wrote it.
+     * The file is copied: deleting one message must not empty the other. @Names in it call nobody.
+     */
+    public function forward(User $me, ChatMessage $m, ChatConversation $to): ChatMessage
+    {
+        $data = ['conversation_id' => $to->id, 'user_id' => $me->id, 'body' => $m->body, 'forwarded_from_id' => $m->forwarded_from_id ?: $m->user_id];
+        if ($m->file_path) {
+            $data['file_path'] = 'chat/' . date('Y/m') . '/' . Str::random(40) . '.' . pathinfo($m->file_path, PATHINFO_EXTENSION);
+            if (!Storage::disk(self::DISK)->copy($m->file_path, $data['file_path'])) {
+                throw new \RuntimeException('The file of chat message ' . $m->id . ' could not be copied.');
+            }
+            $data += ['file_name' => $m->file_name, 'file_size' => $m->file_size];
+            if (ChatTools::ready()) {
+                $data['transcript'] = $m->transcript;
+            }
+        }
+
+        return $this->store($to, $data);
     }
 
     /**
@@ -647,6 +765,37 @@ class TeamChat
         return $this->push($still, $sender->name . ' mentioned you' . $chat, $m, 'chat-you-' . $m->id)
             + $this->push($answered, $sender->name . ' answered you' . $chat, $m, 'chat-you-' . $m->id)
             + $this->push(array_values(array_diff($to, $still, $answered)), $sender->name . $chat, $m, 'chat-' . $c->id);
+    }
+
+    /**
+     * "New ticket for you" on the phones of the technician it was just given to, after the page has its
+     * answer. Next to the Telegram message, which needs a Telegram ID and can be switched off.
+     */
+    public function tellTechnician(Ticket $ticket, ?User $by = null): void
+    {
+        if (!static::ready() || !WebPush::ready()) {
+            return;
+        }
+        $to = User::whereIn('id', $this->ticketPeople($ticket))->when($by, fn ($q) => $q->where('id', '!=', $by->id))->get()
+            ->filter(fn (User $u) => Roles::isActive($u) && Roles::allows($u, 'tickets.own'))
+            ->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+        if (!$to) {
+            return;
+        }
+        $client = $ticket->client;
+        $payload = [
+            'title' => Str::limit("🛠 New ticket #{$ticket->id}: " . $ticket->typeName(), 80),
+            'body'  => Str::limit(implode(' · ', array_filter([optional($client)->name, optional($client)->address, 'finish within ' . $ticket->eta_label])), 160),
+            'url'   => route('tech.tickets', [], false),
+            'tag'   => 'ticket-' . $ticket->id,      // no message id: shown even while a panel page is open
+        ];
+        app()->terminating(function () use ($to, $payload, $ticket) {
+            try {
+                app(WebPush::class)->toUsers($to, $payload);
+            } catch (\Throwable $e) {
+                Log::warning('Ticket push failed: ' . $e->getMessage(), ['ticket' => $ticket->id]);
+            }
+        });
     }
 
     /** @param string $tag notifications with the same tag replace each other on the phone */

@@ -253,6 +253,8 @@ Route::delete('chat/messages/{messageId}', [App\Http\Controllers\ChatController:
 Route::prefix('chat/messages/{messageId}')->where(['messageId' => '[0-9]+'])->middleware('throttle:60,1')->group(function () {
     Route::post('react', [App\Http\Controllers\ChatToolController::class, 'react'])->name('chat.react');
     Route::post('pin', [App\Http\Controllers\ChatToolController::class, 'pin'])->name('chat.pin');
+    Route::post('edit', [App\Http\Controllers\ChatToolController::class, 'edit'])->name('chat.edit');
+    Route::post('forward', [App\Http\Controllers\ChatToolController::class, 'forward'])->name('chat.forward');
     Route::get('readers', [App\Http\Controllers\ChatToolController::class, 'readers'])->name('chat.readers');
     Route::post('text', [App\Http\Controllers\ChatToolController::class, 'text'])->name('chat.text');
     Route::post('task', [App\Http\Controllers\ChatToolController::class, 'task'])->name('chat.task');

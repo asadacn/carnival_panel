@@ -12,6 +12,7 @@ use App\Services\TeamChat;
 use App\Services\WebPush;
 use App\Support\Roles;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -48,11 +49,14 @@ class ChatController extends Controller
             'presence' => $this->chat->presence($people->pluck('id')),
             'current'  => $this->header($current, $me),
             'messages' => $this->chat->messages($current, $me),
+            'events'   => $this->chat->events($current),
+            'quick'    => $this->chat->quickReplies($current, $me),
             'now'      => $now,
             'target'   => $target,
             'seen'     => $this->chat->seenUpTo($current, $me),
             'extras'   => TeamChat::extras(),
             'tools'    => ChatTools::ready(),
+            'edits'    => TeamChat::edits(),
             'canPin'   => $tools->canPin($me, $current),
             'canHear'  => ChatTools::canHear(),
             'pins'     => $tools->pins($current),
@@ -99,6 +103,7 @@ class ChatController extends Controller
 
         return response()->json([
             'messages' => $messages,
+            'events'   => $request->has('events') ? $this->chat->events($c, max(0, (int) $request->query('events'))) : [],
             'seen'     => $this->chat->seenUpTo($c, $me),
             'deleted'  => ChatMessage::where('conversation_id', $c->id)->where('deleted_at', '>=', now()->subMinutes(2))->pluck('id'),
             'changed'  => $this->chat->changed($c, $me, (int) $request->query('since'), (int) $request->query('after')),
@@ -128,6 +133,7 @@ class ChatController extends Controller
             'reply_to' => 'nullable|integer|min:1',
             'photo' => 'nullable|file|image|mimes:jpeg,jpg,png,webp,gif|max:8192',
             'voice' => 'nullable|file|max:8192',
+            'key'   => 'nullable|string|regex:/^[A-Za-z0-9-]{16,64}$/',
             'seconds' => 'required_with:voice|integer|min:1|max:' . (TeamChat::MAX_VOICE_SECONDS + 5),
         ], [
             'photo.image' => 'Only photos can be sent.',
@@ -142,11 +148,31 @@ class ChatController extends Controller
         if (!$voice && trim((string) $request->input('body')) === '' && !$request->hasFile('photo')) {
             return response()->json(['message' => 'Write something or add a photo.'], 422);
         }
+        // The page tries again when it got no answer, but the message may have arrived all the same:
+        // the key it gave the message says so. Kept in the cache; losing it only risks one double message.
+        $key = $request->filled('key') ? 'chat.sent.' . $request->user()->id . '.' . $request->input('key') : null;
+        if ($key && !Cache::add($key, 0, now()->addMinutes(2))) {
+            $sent = ChatMessage::with('user')->where('conversation_id', $c->id)->where('user_id', $request->user()->id)->find((int) Cache::get($key));
+
+            return $sent ? response()->json(['message' => $this->chat->present($sent, $request->user())])
+                : response()->json(['message' => 'This message is being sent.'], 409);
+        }
         $replyTo = $request->filled('reply_to') ? (int) $request->input('reply_to') : null;
-        if ($voice) {
-            $m = $this->chat->send($request->user(), $c, null, $voice, (int) $request->input('seconds'), $replyTo);
-        } else {
-            $m = $this->chat->send($request->user(), $c, $request->input('body'), $request->file('photo'), null, $replyTo);
+        $looking = !$request->boolean('later');
+        try {
+            if ($voice) {
+                $m = $this->chat->send($request->user(), $c, null, $voice, (int) $request->input('seconds'), $replyTo, $looking);
+            } else {
+                $m = $this->chat->send($request->user(), $c, $request->input('body'), $request->file('photo'), null, $replyTo, $looking);
+            }
+        } catch (\Throwable $e) {
+            if ($key) {
+                Cache::forget($key);
+            }
+            throw $e;
+        }
+        if ($key) {
+            Cache::put($key, $m->id, now()->addDays(3));
         }
 
         // phone notifications after the answer has gone out, so sending never waits on push services

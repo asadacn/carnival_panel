@@ -98,6 +98,7 @@ abstract class LocalDatabaseTestCase extends TestCase
         '2026_12_30_000001_create_payment_claims_table',
         '2026_12_30_000002_create_ticket_ratings_table',
         '2026_12_30_000003_create_field_collection_tables',
+        '2027_01_01_000001_add_edited_forwarded_to_chat_messages',
     ];
 
     protected static $schemaReady = false;

@@ -821,6 +821,8 @@ class TicketManager extends Component
             . ($changed ? " (Previously: {$previous->name})" : '');
         $ticket->log($changed ? 'Reassigned' : 'Assigned', $note);
 
+        app(TeamChat::class)->tellTechnician($ticket, auth()->user());
+
         $client = $ticket->client;
 
         if ($client) {
