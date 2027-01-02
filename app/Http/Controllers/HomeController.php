@@ -7,10 +7,12 @@ use App\Models\Isp;
 use App\Models\Package;
 use App\Models\HotspotClient;
 use App\Models\SMSLOG;
+use App\Services\DueBillListQuery;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 
 class HomeController extends Controller
@@ -313,6 +315,11 @@ class HomeController extends Controller
         });
 
         $dashboardData['selectedIspCode'] = $selectedIspCode;
+
+        // Bill money is never cached: the same live figures as the Bills page, so both always agree.
+        $dashboardData['billMoney'] = Gate::allows('reports.view')
+            ? DueBillListQuery::stats(['isp' => $selectedIspCode]) + ['collections' => DueBillListQuery::collections()]
+            : null;
 
         return view('home', $dashboardData);
     }

@@ -49,6 +49,33 @@ class DashboardPageTest extends LocalDatabaseTestCase
             ->assertSee('/ month');
     }
 
+    /** The header numbers are the same live figures as the Bills page, and do not wait for the 10 minute cache. */
+    public function test_the_first_numbers_are_the_live_bill_figures()
+    {
+        $this->actingAs($this->user('admin'));
+        DB::table('due_bill_payments')->delete();
+        DB::table('due_bills')->delete();
+        $this->get(route('dashboard'))->assertOk()->assertSeeInOrder(['To collect', '৳0', 'Collected today', 'Expired today', 'Active clients', 'Clients by package'], false);
+
+        DB::table('due_bills')->insert([
+            'client_id' => DB::table('clients')->where('username', 'rahim01')->value('id'), 'month' => 12, 'year' => 2026,
+            'amount' => 125600, 'paid_amount' => 600, 'status' => 'partially_paid', 'bill_date' => '2026-12-01', 'due_date' => '2026-12-10',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->assertSame(125000.0, \App\Services\DueBillListQuery::stats([])['open_due']);
+        $this->get(route('dashboard'))->assertOk()->assertSeeInOrder(['To collect', '৳1,25,000', '1 unpaid bill, 1 overdue'], false);
+    }
+
+    public function test_pages_load_the_panel_look_before_the_phone_layout()
+    {
+        $this->actingAs($this->user('admin'));
+        $version = \App\Support\AssetVersion::current();
+
+        $this->get('/areas')->assertOk()->assertSeeInOrder(['css/panel.css?v=' . $version, 'css/mobile.css?v=' . $version], false);
+        $this->assertFileExists(public_path('css/panel.css'));
+    }
+
     /** Admin only: everyone else is taken to the page their work is on, and the menu does not offer it. */
     public function test_nobody_but_an_admin_sees_the_dashboard()
     {

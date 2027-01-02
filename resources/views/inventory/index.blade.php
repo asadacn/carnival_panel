@@ -233,7 +233,7 @@
 .iv-cats button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer}
 .iv-cats button.is-on{background:var(--navy);border-color:var(--navy);color:#fff}
 .iv-list{display:grid;gap:8px}
-.iv-row{display:grid;grid-template-columns:44px minmax(160px,1fr) 110px 130px auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px;transition:background .2s,border-color .2s;position:relative}
+.iv-row{display:grid;grid-template-columns:44px minmax(0,1fr) 88px 112px auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px;transition:background .2s,border-color .2s;position:relative}
 .iv-row:hover{background:var(--soft)}
 .iv-row.is-low{border-color:#F8D7A6}.iv-row.is-out{border-color:#F5C6C3;background:#FFFAFA}.iv-row.is-off{opacity:.55}
 .iv-ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#FDECF4;color:#C21766}
@@ -266,7 +266,7 @@
 .iv-mv:last-child{border-bottom:0}
 .iv-mv-q{min-width:58px;text-align:center;border-radius:10px;padding:5px 6px;font:800 14px "Outfit",sans-serif}
 .iv-mv-q.is-plus{background:#E3F6EC;color:var(--green)}.iv-mv-q.is-minus{background:#FCE9E8;color:var(--red)}
-.iv-mv b{display:block;font-size:13.5px}
+.iv-mv b{display:block;font-size:14px}
 .iv-mv small{display:block;color:var(--muted);font-size:12px}
 .iv-mv a{color:#1E6FD9}
 .iv-when{color:#8A92AD!important}

@@ -29,7 +29,7 @@
     .dbc-methods { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
     @media (max-width: 420px) { .dbc-methods { grid-template-columns:repeat(3,1fr); } }
     .dbc-methods input { position:absolute; opacity:0; pointer-events:none; }
-    .dbc-methods label { border:1.5px solid #e2e8f0; border-radius:10px; text-align:center; padding:8px 4px; font-size:.82rem; font-weight:700; color:#475569; cursor:pointer; margin:0; transition:all .12s; }
+    .dbc-methods label { display:block; width:100%; border:1.5px solid #e2e8f0; border-radius:10px; text-align:center; padding:8px 4px; font-size:.82rem; font-weight:700; color:#475569; cursor:pointer; margin:0; transition:all .12s; }
     .dbc-methods label i { display:block; font-size:1rem; margin-bottom:3px; color:#94a3b8; }
     .dbc-methods input:checked + label { border-color:#059669; background:#ecfdf5; color:#065f46; }
     .dbc-methods input:checked + label i { color:#059669; }

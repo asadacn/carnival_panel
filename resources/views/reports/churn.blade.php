@@ -228,7 +228,7 @@
     .ch-who,.ch-when,.ch-money{display:grid;gap:2px;min-width:0}
     .ch-name{font-weight:700;color:var(--ink)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .ch-row small{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .ch-when b,.ch-money b{font-size:13.5px}
+    .ch-when b,.ch-money b{font-size:14px}
     .ch-muted{color:var(--muted)!important;font-weight:600}
     .ch-acts{display:flex;gap:6px;justify-content:flex-end}
     .ch-btn{height:36px;min-width:36px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:#fff;display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--navy)!important;font-weight:700;font-size:13px;text-decoration:none!important;transition:background .2s}

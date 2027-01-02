@@ -290,7 +290,7 @@
             </div>
             <button class="btn-reset-slicer" onclick="resetSlicers()">✕ Reset All</button>
         </div>
-        <div class="mt-2" style="font-size:.78rem; color:var(--text-muted);">
+        <div class="mt-2" style="font-size:12px; color:var(--text-muted);">
             Showing <strong id="filteredCount" style="color:var(--blue);">{{ count($pivotRows) }}</strong> of
             <strong>{{ count($pivotRows) }}</strong> records
         </div>

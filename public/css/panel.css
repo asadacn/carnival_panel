@@ -1,0 +1,243 @@
+/*
+ * The panel's look, in five rules. Loaded by layouts/app.blade.php after the layout's own <style>
+ * (brand colours stay in layouts/brand_theme) and before mobile.css.
+ *
+ *   1. Numbers first   the number of a tile is the largest thing on the page, its label is quiet
+ *   2. 8-point grid    space and heights are 8, 16, 24, 32, 40, 48 (4 only inside small parts)
+ *   3. Type scale      four sizes: --t-num, --t-title, --t-body, --t-note. No others.
+ *   4. Layered glass   cards < bars < menus: the higher a layer, the more solid and the deeper its shadow
+ *   5. Ambient light   one fixed light behind everything, in the brand's pink, blue and orange
+ *
+ * A new page gets all of it by naming its parts like the others do: x-card, x-kpi, x-kpi-value,
+ * x-kpi-label, x-kpi-sub, x-badge, x-pill, x-chip, x-meta.
+ *
+ * Page styles are printed in the body, after this file. That is why many rules need !important.
+ * Blur is used only on bars, menus and the page behind a dialog. Never put backdrop-filter on a card:
+ * it traps the row menus and fixed bars inside it, and a long list would scroll badly on a phone.
+ */
+
+:root {
+    /* 8-point grid */
+    --s-05: 4px; --s-1: 8px; --s-2: 16px; --s-3: 24px; --s-4: 32px; --s-5: 40px; --s-6: 48px;
+    --card-pad: var(--s-3);
+
+    /* type scale */
+    --t-num: 32px; --t-title: 20px; --t-body: 14px; --t-note: 12px;
+    --f-num: "Outfit", "Hind Siliguri", "Segoe UI", system-ui, sans-serif;
+
+    /* corners: an inner corner is always smaller than the one around it */
+    --r-1: 8px; --r-2: 12px; --r-3: 16px; --r-4: 24px;
+
+    /* glass */
+    --glass-card: rgba(255, 255, 255, .78);
+    --glass-bar: rgba(255, 255, 255, .62);
+    --glass-menu: rgba(255, 255, 255, .88);
+    --glass-edge: rgba(255, 255, 255, .95);
+    --glass-line: rgba(19, 34, 79, .08);
+    --lift-1: 0 0 0 1px var(--glass-line), 0 8px 24px -16px rgba(19, 34, 79, .28);
+    --lift-2: 0 0 0 1px var(--glass-line), 0 16px 32px -16px rgba(19, 34, 79, .36);
+    --lift-3: 0 0 0 1px var(--glass-line), 0 24px 64px -16px rgba(19, 34, 79, .44);
+
+    --navbar-text-muted: #5A6482;
+}
+@media (max-width: 767.98px) {
+    :root { --t-num: 24px; --card-pad: var(--s-2); }
+}
+
+/* ── 5. Ambient light ─────────────────────────────────────────────────────────────── */
+body::before {
+    content: ""; position: fixed; inset: 0; height: 100lvh; z-index: -1; pointer-events: none;
+    background:
+        radial-gradient(720px 560px at 4% -6%, rgba(229, 38, 123, .17), transparent 70%),
+        radial-gradient(880px 640px at 104% 2%, rgba(30, 111, 217, .17), transparent 70%),
+        radial-gradient(960px 640px at 72% 108%, rgba(247, 147, 30, .16), transparent 70%),
+        radial-gradient(720px 560px at 8% 104%, rgba(122, 77, 224, .11), transparent 70%),
+        #F3F4FA;
+}
+/* a phone is narrow: smaller, weaker lights, so they stay colours and do not mix to grey */
+@media (max-width: 767.98px) {
+    body::before {
+        background:
+            radial-gradient(320px 280px at 0% 0%, rgba(229, 38, 123, .13), transparent 70%),
+            radial-gradient(320px 320px at 108% 16%, rgba(30, 111, 217, .13), transparent 70%),
+            radial-gradient(360px 320px at 92% 100%, rgba(247, 147, 30, .12), transparent 70%),
+            #F5F6FB;
+    }
+}
+.navbar-bg { background: none !important; }
+/* pages that painted their own grey sheet let the light through */
+.main-content :is(.payments-container, .expenses-page, .report-page, .packages-page, .sms-log-page) { background: none !important; }
+
+/* ── 4. Layered glass ─────────────────────────────────────────────────────────────── */
+
+/* layer 1: cards and tiles */
+.main-content :is(.card, .db-card, .db-kpi, .db-kpi-card, .db-hub, .db-table-card, .kpi-card, .metric-card, .client-metric-card,
+    .summary-card, .sms-stat-card, .package-stat, .package-card, .packages-toolbar, .iv-kpi, .iv-card, .hr-kpi, .hr-card, .hb-kpi,
+    .hb-card, .hb-tile, .ch-kpi, .ch-card, .cc-card, .pl-card, .pf-card, .gb-card, .fc-card, .rt-card, .us-card, .rp-panel,
+    .settings-card, .chart-card, .filter-card, .slicer-panel, .payments-table-wrapper, .cl-footer, .tk-card, .zn-card,
+    .isp-card-item, .cv-card, .cv-strip):not(.is-on):not(.is-active) {
+    background-color: var(--glass-card) !important;
+    border-color: var(--glass-edge) !important;
+    box-shadow: var(--lift-1) !important;
+}
+.main-content .card .card, .main-content .card .kpi-card { background-color: rgba(255, 255, 255, .6) !important; }
+.main-content :is(.card > .card-header, .card > .card-footer, .db-card-tabs, .table thead th, .db-table thead th, .dataTable thead th) { background-color: rgba(243, 244, 250, .72) !important; }
+.main-content :is(.table, .dataTable, .db-table) { --bs-table-bg: transparent; background-color: transparent; }
+
+/* a tile that opens something rises one layer when pointed at */
+.main-content :is(a, button):is(.db-kpi, .db-kpi-card, .kpi-card, .iv-kpi, .hr-kpi, .hb-kpi, .ch-kpi, .hb-tile, .cv-kpi):hover { box-shadow: var(--lift-2) !important; transform: translateY(-2px); }
+
+/* layer 2: the bars. The glass of the top bar sits in ::before, because blur on the bar itself would
+   stop the search list and the menus inside it from blurring the page */
+.main-navbar, .main-navbar.is-scrolled { background: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom: 0; box-shadow: none; }
+.main-navbar::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: var(--glass-bar); box-shadow: 0 1px 0 var(--glass-line);
+    -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
+    transition: box-shadow .25s ease;
+}
+.main-navbar.is-scrolled::before { box-shadow: 0 1px 0 var(--glass-line), 0 16px 32px -24px rgba(19, 34, 79, .5); }
+.main-sidebar { background: var(--glass-bar) !important; border-right: 0 !important; box-shadow: 1px 0 0 var(--glass-line) !important; }
+.main-sidebar .sidebar-brand { border-bottom: 0 !important; }
+/* the hotspot tabs stop right under the top bar, as a second sheet of the same glass */
+.main-content .hs-nav-wrap { background: none; margin: 0 0 var(--s-3); padding: 0; }
+.main-content .hs-nav { padding: var(--s-1); gap: var(--s-1); background: rgba(255, 255, 255, .8); border-color: var(--glass-edge); box-shadow: var(--lift-1); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); }
+@media (max-width: 1024px) {
+    /* here the menu slides over the page */
+    .main-sidebar { background: rgba(255, 255, 255, .98) !important; box-shadow: var(--lift-3) !important; }
+}
+.m-nav { background: rgba(255, 255, 255, .84) !important; -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); border-top-color: var(--glass-line) !important; }
+
+/* layer 3: what opens on top of the page */
+.main-content .dropdown-menu, .navbar-dropdown, .nav-search-panel, .select2-dropdown {
+    background: var(--glass-menu) !important; border: 1px solid var(--glass-edge) !important; border-radius: var(--r-3) !important;
+    box-shadow: var(--lift-3) !important; -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
+}
+.main-content .dropdown-menu { padding: var(--s-1); }
+.main-content .dropdown-menu .dropdown-item { border-radius: var(--r-1); }
+.select2-dropdown { overflow: hidden; }
+.modal-content, .swal2-popup { border: 0 !important; border-radius: var(--r-4) !important; box-shadow: var(--lift-3) !important; }
+.modal-content { background-color: rgba(255, 255, 255, .97); }
+.modal-backdrop { --bs-backdrop-bg: #0F1B3D; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); background-color: rgba(15, 27, 61, .4); }
+.modal-backdrop.show { opacity: 1; }
+
+/* the navy page header catches the same light along its upper edge */
+.cv-band, .db-page .db-head, .gb-head, .cv-page-hero { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 16px 32px -24px rgba(15, 27, 61, .8) !important; }
+
+@media (prefers-reduced-transparency: reduce) {
+    :root { --glass-card: #fff; --glass-bar: #fff; --glass-menu: #fff; }
+    .m-nav { background: #fff !important; }
+}
+
+/* ── 3. Type scale ────────────────────────────────────────────────────────────────────
+   All selectors weigh the same (:where adds nothing), so the later role wins:
+   body, then note, then title, then number. Icons (<i>, svg) keep their own size. */
+body { font-size: var(--t-body); }
+
+.main-content :where(p, li, td, dd, dt, label, button, .btn, .form-control, .form-select, .form-label, .nav-link, .page-link, .dropdown-item,
+    .alert, h6, .h6, [class*="chip"], [class*="-btn"], [class*="-tab"]:not([class*="-table"]), [class*="-name"], [class*="-phone"], [class*="-desc"], [class*="-amt"], [class*="-amount"],
+    [class*="avatar"], .cv-av, .cl-valid-date, .cl-none, .cl-summary-count, .cl-due-ok, .db-hbtn, .cv-hbtn, .hb-tel, .hb-hero-sub, .hb-live-item b, .tk-muted, .tk-id, .tk-cid, .tk-type,
+    .db-month, .db-money-due, .db-client-meta, .db-act, .db-summary, .db-summary *, .expense-amount, .dataTables_info, .sorting_1,
+    .btn-reset, .btn-export, .btn-back, .btn-report, .btn-create, .btn-filter, .ch-tabs a, .ch-isps a, .us-tabs a, .tk-notify span, .tk-tech *, .us-card-h span, .us-av, .top10-label,
+    .rp-age-label, .rp-age-num, .rp-isp b, .rp-range-inputs span, .packages-add, .packages-toolbar-label, .cx-closed-date, .bc-balance-text, .hb-card-link, .timestamp-cell, .gb-back, .gb-bar-text,
+    .gb-bar-text b, .hr-empty, .hr-banner, .hr-banner *, .cl-sel-word, .cl-selbar-count span, .sms-message, .db-empty strong),
+.main-content .hb-hero-sub b,
+.navbar-page-title-text, .nav-search-input, .nav-link-user, .nav-link-user .user-name, .user-avatar, .navbar-dropdown .dropdown-item,
+#sidebar-wrapper .sidebar-menu li a, #sidebar-wrapper .sidebar-menu .dropdown-menu li a, .modal :where(p, li, td, label, .btn, .form-control, .form-select) {
+    font-size: var(--t-body) !important;
+}
+.main-content :where(small, .small, .badge, kbd, .form-text, .invalid-feedback, [class*="badge"], [class*="-pill"], [class*="kpi-label"], [class*="kpi-sub"], [class*="kpi-foot"],
+    [class*="stat-label"], [class*="metric-label"], [class*="-hint"], [class*="-note"], [class*="-kicker"], [class*="eyebrow"], [class*="-when"], [class*="-status"],
+    [class*="-isp"], [class*="username"], [class*="-address"], [class*="-rel"], .cl-tag, .cl-chip-label, .cl-kbd, .db-chip-n, .tk-chip b, .db-id, .db-money-of, .db-due, .hb-pay-meta, .hb-row-meta,
+    .hb-tel, .hb-hero-date, .hb-card-sub, .hb-live-item > span, .tk-meta, .tk-meta *, .tk-count, .db-mini-label, .cv-mini-label, .cv-kpi-sub, .btn-sm, .btn-xs,
+    code, em, [class*="-tag"], [class*="-count"]:not(.cl-selbar-count):not(.cl-summary-count):not(.cv-count):not(.hb-count), [class*="-rank"], .cx-eq-label, .hr-bar-val, .hr-bar-lbl, .hr-days-axis span, .hr-sub, .hr-sub *, .hr-kpi > span, .us-you, .pf-role,
+    .sms-recipient-meta, .sms-parts, .sms-reason, .sms-sender, .sms-stat-subtitle, .sms-pagination-info, .gb-step, .gb-step *, .gb-stat span, .gb-sub, .rp-isp span, .ch-kpi-l, .ch-pkg, .ch-pkg b,
+    .zn-missing, .zn-loc, .zn-none, .cl-pkg-inline, .isp-card-code, .isp-filter-label, .helper-text, .helper-text *),
+.main-content :where(table) :where(thead) :where(th),
+.nav-search-kbd, .nqs-section, .nqs-section button, .nqs-meta, .nqs-isp, .nqs-badge, .nqs-due, .nqs-bills, .nqs-footer, .nqs-footer kbd, .quick-actions-grid .dropdown-item,
+body:not(.sidebar-mini) #sidebar-wrapper .sidebar-menu .menu-header, #sidebar-wrapper .chat-menu-badge, .chat-nav-badge, .main-footer, .m-nav > *, .modal :where(small, .small, .badge, .form-text) {
+    font-size: var(--t-note) !important;
+}
+.main-content :where(h1, h2, h3, h4, h5, .h1, .h2, .h3, .h4, .h5, [class*="card-title"], [class*="section-title"], [class*="hero-title"], .page-title-heading, .settings-title, .db-count-badge, .cv-count, .package-price, .iv-used b, .iv-stock b),
+.main-content .cv-band :is(h1, h2, h3, h4), .main-content .db-page .db-head h1, .main-content .gb-head h1, .main-content .cv-page-hero h1,
+.modal .modal-title, .swal2-title {
+    font-size: var(--t-title) !important; line-height: var(--s-3);
+}
+.main-content :where([class*="kpi-value"], [class*="kpi-val"], [class*="kpi-number"], [class*="stat-value"], [class*="metric-value"], [class*="big-num"], .metric-content h3, .summary-card h3, .cv-big, .hb-count, .zn-kpi b, .iv-kpi b, .hr-kpi b, .ch-kpi b, .pl-card > strong, .pf-av) {
+    font-size: var(--t-num) !important;
+}
+
+/* a second heading inside a chart card is a note to the first one */
+.main-content .chart-card .section-title { font-size: var(--t-note) !important; line-height: 16px; text-transform: none; letter-spacing: 0; }
+
+/* small capitals with wide spacing are hard to read at 12px, and do not exist in Bangla */
+.main-content :where([class*="kpi-label"], [class*="stat-label"], [class*="metric-label"], [class*="mini-label"], .cl-chip-label, .hb-hero-date, .metric-content h6, .summary-card h6),
+.main-content :where(table) :where(thead) :where(th),
+#sidebar-wrapper .sidebar-menu .menu-header, .nqs-section {
+    text-transform: none !important; letter-spacing: 0 !important;
+}
+
+/* ── 1. Numbers first ─────────────────────────────────────────────────────────────── */
+.main-content :where([class*="kpi-value"], [class*="kpi-val"], [class*="kpi-number"], [class*="stat-value"], [class*="metric-value"], .metric-content h3, .summary-card h3, .cv-big, .zn-kpi b, .iv-kpi b, .hr-kpi b, .ch-kpi b) {
+    font-family: var(--f-num) !important; font-weight: 700 !important; line-height: 1.25 !important; letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums; color: var(--cv-ink); overflow-wrap: anywhere; white-space: normal !important;
+}
+.main-content :where([class*="kpi-label"], [class*="stat-label"], [class*="metric-label"], .metric-content h6, .summary-card h6) { color: var(--cv-muted) !important; font-weight: 600 !important; line-height: 16px; }
+.main-content :where([class*="kpi-sub"], [class*="kpi-foot"]) { color: var(--cv-muted) !important; line-height: 16px; }
+/* money and dates in lists line up */
+.main-content :where(td, [class*="-amt"], [class*="-amount"], [class*="-money"]) { font-variant-numeric: tabular-nums; }
+
+/* ── 2. 8-point grid ──────────────────────────────────────────────────────────────── */
+@media (min-width: 768px) {
+    .main-content { padding-right: var(--s-4); padding-top: calc(var(--navbar-height) + var(--s-3)); padding-bottom: var(--s-3); }
+    /* every page starts at the same left edge, whatever boxes it is wrapped in */
+    .main-content > .container-fluid, .main-content > .content > .container-fluid, .main-content .section > .container-fluid,
+    .main-content .section-body > .container-fluid, .main-content > div > .container-fluid { padding-left: 0 !important; padding-right: 0 !important; }
+    .main-content :is(.payments-container, .expenses-page, .report-page, .packages-page, .tk-wrap, .cc-page, .ch-page, .settings-container, .container-fluid.py-4) { padding-top: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+    .main-content .payments-container > .container-lg { max-width: none; padding: 0; }
+    .cv-band, .db-page .db-head, .gb-head { padding: var(--s-2) var(--s-3) !important; }
+    .main-content .cv-page-hero { padding: var(--s-2) var(--s-3); }
+}
+@media (min-width: 1025px) { .main-content { padding-left: calc(250px + var(--s-4)); } body.sidebar-mini .main-content { padding-left: calc(65px + var(--s-4)); } }
+
+.cv-band, .db-page .db-head, .gb-head { gap: var(--s-2) !important; margin-bottom: var(--s-3) !important; border-radius: var(--r-3) !important; }
+.main-content .cv-page-hero { gap: var(--s-2); margin-bottom: var(--s-3); border-radius: var(--r-3); }
+.cv-band p, .db-page .db-head p, .gb-head p { margin-top: var(--s-05) !important; line-height: 20px; }
+.cv-band .btn, .cv-band .db-hbtn, .cv-band .btn-back, .db-page .db-head .db-hbtn, .gb-head .gb-back, .main-content .cv-hbtn, .cv-band .btn-smooth-vibe { height: var(--s-5); padding-left: var(--s-2) !important; padding-right: var(--s-2) !important; }
+
+.main-content :is(.db-kpis, .kpi-grid, .metrics-grid, .hb-kpis, .ch-kpis, .iv-kpis, .hr-kpis, .cs-stats) { gap: var(--s-2) !important; margin-bottom: var(--s-3) !important; }
+.main-content :is(.db-kpi, .db-kpi-card, .kpi-card, .metric-card, .package-stat, .iv-kpi, .hr-kpi, .hb-kpi, .ch-kpi, .sms-stat-card, .client-metric-card) { padding: var(--s-2) !important; border-radius: var(--r-3) !important; }
+.main-content :is(.hb-card, .hr-card, .pf-card, .rt-card, .fc-card, .chart-card, .filter-card, .slicer-panel, .ch-card, .payments-table-wrapper) { padding: var(--card-pad) !important; border-radius: var(--r-3) !important; }
+.main-content :is(.card, .db-card, .db-hub, .db-table-card, .us-card, .rp-panel, .settings-card, .gb-card, .pl-card, .cc-card, .iv-card, .tk-card, .package-card, .packages-toolbar, .zn-card, .cl-footer, .isp-card-item) { border-radius: var(--r-3) !important; }
+.main-content :is(.gb-card, .pl-card, .iv-card, .db-hub, .packages-toolbar, .cl-footer) { padding: var(--s-2) !important; }
+.main-content .card > .card-header, .main-content .card > .card-body, .main-content .card > .card-footer { padding-left: var(--card-pad); padding-right: var(--card-pad); }
+
+.main-content .btn:not(.btn-link):not(.btn-sm):not(.btn-xs) { min-height: var(--s-5); }
+.main-content .table > :not(caption) > * > *, .main-content .dataTable > tbody > tr > td { padding-top: var(--s-1); padding-bottom: var(--s-1); }
+
+/* page header: title on the left, buttons beside it as long as there is room */
+.main-content .cv-page-hero .cv-ph-copy { flex: 1 1 400px; }
+.main-content .db-page .db-head > :first-child, .main-content .gb-head > :first-child { flex: 1 1 320px; }
+/* this page is a grid with its own 16px gap */
+.main-content .iv-page > * { margin-bottom: var(--s-1) !important; }
+
+/* side menu: one column for icons, one for words, 40px rows */
+body:not(.sidebar-mini) #sidebar-wrapper .menu-item-featured > a {
+    height: var(--s-5); width: auto; margin: 0 var(--s-1) var(--s-05); padding: 0 var(--s-2); border: 0 !important; border-radius: var(--r-2); gap: var(--s-2);
+}
+body:not(.sidebar-mini) #sidebar-wrapper .menu-item-featured > a > i { width: 20px; margin: 0; flex: 0 0 20px; text-align: center; }
+body:not(.sidebar-mini) #sidebar-wrapper .sidebar-menu li a span { margin-top: 0; letter-spacing: 0; line-height: 20px; }
+body:not(.sidebar-mini) #sidebar-wrapper .sidebar-menu .menu-header { padding: var(--s-2) var(--s-3) var(--s-1); margin: 0; font-weight: 600; color: var(--cv-muted) !important; }
+body:not(.sidebar-mini) #sidebar-wrapper .menu-item-featured .dropdown-menu { width: auto; margin: 0 var(--s-1) var(--s-1); padding: 0; border: 0; box-shadow: none; background: none; }
+body:not(.sidebar-mini) #sidebar-wrapper .menu-item-featured .dropdown-menu li a { height: var(--s-4); width: auto; margin: 0 0 var(--s-05); padding: 0 var(--s-2) 0 52px; gap: var(--s-1); border-radius: var(--r-1); color: var(--cv-muted); }
+body:not(.sidebar-mini) #sidebar-wrapper .menu-item-featured .dropdown-menu li a i { width: 16px; margin: 0; flex: 0 0 16px; font-size: 12px; }
+body:not(.sidebar-mini) #sidebar-wrapper .menu-item-featured .dropdown-menu li a:not(:hover) { background: none !important; }
+body:not(.sidebar-mini) #sidebar-wrapper .sidebar-menu { padding-bottom: var(--s-4); }
+
+/* the small menu (icons only): a group is a line, not a heading that lies over the icons */
+body.sidebar-mini #sidebar-wrapper .sidebar-menu > li.menu-header { height: 1px; margin: var(--s-1) var(--s-2); padding: 0; font-size: 0 !important; line-height: 0; overflow: hidden; background: var(--cv-line); }
+body.sidebar-mini #sidebar-wrapper .sidebar-menu > li { padding: var(--s-05) var(--s-1); }
+body.sidebar-mini #sidebar-wrapper .sidebar-menu > li > a { height: var(--s-5); width: auto; margin: 0; padding: 0; justify-content: center; }
+body.sidebar-mini #sidebar-wrapper .sidebar-menu > li > a > i { width: 24px; margin: 0; font-size: 16px; text-align: center; }
+
+@media (prefers-reduced-motion: reduce) { .main-content :is(a, button):hover { transform: none !important; } }

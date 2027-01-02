@@ -742,6 +742,8 @@
 
         @include('layouts.brand_theme')
     </style>
+    {{-- the panel's look: spacing grid, four text sizes, glass layers, background light. Not for paper. --}}
+    <link rel="stylesheet" href="{{ asset('css/panel.css') }}?v={{ \App\Support\AssetVersion::current() }}" media="screen">
     {{-- phone layout, only applied below 768px --}}
     <link rel="stylesheet" href="{{ asset('css/mobile.css') }}?v={{ \App\Support\AssetVersion::current() }}" media="(max-width: 767.98px)">
 
@@ -796,14 +798,15 @@
 <script src="{{ asset('web/js/stisla.js') }}"></script>
 <script src="{{ asset('web/js/scripts.js') }}?v={{ \App\Support\AssetVersion::current() }}"></script>
 <script src="{{ mix('assets/js/profile.js') }}"></script>
-{{-- custom.js puts the cursor in the first text box of every page. Handy with a keyboard, but a phone then
-     jumps down to that box, so on a phone the focus and the jump are taken back. --}}
-<script>window.phoneScrollY = matchMedia('(max-width: 767.98px)').matches ? window.scrollY : null;</script>
+{{-- custom.js puts the cursor in the first text box of every page, and the browser then jumps down to that
+     box. The page must open on its first numbers, so the jump is taken back; on a phone the cursor too,
+     because it would open the keyboard. --}}
+<script>window.openScrollY = window.scrollY;</script>
 <script src="{{ mix('assets/js/custom/custom.js') }}"></script>
 <script>
-    if (window.phoneScrollY !== null && document.activeElement && document.activeElement.matches('input')) {
-        document.activeElement.blur();
-        window.scrollTo({ top: window.phoneScrollY, behavior: 'instant' });
+    if (document.activeElement && document.activeElement.matches('input')) {
+        if (matchMedia('(max-width: 767.98px)').matches) document.activeElement.blur();
+        window.scrollTo({ top: window.openScrollY, behavior: 'instant' });
     }
 </script>
 <script src="https://cdn.datatables.net/1.11.3/js/jquery.dataTables.min.js"></script>

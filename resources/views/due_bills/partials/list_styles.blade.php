@@ -137,7 +137,7 @@
         cursor:pointer; transition:background .15s, border-color .15s, color .15s; transform:none; box-shadow:none;
     }
     .db-page .db-actions .db-act:hover { background:var(--db-soft); color:var(--db-ink); border-color:#cbd5e1; }
-    .db-page .db-actions button.db-act.is-collect { background:var(--db-green); border-color:var(--db-green); color:#fff; padding:0 12px; }
+    .db-page .db-actions button.db-act.is-collect { background:var(--db-green); border-color:var(--db-green); color:#fff; padding:0 12px; width:auto; flex:0 0 auto; }
     .db-page .db-actions button.db-act.is-collect:hover { background:#047857; }
     .db-page .db-actions .db-act:disabled { opacity:.45; cursor:not-allowed; }
     .db-actions .dropdown-menu { font-size:.88rem; border-radius:10px; box-shadow:0 12px 28px -10px rgba(15,23,42,.35); border-color:var(--db-line); }
